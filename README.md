@@ -1,25 +1,15 @@
 # Quven Glass
 
-[![Latest version](https://img.shields.io/github/v/tag/quventv/quven-glass?label=version&color=e8540e)](https://github.com/quventv/quven-glass/tags)
+[![Latest version](https://img.shields.io/github/v/tag/quventv/quven-glass?label=version)](https://github.com/quventv/quven-glass/tags)
 [![Licence: MIT-0](https://img.shields.io/badge/licence-MIT--0-blue)](LICENSE)
-![Android API 33+](https://img.shields.io/badge/Liquid%20Glass-Android%2013%2B-3ddc84?logo=android&logoColor=white)
-![Jetpack Compose](https://img.shields.io/badge/Jetpack-Compose-4285f4?logo=jetpackcompose&logoColor=white)
 
-**Contents:** [Requirements](#requirements) | [Install](#install) | [Quick start](#quick-start) | [Bars](#bars-and-segmented-controls) | [Menus](#menus-that-grow-from-their-control) | [Sheets](#sheets) | [Alerts](#alerts) | [Styling](#styling) | [Cost](#cost) | [Measured model](#measured-model) | [Sample](#sample) | [Licence](#licence)
+Apple's Liquid Glass for Jetpack Compose. The constants were measured on the system material of an iPad, and the effect is
+a single AGSL program over `GraphicsLayer` and `RenderEffect` with no other effect library. Across 111 scrolled scenes the
+inside of a bar differs from the iPad's by 1.2/255.
 
-Apple's Liquid Glass for Jetpack Compose, made by [Quven Technologies S.R.L.](https://quven.tv) and free for anyone to
-use. Every constant comes from measuring the system material on an iPad, not from tuning by eye, and the whole effect is
-one AGSL program over `GraphicsLayer` and `RenderEffect`, with no third-party effect library behind it. How close does
-it get? Over 111 scrolled scenes the inside of a bar differs from the iPad's by 1.2/255.
-
-What you get:
-
-- glass surfaces that fold, blur, tone and light the content behind them, swelling under a press;
-- neighbouring surfaces that flow into one piece of glass as they come close;
-- a segmented track whose pill lifts into a lens of clear glass under a press or a drag, as the tab bar's does;
-- a control that opens into a panel as one piece of glass, and closes back into it;
-- menus that grow out of their button and lay out every kind of row the way Apple does;
-- thin and thick glass chosen by size, as iOS does, and thin glass that turns light over a bright backdrop.
+The library has glass surfaces that merge as they come close, segmented tracks and controls, a tab bar that turns into a
+search field or minimizes, toolbars, menus, popovers, sheets, alerts, buttons, switches and sliders. It is published by
+[Quven Technologies S.R.L.](https://quven.tv) under MIT-0.
 
 ## Requirements
 
@@ -31,8 +21,7 @@ What you get:
 
 ## Install
 
-The library isn't on a public Maven repository yet, so you build it once and point Gradle at the result. You can take
-the simplest route, Maven Local:
+The library isn't on a public Maven repository yet, so you build it once and point Gradle at the result. Publish it to Maven Local:
 
 ```bash
 git clone https://github.com/quventv/quven-glass.git
@@ -128,9 +117,8 @@ QuvenGlassContainer(spacing = 8.dp) {
 
 Each option draws its own face and answers its own press; the track only reads where the finger is.
 
-But inside a page Apple's segmented control isn't glass. It's a flat grey track with a lighter pill, and that's what
-`QuvenGlassSegmentedControl` draws. It answers presses and drags on its own. So the options shouldn't carry a click
-handler of their own.
+Inside a page Apple draws its segmented control as a flat grey track with a lighter pill, and `QuvenGlassSegmentedControl`
+does the same. It answers presses and drags itself, so the options carry no click handler of their own.
 
 ```kotlin
 QuvenGlassSegmentedControl(options = densities, selected = densities.indexOf(density), onSelect = { density = it }) { option, _ ->
@@ -138,22 +126,20 @@ QuvenGlassSegmentedControl(options = densities, selected = densities.indexOf(den
 }
 ```
 
-Each option reads as a tab. Is your control picking a value, such as a text size, rather than switching between views?
-Pass `role = Role.RadioButton` and TalkBack will announce a choice instead of a page. `optionModifier` lands on the option's
-own node, the one a finger presses and a screen reader reads, which means a test tag you put there survives the merge
-that swallows any tag placed on the option's content, since Compose folds every child of a selectable into it.
+Each option reads as a tab. For a control that picks a value, such as a text size, pass
+`role = Role.RadioButton` and TalkBack announces a choice. `optionModifier` applies to the node that is pressed and read
+by a screen reader, so a test tag set there survives; Compose merges away tags set on the content of a selectable.
 
 ## Searching from the tab bar
 
 `QuvenGlassSearchMorph` turns a phone's tab bar into a search field and back, the way iOS does when its Search tab is
 chosen. Press the Search circle and it swells and lights, then stretches along the bar into a field, while the capsule
 of tabs folds into a circle at the start that carries the held tab's glyph to its middle; both sink a little into the
-bar as they go. Press that circle and the tabs will unfold. They come close enough to the shrinking field to run into it for
-a moment, and their faces grow back with their capsule. What does it need from you? The tabs you draw at rest, their
-faces without the held glyph, that glyph on its own, and the field. It's as wide as the resting bar and doesn't centre
-itself, so you should place it.
+bar as they go. Pressing that circle unfolds the tabs. They come close enough to the shrinking field to run into it for
+a moment, and their faces grow back with their capsule. It takes the tabs drawn at rest, their faces without the held glyph, that glyph alone and the field. It is as wide as the
+resting bar and does not centre itself.
 
-Does a bar with Search beside its tabs minimize too? Pass `minimized` from a `rememberQuvenGlassBarMinimizer()` and the
+A bar with Search beside its tabs can minimize too. Pass `minimized` from a `rememberQuvenGlassBarMinimizer()` and the
 tabs fold into the same circle at the start while the Search circle sinks where it stands, as Music does on an iPhone.
 A press on the folded tabs calls `onExpand`. Opening the search from there starts from the folded circle, and ending it
 doesn't leave the bar minimized.
@@ -181,15 +167,16 @@ QuvenGlassSearchMorph(
 `QuvenGlassMinimizingBar` lets a phone's tab bar get out of the way while you read, the way iOS minimizes its tab bar on
 scrolling down, and it hands the screen back to the content without hiding which tab you're on. The capsule of tabs
 folds into a circle at its start that keeps the held tab's glyph, and the other faces shrink and fade as it goes.
-Scrolling up a little won't bring it back. The content has to scroll back by as far as it scrolled down, or be drawn against its top, or you press the circle. Who decides when
-it folds? `rememberQuvenGlassBarMinimizer()` does, once you hand its `nestedScrollConnection` to the scrolling content,
-and you can call `expand()` yourself when a screen should open with the whole bar, or `reset()` when it starts again at its top, which also forgets how far the content has scrolled. Given only the bar's width, it stays put. Give it
-a whole tablet's width instead and it rests centred, then folds into a circle at the start, as an iPad's tab bar does.
+A short scroll up does not bring it back: the content has to scroll back as far as it went down or reach its top, or the
+circle has to be pressed. `rememberQuvenGlassBarMinimizer()` decides when it folds, once its `nestedScrollConnection` is on
+the scrolling content. Call `expand()` when a screen should open with the whole bar, or `reset()` when it starts again at
+its top, which also forgets how far the content has scrolled. Given only the bar's width it stays in place; given a
+tablet's width it rests centred and folds into a circle at the start, as an iPad's tab bar does.
 
 Pass an `accessory`, such as a player's controls or a download that's still running, and it gets a capsule of glass of
 its own above the bar, as wide as the bar and as tall as the folded circle. When the bar minimizes, the accessory
 narrows first and then drops into the bar's line beside the circle. Growing back, it rises before it widens, as a bottom
-accessory does on iOS. Will it merge with the bar where the two pass over each other? No, each keeps its own glass.
+accessory does on iOS. Where they cross, each keeps its own glass.
 `QuvenGlassSearchMorph` takes an `accessory` too, the way Music lays one out over its tabs and Search; there it comes
 down between the folded tabs and the sunken Search circle.
 
@@ -215,9 +202,9 @@ QuvenGlassMinimizingBar(
 `Modifier.quvenGlassScrollEdge` gives content that scrolls under bars the scroll edge effect iOS draws there, and all it
 needs to know is how tall the bar over each edge is. The soft style, the default, darkens and blurs the content near the
 edge and a little past the bar, so the bar seems to float over whatever passes beneath it, as the navigation bars of
-Apple's own apps do. The hard style hides it under an opaque band as tall as the bar. Its edge is sharp. Put it on the
+Apple's own apps do. The hard style hides it under an opaque band as tall as the bar, with a sharp edge. Put it on the
 scrolling content, which you should pad by the bars' heights as iOS does, so the content isn't under a bar until you
-scroll. Want the bars' glass to see what's drawn under them? Put `quvenGlassSource` first.
+scroll. For the bars' glass to see what is drawn under them, put `quvenGlassSource` first.
 
 ```kotlin
 LazyColumn(
@@ -232,7 +219,7 @@ Interactive glass lights where you touch it. `QuvenGlassStyle.interactive()` giv
 gathers under the finger within a few hundredths of a second, follows it as it moves and dies away over about 0.4 s once
 it lifts, as iOS's interactive glass does. The light spreads wide, so a small button will light all over while a panel
 shows it pooling around the finger. Glass only watches the finger, and whatever stands under it still gets the press.
-Does every surface light up? It doesn't.
+
 
 ```kotlin
 Box(Modifier.size(360.dp, 260.dp).quvenLiquidGlass(backdrop, QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(32.dp)))
@@ -244,7 +231,7 @@ Box(Modifier.size(360.dp, 260.dp).quvenLiquidGlass(backdrop, QuvenGlassStyle.Sta
 in a circle and two or more sharing a single capsule between them. Press any of them and the whole capsule swells, as a
 glass button does, while it lights toward white around your finger even over a black page. Lay groups in a row 13 dp
 apart (`QuvenGlassToolbarGap`) inside a `QuvenGlassContainer` spaced at `QuvenGlassToolbarJoin`, and a swollen group
-will run into its neighbour for as long as it's held. Why not join them at rest? Apple doesn't.
+will run into its neighbour for as long as it's held. At rest they stay apart, as Apple's do.
 
 ```kotlin
 QuvenGlassContainer(Modifier.fillMaxWidth().padding(horizontal = 16.dp), spacing = QuvenGlassToolbarJoin) {
@@ -264,8 +251,7 @@ QuvenGlassContainer(Modifier.fillMaxWidth().padding(horizontal = 16.dp), spacing
 over selected text. Put it around a screen's content, near the root and over the same backdrop as the rest of its glass,
 and every text field or selectable text inside it will use it. The actions stand in a row parted by hairlines, above the
 selection where there is room and below it where there is not. A menu too wide for the window pages through its actions
-with an arrow at either end, the way iOS does when a selection allows more actions than one row can hold. Do the
-platform's own entries go? They stay.
+with an arrow at either end, the way iOS does when a selection allows more actions than one row can hold. The platform's own entries are kept.
 
 ```kotlin
 ProvideQuvenGlassTextToolbar(backdrop = screen) {
@@ -276,10 +262,9 @@ ProvideQuvenGlassTextToolbar(backdrop = screen) {
 ## Sidebar
 
 `QuvenGlassSplitView` lays a sidebar of glass beside its detail, the way a split view does on an iPad. By default the
-sidebar is 320 dp wide and floats 10 dp inside the parent's edges, with the detail starting at its end edge. Hide it.
-The sidebar slides out past the start edge while the detail opens up on the same spring, which doesn't overshoot, and
-when you show it again it'll come back in exactly the way it left. It floats, yet it never covers the detail. What goes
-inside? Whatever you put there, such as a title, the entries and the button that hides it again, drawn however you like.
+sidebar is 320 dp wide and floats 10 dp inside the parent's edges, with the detail starting at its end edge. When hidden, the sidebar slides out past the start edge while the detail opens on the same spring, without overshoot, and
+showing it again reverses the motion. It floats without covering the detail. Its content, such as a title, the entries and
+the button that hides it, is drawn by you.
 
 ```kotlin
 QuvenGlassSplitView(
@@ -294,7 +279,7 @@ Drawn edge to edge, the sidebar would reach up under the status bar. Pass `sideb
 it'll float 10 dp inside those bars instead, while the detail keeps running under them all the way to the window's
 edges and only starts a little further along, past the sidebar and past whatever inset the sidebar keeps at the start.
 
-Still, sometimes the sidebar should float over content that stays put, and `QuvenGlassSidebar` is that sidebar alone.
+For a sidebar that floats over content staying in place, use `QuvenGlassSidebar`.
 
 ## Text on light glass
 
@@ -325,16 +310,15 @@ QuvenGlassButton(onClick = ::buy, label = "Buy", tint = Color(0xFF0091FF))
 QuvenGlassButton(onClick = ::close, modifier = Modifier.size(44.dp)) { ink -> Icon(Icons.Filled.Close, null, tint = ink) }
 ```
 
-`QuvenGlassStyle.Clear` is the clear variant for glass over bright media. It has no tone. It's a little lighter than what
-it covers and shows it sharper and a quarter larger, as a lens would, while `forButtons()` and `forMenus()` turn any
-material, this one included, into the one a button or a menu draws.
+`QuvenGlassStyle.Clear` is the clear variant for glass over bright media. It has no tone, is a little lighter than what it
+covers and shows it sharper and a quarter larger, as a lens would. `forButtons()` and `forMenus()` turn any material, this
+one included, into the one a button or a menu draws.
 
 `QuvenGlassSwitch` is the system's switch. Its white thumb lifts into a lens of clear glass while it's held, dragged or
 carried across, shows the track a fifth smaller through it, and settles back into a thumb once it rests. A tap turns it
 over, and a drag turns it to the side it's let go nearer. The lens reads only the switch's own track, so it works
-anywhere, inside a page that is itself a backdrop too. Leave `onCheckedChange` null and the switch goes passive. It still
-shows whether it's on. It offers no action of its own, though, and that's what you want inside a toggleable row, where
-the whole row is the single control a screen reader meets.
+anywhere, inside a page that is itself a backdrop too. With `onCheckedChange` null the switch is passive: it shows its state and offers no action, which suits a toggleable row
+where the whole row is the one control a screen reader meets.
 
 ```kotlin
 QuvenGlassSwitch(checked = downloads, onCheckedChange = { downloads = it })
@@ -434,9 +418,8 @@ lights at once with a light tick, and the row it lifts over is the one chosen.
 
 `QuvenGlassSubmenu` adds an entry that opens a second menu, the way a system menu nests one. Its row carries a chevron,
 and when it's pressed the second menu grows out of the row itself, just as wide as the first one, headed by the entry's
-own name in bold with the chevron now turned down, while the first menu fades behind it. Want to go back? Press the head
-and the second menu folds into its row. A choice in it will close both, and Back closes the second one alone. It won't
-open anywhere but in a menu a `QuvenGlassMenuHost` draws.
+own name in bold with the chevron now turned down, while the first menu fades behind it. Pressing the head folds it back into its row. A choice in it closes both menus, Back closes only the second, and it opens
+only inside a menu drawn by a `QuvenGlassMenuHost`.
 
 ```kotlin
 QuvenGlassSubmenu("Share", icon = sharePainter) {
@@ -449,8 +432,7 @@ QuvenGlassSubmenu("Share", icon = sharePainter) {
 
 `QuvenGlassContextMenuBox` turns a card into one with a context menu, as a long press on iOS does. The card grows a
 little while it is held, then lifts out of the screen as everything behind it darkens, and the menu's glass flows out
-of its edge to stand below it, or above it where there is no room below. How far does the card lift? About a tenth, on a
-phone and on a tablet alike, and you can change that share in `QuvenGlassMenuMetrics`. Pass a `preview` to lift something
+of its edge to stand below it, or above it where there is no room below. The card lifts by about a tenth on phones and tablets, a share set in `QuvenGlassMenuMetrics`. Pass a `preview` to lift something
 else in the card's place, and it grows from the card's size to its own just as `.contextMenu(menuItems:preview:)` does
 on iOS, while a press still runs the card's own action. It opens in the same `QuvenGlassMenuHost` as every other menu.
 
@@ -472,8 +454,7 @@ QuvenGlassContextMenuBox(
 at the control's edge and grows into the panel above or below it, centred on it, then turns into a point that joins
 the panel to the control, and closing it folds the panel back into that drop. The control does not hide, so mark it with
 `quvenGlassAnchor(state, stretches = false)`. The popover opens in the same `QuvenGlassMenuHost` as the menus, and a
-press elsewhere or Back calls `onDismissRequest`. Why a drop? It can bend and light what lies under it, since it is the
-panel's own glass.
+press elsewhere or Back calls `onDismissRequest`. The drop is the panel's own glass, so it bends and lights what lies under it.
 
 ```kotlin
 val state = rememberQuvenGlassMorphState()
@@ -488,8 +469,8 @@ QuvenGlassPopover(state, expanded = showing, onDismissRequest = { showing = fals
 `QuvenGlassSheet` raises a sheet from the bottom edge, the way iOS does on a phone. At about half the window it floats
 on glass inside the window's edges, over a dimmed screen, and as you draw it up it reaches the edges and turns opaque,
 so by full height nothing behind it shows through. It follows a drag from its grabber or from content scrolled to the
-top. Want it closed? Drag or fling it below its lowest detent, press the dimmed screen or go Back, and it calls
-`onDismissRequest`. It won't close any other way. Pass `detents` to open it at full height or to keep it there; on a
+top. Dragging or flinging it below its lowest detent, pressing the dimmed screen or going Back calls `onDismissRequest`;
+nothing else closes it. Pass `detents` to open it at full height or to keep it there; on a
 wide window it stays 574 dp wide, in the middle, and its host, `QuvenGlassSheetHost`, should go last in the window's
 root, as the alerts' does.
 
@@ -507,7 +488,7 @@ if (filtering) {
 a tenth larger, and once you stop drawing it, it fades at its own size. Title and message stand at its start, over the
 actions: two sit side by side, more stack one above another in the order you give them, and a destructive one is named
 in red, while Back calls `onDismissRequest` and a press outside does nothing, as on iOS. Words too long for the window
-scroll above actions that stay in view. Should Back leave it standing? Pass none. You'll want a `QuvenGlassAlertHost`
+scroll above actions that stay in view. Pass no `onDismissRequest` to keep it up on Back. It needs a `QuvenGlassAlertHost`
 last in the window's root, over a backdrop of the whole window, with its state handed down through
 `LocalQuvenGlassAlertHost`.
 
@@ -549,7 +530,7 @@ You should pass `reduceMotion` from the system setting to every surface. Springs
 ## Cost
 
 Although each surface redraws a blurred copy of the backdrop on every frame, it does so at half resolution in one
-shader pass. And thin and large glass sample the backdrop under and around them twice a second into 16×16 pixels, on
+shader pass. Thin and large glass also sample the backdrop under and around them twice a second into 16×16 pixels, on
 a renderer of their own, to follow how bright it is; that work stays off the main thread, and it pauses while the window
 is out of view.
 
@@ -618,7 +599,7 @@ tuned on). With `--ez menu true` the gear opens the reference's system menu inst
 `--ef window 3.5` copies the top-left corner on every frame for that many seconds, from a second after launch, into
 `files/window/` of the app's external storage as raw RGBA frames with their times.
 
-The gallery records too. `--es exhibit Switch --ef window 3 --es region 270,400,110,140` opens straight on an
+ `--es exhibit Switch --ef window 3 --es region 270,400,110,140` opens straight on an
 exhibit and records that region, given in dp, at two pixels per dp, so a capture can be laid frame by frame beside the
 reference's. A large region takes `--ef scale 1` so its frames fit in memory. The gallery runs once: a later intent
 reaches the running gallery, which shows the exhibit it names, and `--es backdropOffset dx,dy` draws every stage's
