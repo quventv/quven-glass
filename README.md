@@ -25,6 +25,8 @@ search field or minimizes, toolbars, menus, popovers, sheets, alerts, buttons, s
 | Liquid Glass | Android 13 (API 33) or later, for `RuntimeShader` |
 | Fallback | Android 8 (API 26) to 12 draw a static frosted material with the same API |
 | Toolchain | Kotlin 2.4, Jetpack Compose (BOM 2026.06), Java 17 |
+| Compile SDK | 37 or later in the app that uses the library |
+| To build it | The Android SDK, found through `ANDROID_HOME` or `local.properties` |
 
 ## Install
 
@@ -58,7 +60,7 @@ then add `maven { url = uri("third_party/maven") }` to the repositories.
 
 ## Quick start
 
-Glass needs something to look through. You mark that content as the backdrop's source, then draw glass after it,
+The examples on this page draw their glyphs with Material icons, which the library does not depend on: add `androidx.compose.material3:material3` and `androidx.compose.material:material-icons-core` to try them as written. You mark that content as the backdrop's source, then draw glass after it,
 outside it:
 
 ```kotlin
@@ -616,7 +618,7 @@ doesn't. `./gradlew :sample:installRelease` builds it.
 
 ## Reference launch environment
 
-`reference/ios/build-device.sh <profile> <identity>`, then `xcrun devicectl device install app` and `device process
+The reference app needs Xcode with the iOS 26 SDK. `reference/ios/build-simulator.sh` builds it for the simulator. For a device, `reference/ios/build-device.sh <profile> <identity>`, then `xcrun devicectl device install app` and `device process
 launch --environment-variables '{...}'`; ReplayKit asks once per install, and the frames land in the app's Documents.
 Launched from the Home Screen the reference shows the gallery; any `GLASS_` variable launches it for a measurement.
 
