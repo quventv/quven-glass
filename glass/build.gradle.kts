@@ -73,8 +73,8 @@ publishing {
                 description = "A Liquid Glass material for Jetpack Compose."
                 licenses {
                     license {
-                        name = "MIT No Attribution"
-                        url = "https://spdx.org/licenses/MIT-0.html"
+                        name = "MIT License"
+                        url = "https://spdx.org/licenses/MIT.html"
                     }
                 }
             }

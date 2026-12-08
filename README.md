@@ -16,7 +16,7 @@ inside of a bar differs from the iPad's by 1.2/255.
 
 The library has glass surfaces that merge as they come close, segmented tracks and controls, a tab bar that turns into a
 search field or minimizes, toolbars, menus, popovers, sheets, alerts, buttons, switches and sliders. It is published by
-[Quven Technologies S.R.L.](https://quven.tv) under MIT-0.
+[Quven Technologies S.R.L.](https://quven.tv) under the MIT licence.
 
 ## Requirements
 
@@ -640,6 +640,6 @@ Launched from the Home Screen the reference shows the gallery; any `GLASS_` vari
 
 ## Licence
 
-MIT No Attribution, copyright Quven Technologies S.R.L. Use it, change it and ship it in anything you like; you don't
-need to credit us. The sample and the reference draw their backdrop's text in Inter, which keeps its own licence, the
+MIT, copyright Quven Technologies S.R.L. Use it, change it and ship it, keeping the copyright and permission notice of
+`LICENSE` with every copy. The sample and the reference draw their backdrop's text in Inter, which keeps its own licence, the
 SIL Open Font License in `fonts/OFL.txt`; the library itself carries no font.
