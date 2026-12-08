@@ -38,7 +38,7 @@ class QuvenGlassSegmentedControlTest {
     val compose = createComposeRule()
 
     @Test
-    fun pressingAnOption_choosesIt_inAControlAsTallAsApples_holdingItsOptionsWithinThePillsInset() {
+    fun pressingAnOption_choosesIt_inAControl48Tall_holdingItsOptionsWithinThePillsInset() {
         var selected by mutableIntStateOf(0)
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
@@ -60,7 +60,9 @@ class QuvenGlassSegmentedControlTest {
         compose.onNodeWithText("Year").assertIsSelected()
         val bounds = compose.onNodeWithTag(Control).getUnclippedBoundsInRoot()
         assertEquals(304f, (bounds.right - bounds.left).value, 0.5f)
-        assertEquals(32f, (bounds.bottom - bounds.top).value, 0.5f)
+        assertEquals(48f, (bounds.bottom - bounds.top).value, 0.5f)
+        val option = compose.onNodeWithText("Year").getUnclippedBoundsInRoot()
+        assertEquals(48f, (option.bottom - option.top).value, 0.5f)
     }
 
     @Test

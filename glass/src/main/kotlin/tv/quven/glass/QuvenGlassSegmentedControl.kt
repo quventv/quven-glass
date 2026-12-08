@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -30,8 +31,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * Draws Apple's segmented control as it stands in a page's content: a flat track of grey, not glass, holding its options
  * side by side, the chosen one on a lighter pill. Pressed, dragged or sent to another option, the pill lifts into a lens
  * of clear glass, taller than the track, which bends the options under it as it travels and settles back into the pill
- * once it rests, as the system's control does. For a control of glass in a bar, such as a toolbar's, use
- * [QuvenGlassSegmentedTrack].
+ * once it rests, as the system's control does. The track is 32 dp tall and centred in a control 48 dp tall, so each
+ * option is a touch target Android's accessibility checks accept. For a control of glass in a bar, such as a toolbar's,
+ * use [QuvenGlassSegmentedTrack].
  *
  * @param T The type of an option.
  * @param options The options, in the order they stand.
@@ -74,7 +76,7 @@ public fun <T> QuvenGlassSegmentedControl(
     val thumb = remember(optionSize) { segmentThumb(optionSize) }
     Box(
         modifier
-            .height(ControlHeight)
+            .height(TouchHeight)
             .width(optionWidth * options.size + PillInset * 2)
             .glassTrackPresses(presses, answer),
     ) {
@@ -87,11 +89,11 @@ public fun <T> QuvenGlassSegmentedControl(
             },
             liquid = QuvenGlass.isLiquidSupported && !reduceMotion,
             content = {
-                Row(Modifier.padding(PillInset), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                Row(Modifier.padding(horizontal = PillInset), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                     options.forEachIndexed { index, item ->
                         Box(
                             Modifier
-                                .size(optionSize)
+                                .size(optionWidth, TouchHeight)
                                 .then(optionModifier(item))
                                 .selectable(index == selected, interactionSource = null, indication = null, role = role) { onSelect(item) },
                             contentAlignment = Alignment.Center,
@@ -99,7 +101,15 @@ public fun <T> QuvenGlassSegmentedControl(
                     }
                 }
             },
-        ) { drawRoundRect(TrackColour, cornerRadius = CornerRadius(size.height / 2f)) }
+        ) {
+            val track = Size(size.width, ControlHeight.toPx())
+            drawRoundRect(
+                TrackColour,
+                topLeft = Offset(0f, (size.height - track.height) / 2f),
+                size = track,
+                cornerRadius = CornerRadius(track.height / 2f),
+            )
+        }
     }
 }
 
@@ -120,6 +130,10 @@ internal fun segmentThumb(optionSize: DpSize): GlassLensThumb = GlassLensThumb(
 // Measured on the system's segmented control on an iPad, in the dark appearance: the track is the system's tertiary
 // fill, the pill about a quarter of white 2 inside it; its lens is 18 wider and 12 taller.
 private val ControlHeight = 32.dp
+
+// The room a press has, whatever the track draws: Android's accessibility guidance asks for 48 dp, and the track
+// stays Apple's 32 dp, centred in it.
+private val TouchHeight = 48.dp
 private val PillInset = 2.dp
 private val SegmentWidth = 98.dp
 private val LensGrowth = DpSize(18.dp, 12.dp)

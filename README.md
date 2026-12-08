@@ -1,5 +1,12 @@
 # Quven Glass
 
+[![Latest version](https://img.shields.io/github/v/tag/quventv/quven-glass?label=version&color=e8540e)](https://github.com/quventv/quven-glass/tags)
+[![Licence: MIT-0](https://img.shields.io/badge/licence-MIT--0-blue)](LICENSE)
+![Android API 33+](https://img.shields.io/badge/Liquid%20Glass-Android%2013%2B-3ddc84?logo=android&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack-Compose-4285f4?logo=jetpackcompose&logoColor=white)
+
+**Contents:** [Requirements](#requirements) | [Install](#install) | [Quick start](#quick-start) | [Bars](#bars-and-segmented-controls) | [Menus](#menus-that-grow-from-their-control) | [Sheets](#sheets) | [Alerts](#alerts) | [Styling](#styling) | [Cost](#cost) | [Measured model](#measured-model) | [Sample](#sample) | [Licence](#licence)
+
 Apple's Liquid Glass for Jetpack Compose, made by [Quven Technologies S.R.L.](https://quven.tv) and free for anyone to
 use. Every constant comes from measuring the system material on an iPad, not from tuning by eye, and the whole effect is
 one AGSL program over `GraphicsLayer` and `RenderEffect`, with no third-party effect library behind it. How close does
@@ -28,7 +35,7 @@ The library isn't on a public Maven repository yet, so you build it once and poi
 the simplest route, Maven Local:
 
 ```bash
-git clone https://github.com/nickayl/quven-glass.git
+git clone https://github.com/quventv/quven-glass.git
 cd quven-glass
 ./gradlew :glass:publishToMavenLocal
 ```
@@ -45,7 +52,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("tv.quven.glass:glass:2.32.4")
+    implementation("tv.quven.glass:glass:2.33.0")
 }
 ```
 
