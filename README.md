@@ -18,7 +18,7 @@ bar differs from the iPad's by 1.2/255.
 
 | | |
 |---|---|
-| Liquid Glass | Android 13 (API 33). Android 8 to 12 draw a static frosted material with the same API |
+| Liquid Glass | Android 13 (API 33). Android 8 to 12, and any device that cannot build the shader, draw a static frosted material with the same API |
 | Toolchain | Kotlin 2.4, Compose BOM 2026.06, Java 17 |
 | `compileSdk` of your app | 37 or later |
 
@@ -35,7 +35,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:2.33.0")
+implementation("tv.quven.glass:glass:2.33.1")
 ```
 
 To commit the artefact to your app instead, publish with
@@ -79,7 +79,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 | Component | API | Behaviour |
 |---|---|---|
 | Surface | `Modifier.quvenLiquidGlass` | Any shape; swells under a press |
-| Container | `QuvenGlassContainer` | Surfaces inside it melt together when close |
+| Container | `QuvenGlassContainer` | Up to four surfaces inside it melt together when close |
 | Tab track | `QuvenGlassSegmentedTrack` | Glass track with a sliding pill; drag with `onDraggedTo` |
 | Segmented control | `QuvenGlassSegmentedControl` | The flat control used inside a page |
 | Search bar | `QuvenGlassSearchMorph` | The tab bar turns into a search field |
@@ -92,7 +92,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 | Menus | `QuvenGlassMenuBox`, `QuvenGlassDropdown`, `QuvenGlassSubmenu` | Grow out of their button; keyboard and remote focus handled |
 | Context menu | `QuvenGlassContextMenuBox` | A long press lifts the card over a dimmed screen |
 | Popover | `QuvenGlassPopover` | Any panel, pointing at its control |
-| Text menu | `ProvideQuvenGlassTextToolbar` | Cut, copy and paste on glass |
+| Text menu | `ProvideQuvenGlassTextToolbar` | The text selection actions on glass, paged on phones and expandable on tablets |
 | Sheet | `QuvenGlassSheet` | Half and full height; a floating card on tablets |
 | Alert | `QuvenGlassAlert` | Two actions side by side, more stacked |
 | Morph | `QuvenGlassMorph` | Your own panel growing out of a control |
@@ -172,7 +172,7 @@ Start from `QuvenGlassStyle.Standard`, or `Clear` for glass over bright media, a
 `forButtons()`, `forMenus()`, `interactive()` (light follows the finger) or `copy(...)`. Pass the system's reduce motion
 setting as `reduceMotion`.
 
-Over a bright backdrop thin glass turns light after about two seconds. Colour its content from the glass so it stays
+Over a bright backdrop thin glass turns light. Colour its content from the glass so it stays
 readable:
 
 ```kotlin
@@ -184,9 +184,9 @@ Box(Modifier.quvenLiquidGlass(backdrop, shape = CircleShape, appearance = appear
 
 ## Cost
 
-Each surface redraws a blurred copy of the backdrop every frame, at half resolution, in one shader pass. Glass whose
-tone follows the backdrop also reads it twice a second into 16×16 pixels with a renderer of its own, and stops while the
-window is hidden.
+Whenever the content under it changes or it moves, a surface blurs a half-resolution copy of the backdrop and draws it
+through one shader pass; a container does this once for all its surfaces. Glass whose tone follows the backdrop also
+reads it twice a second into 16×16 pixels with a renderer of its own, and stops while the window is hidden.
 
 ## Licence
 
