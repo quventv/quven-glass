@@ -180,7 +180,8 @@ public fun QuvenGlassAlertHost(
             state.slot.release(request)
         }
     }
-    if (request.standing) BackHandler(enabled = request.onDismissRequest != null) { request.onDismissRequest?.invoke() }
+    // Taken even with nothing to invoke, so Back never reaches what the alert covers.
+    if (request.standing) BackHandler { request.onDismissRequest?.invoke() }
     BoxWithConstraints(
         modifier
             .fillMaxSize()

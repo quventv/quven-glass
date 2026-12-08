@@ -1,6 +1,9 @@
 package tv.quven.glass
 
 import android.app.Application
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +50,9 @@ class QuvenGlassAlertTest {
     private val chosen = mutableListOf<String>()
     private var dismissals = 0
     private var pressesBehind = 0
+    private var backsBehind = 0
+    private var closes = true
+    private lateinit var backs: OnBackPressedDispatcher
     private var actionNames by mutableStateOf(emptyList<String>())
     private var message = "Its titles stay in the library."
 
@@ -122,6 +128,29 @@ class QuvenGlassAlertTest {
         compose.runOnIdle { assertEquals(1, dismissals) }
     }
 
+    @Test
+    fun back_closesAnAlertThatTakesIt_andNeverReachesWhatLiesUnder() {
+        render(actions = listOf("Cancel", "Remove"))
+
+        compose.runOnIdle { backs.onBackPressed() }
+
+        compose.runOnIdle {
+            assertEquals(1, dismissals)
+            assertEquals(0, backsBehind)
+        }
+    }
+
+    @Test
+    fun back_overAnAlertItDoesNotClose_doesNotReachWhatLiesUnder() {
+        closes = false
+        render(actions = listOf("Accept"))
+
+        compose.runOnIdle { backs.onBackPressed() }
+
+        compose.runOnIdle { assertEquals(0, backsBehind) }
+        compose.onNodeWithText("Remove this collection?").assertExists()
+    }
+
     @Test(expected = IllegalStateException::class)
     fun anAlertWithNoHost_fails() {
         compose.setContent { QuvenGlassAlert(title = "Alone", actions = emptyList()) }
@@ -132,6 +161,8 @@ class QuvenGlassAlertTest {
         actionNames = actions
         val host = QuvenGlassAlertHostState()
         compose.setContent {
+            backs = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            BackHandler { backsBehind++ }
             CompositionLocalProvider(LocalDensity provides Density(1f), LocalQuvenGlassAlertHost provides host) {
                 Box(Modifier.fillMaxSize().clickable { pressesBehind++ }) {
                     if (shown) {
@@ -141,7 +172,7 @@ class QuvenGlassAlertTest {
                             actions = actionNames.map { name ->
                                 QuvenGlassAlertAction(name, { chosen += name }, modifier = Modifier.testTag("action-$name"))
                             },
-                            onDismissRequest = { dismissals++ },
+                            onDismissRequest = { dismissals++; Unit }.takeIf { closes },
                         )
                     }
                 }
