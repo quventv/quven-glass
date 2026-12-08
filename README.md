@@ -1,7 +1,14 @@
+<p align="center"><img src="docs/assets/header.svg" alt="Quven Glass over television colour bars" width="100%"></p>
+
 # Quven Glass
 
-[![Latest version](https://img.shields.io/github/v/tag/quventv/quven-glass?label=version)](https://github.com/quventv/quven-glass/tags)
-[![Licence: MIT-0](https://img.shields.io/badge/licence-MIT--0-blue)](LICENSE)
+[![Version](https://img.shields.io/github/v/tag/quventv/quven-glass?label=version)](https://github.com/quventv/quven-glass/tags)
+[![Licence](https://img.shields.io/github/license/quventv/quven-glass?label=licence)](LICENSE)
+![Kotlin 2.4](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)
+![Compose BOM 2026.06](https://img.shields.io/badge/Compose%20BOM-2026.06-4285F4?logo=jetpackcompose&logoColor=white)
+![minSdk 26](https://img.shields.io/badge/minSdk-26-3DDC84?logo=android&logoColor=white)
+![Liquid Glass from API 33](https://img.shields.io/badge/Liquid%20Glass-API%2033%2B-3DDC84)
+![Last commit](https://img.shields.io/github/last-commit/quventv/quven-glass)
 
 Apple's Liquid Glass for Jetpack Compose. The constants were measured on the system material of an iPad, and the effect is
 a single AGSL program over `GraphicsLayer` and `RenderEffect` with no other effect library. Across 111 scrolled scenes the
