@@ -1,0 +1,58 @@
+# Sample and reference apps
+
+The Android sample and the iOS reference list the same exhibits in the same order, ours against the system's own, so the
+two can be held side by side.
+
+## Android sample
+
+```bash
+./gradlew :sample:installRelease
+```
+
+Judge motion on this release build: a debuggable one runs Compose interpreted and drops frames.
+
+The launcher opens the gallery. `SampleActivity` is the bench used for measuring:
+
+```bash
+adb shell am start -n tv.quven.glass.sample/.SampleActivity --ef scroll 224 --ef shift 21 --ez panel false --ei tab 2 --ef gap 8 --ez liquid true --ef refraction 22
+```
+
+Every `Knob.key` of the tuning panel is also an extra.
+
+| Extra | Effect |
+|---|---|
+| `shift` | Moves the content left to match the iPad's wider screen (21 dp on the tablet used for tuning) |
+| `--ez menu true` | The gear opens the reference's system menu instead of the tuning panel |
+| `--ef window 3.5` | Records the top-left corner for that many seconds, from a second after launch, into `files/window/` as raw RGBA frames with their times |
+
+The gallery takes these, and a later intent reaches the one already running:
+
+| Extra | Effect |
+|---|---|
+| `--es exhibit Switch` | Opens that exhibit |
+| `--ef window 3 --es region 270,400,110,140` | Records that region, in dp, at two pixels per dp |
+| `--ef scale 1` | Lower resolution, so a large region fits in memory |
+| `--es backdropOffset dx,dy` | Moves each stage's content, to match the iPad's larger stage |
+
+## iOS reference
+
+Needs Xcode with the iOS 26 SDK. `reference/ios/build-simulator.sh` builds for the simulator. For a device, run
+`reference/ios/build-device.sh <profile> <identity>`, then `xcrun devicectl device install app` and
+`device process launch --environment-variables '{...}'`. ReplayKit asks once per install, and frames land in the app's
+Documents. From the Home Screen the app shows the gallery; any `GLASS_` variable starts a measurement.
+
+| Variable | Effect |
+|---|---|
+| `GLASS_SCROLL`, `GLASS_SCROLLS` | The scroll offset, or a comma list of offsets captured one after the other. |
+| `GLASS_TAB`, `GLASS_GAP` | The bar's held entry and the space before its Search circle. |
+| `GLASS_CAPTURE` | The name the frames are saved under. |
+| `GLASS_RECORD`, `GLASS_TAPS`, `GLASS_REGION` | Keep a clip per press, from a second before it to this many seconds after, for this many presses, of this region (`x,y,w,h` in points). |
+| `GLASS_WINDOW` | Keep every frame of the region for this many seconds, a second after launch, whatever is pressed: the way to record the gear's menu opening. |
+| `GLASS_PROBE`, `GLASS_PROBE_SIZES` | Glass circles of these sizes over flat colours instead of the screen. |
+| `GLASS_PROBE_INK` | Each probe circle carries a glyph in the primary style, one in explicit white and one telling its colour scheme. |
+| `GLASS_BLUR_PROBE` | Glass of thirteen sizes and shapes over a checkerboard of 40 pt cells instead of the screen; with `GLASS_PROBE_BARE` the checkerboard alone, with `GLASS_PROBE_PALETTE` cells of five greys and three colours centred on the pieces, scaled by `GLASS_PROBE_SCALE`, with `GLASS_PROBE_SET=thin` eighteen capsules of thin glass along the cells, with `GLASS_PROBE_SET=menu` a system menu's control whose open menu stands over the cells, and with `GLASS_PROBE_SET=sheet` a control presenting an empty sheet at its medium height. The sample's gallery draws the same probe for the `probe` extra (`blur`, `bare`, `palette`, `palette-thin`, and `menu` with a menu's panel where the reference's menu opens, each with `-bare`) and `probeScale`. |
+| `GLASS_CONTROLS` | The system's tab bar and segmented control instead of the screen. |
+| `GLASS_CONTROLS_WHITE` | Those controls over a white page. |
+| `GLASS_MENUS` | A pull-down with every kind of entry, a plain menu and a card's context menu over the screen. |
+| `GLASS_OPEN` | An exhibit that presents a dialog, such as the alert, presents it as soon as it opens. |
+| `GLASS_REMOTE` | The gallery opens on `GLASS_EXHIBIT` (or the first exhibit), records itself from the first command that asks for a frame, so ReplayKit asks once a launch and never while the Mac records over the cable, and follows the Darwin notifications `tv.quven.glass.remote.show.<exhibit>`, `.save` and `.record.<seconds>` (`devicectl device notification post`); `remote-last.txt` in Documents names the latest frames, and `remote-region.txt` the region a recording keeps. A Mac can also take the screen over the cable as a capture device, with no prompt at all. |
