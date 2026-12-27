@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -507,7 +508,7 @@ private fun MenuRowBody(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(metrics.rowHeight)
+            .heightIn(min = metrics.rowHeight)
             .onPlaced { row.coordinates = it }
             .drawBehind {
                 if (lit > 0f) {
@@ -542,7 +543,7 @@ private fun MenuGlyph(painter: Painter, ink: Color, modifier: Modifier) {
 }
 
 /**
- * Draws a row's name on one line, cut short where the menu is at its widest.
+ * Draws a row's name, wrapped onto a second line where the menu is at its widest.
  *
  * @param text The name.
  * @param color The name's colour.
@@ -553,24 +554,27 @@ private fun MenuGlyph(painter: Painter, ink: Color, modifier: Modifier) {
 @Composable
 private fun MenuLabel(text: String, color: Color, start: Dp, end: Dp, bold: Boolean = false) {
     val menu = LocalOpenMenu.current
-    Box(Modifier.padding(start = start, end = end)) { MenuText(text, color, menu.metrics.labelSize, menu, if (bold) FontWeight.SemiBold else null) }
+    Box(Modifier.padding(start = start, end = end, top = LabelBreathing, bottom = LabelBreathing)) {
+        MenuText(text, color, menu.metrics.labelSize, menu, if (bold) FontWeight.SemiBold else null, maxLines = LabelLines)
+    }
 }
 
 /**
- * Draws one line of a menu's text in its typeface.
+ * Draws a menu's text in its typeface, one line unless a row's name asks for more.
  *
  * @param text The text.
  * @param color The text's colour.
  * @param size The text's size.
  * @param menu The menu the text stands in.
  * @param weight The text's weight, or `null` for the typeface's own.
+ * @param maxLines The most lines the text takes.
  */
 @Composable
-private fun MenuText(text: String, color: Color, size: TextUnit, menu: OpenMenu, weight: FontWeight? = null) {
+private fun MenuText(text: String, color: Color, size: TextUnit, menu: OpenMenu, weight: FontWeight? = null, maxLines: Int = 1) {
     BasicText(
         text = text,
         style = menu.textStyle.merge(TextStyle(color = color, fontSize = size, fontWeight = weight)),
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -681,6 +685,9 @@ private val CheckTurn = Offset(0.37f, 0.86f)
 private val CheckEnd = Offset(0.94f, 0.12f)
 private const val CheckStroke = 0.17f
 private val ChevronSize = 13.dp
+
+private const val LabelLines = 2
+private val LabelBreathing = 4.dp
 private val ChevronStart = Offset(0.32f, 0.12f)
 private val ChevronTip = Offset(0.7f, 0.5f)
 private const val ChevronStroke = 0.17f

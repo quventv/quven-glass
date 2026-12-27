@@ -12,7 +12,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -190,6 +194,18 @@ class QuvenGlassMenuTest {
         }
 
         assertEquals(0, chosen)
+    }
+
+    @Test
+    fun aNameWiderThanTheWidestMenu_takesASecondLine_andItsRowGrowsToHoldIt() {
+        val name = "Add this title to the collection chosen for the weekend evenings"
+        show(QuvenGlassMenuMetrics.Phone) { QuvenGlassMenuItem(name, {}, Modifier.testTag("long")) }
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(name, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+
+        assertEquals(2, layouts.single().lineCount)
+        assertTrue("the row did not grow past ${heightOf(tagged("long"))}", heightOf(tagged("long")) > 42f)
     }
 
     private fun render(
