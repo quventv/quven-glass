@@ -379,6 +379,7 @@ internal fun MenuChevron(color: Color, turn: () -> Float) {
  * @param modifier Modifier applied to the row.
  * @param enabled Whether the option can be chosen; a disabled one is drawn dimmed and lights for no press.
  * @param role The kind of option: [Role.RadioButton] for one of several, [Role.Checkbox] for a toggle.
+ * @param detail A second, smaller line under the name, such as the direction of the order in force, or `null` for none.
  */
 @Composable
 public fun QuvenGlassMenuChoice(
@@ -388,6 +389,7 @@ public fun QuvenGlassMenuChoice(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     role: Role = Role.RadioButton,
+    detail: String? = null,
 ) {
     val menu = LocalOpenMenu.current
     val metrics = menu.metrics
@@ -402,7 +404,7 @@ public fun QuvenGlassMenuChoice(
                     .size(metrics.checkSize),
             )
         }
-        MenuLabel(label, ink, start = metrics.choiceLabelStart, end = metrics.sideInset)
+        MenuLabel(label, ink, start = metrics.choiceLabelStart, end = metrics.sideInset, detail = detail)
     }
 }
 
@@ -543,19 +545,21 @@ private fun MenuGlyph(painter: Painter, ink: Color, modifier: Modifier) {
 }
 
 /**
- * Draws a row's name, wrapped onto a second line where the menu is at its widest.
+ * Draws a row's name, wrapped onto a second line where the menu is at its widest, over its detail where it has one.
  *
  * @param text The name.
  * @param color The name's colour.
  * @param start The distance from the menu's start to the name.
  * @param end The least room after the name.
  * @param bold Whether the name is drawn in bold.
+ * @param detail The smaller line under the name, or `null` for none.
  */
 @Composable
-private fun MenuLabel(text: String, color: Color, start: Dp, end: Dp, bold: Boolean = false) {
+private fun MenuLabel(text: String, color: Color, start: Dp, end: Dp, bold: Boolean = false, detail: String? = null) {
     val menu = LocalOpenMenu.current
-    Box(Modifier.padding(start = start, end = end, top = LabelBreathing, bottom = LabelBreathing)) {
+    Column(Modifier.padding(start = start, end = end, top = LabelBreathing, bottom = LabelBreathing)) {
         MenuText(text, color, menu.metrics.labelSize, menu, if (bold) FontWeight.SemiBold else null, maxLines = LabelLines)
+        if (detail != null) MenuText(detail, menu.colors.title, menu.metrics.titleSize, menu)
     }
 }
 

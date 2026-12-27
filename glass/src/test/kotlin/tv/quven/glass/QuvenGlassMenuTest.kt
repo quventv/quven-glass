@@ -208,6 +208,19 @@ class QuvenGlassMenuTest {
         assertTrue("the row did not grow past ${heightOf(tagged("long"))}", heightOf(tagged("long")) > 42f)
     }
 
+    @Test
+    fun aChoicesDetail_standsUnderItsName_atTheSameStart_andItsRowGrowsToHoldIt() {
+        show(QuvenGlassMenuMetrics.Phone) {
+            QuvenGlassMenuChoice("Title", selected = true, onClick = {}, modifier = Modifier.testTag("detailed"), detail = "A to Z")
+            QuvenGlassMenuChoice("Year", selected = false, onClick = {}, modifier = Modifier.testTag("plain"))
+        }
+
+        assertEquals(drawn("Title").left.value, drawn("A to Z").left.value, 0.5f)
+        assertTrue("the detail stands over the name", drawn("A to Z").top >= drawn("Title").bottom)
+        assertTrue("the row did not grow", heightOf(tagged("detailed")) > heightOf(tagged("plain")))
+        assertEquals(42f, heightOf(tagged("plain")), 0.5f)
+    }
+
     private fun render(
         metrics: QuvenGlassMenuMetrics,
         onFirst: () -> Unit = {},
