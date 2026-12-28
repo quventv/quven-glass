@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -72,6 +73,16 @@ class QuvenGlassSegmentedControlTest {
         assertEquals(DpSize(98.dp, 28.dp), thumb.thumb)
         assertEquals(DpSize(116.dp, 40.dp), thumb.lens)
         assertEquals(1f, thumb.glass.zoom, 0f)
+    }
+
+    @Test
+    fun thePillTakesTheColourAsked_keepingItsSizesAndLens() {
+        val accent = Color(0xFFD95D2B)
+
+        val asked = segmentThumb(DpSize(98.dp, 28.dp), accent)
+
+        assertEquals(accent, asked.colour)
+        assertEquals(segmentThumb(DpSize(98.dp, 28.dp)).lens, asked.lens)
     }
 
     @Test

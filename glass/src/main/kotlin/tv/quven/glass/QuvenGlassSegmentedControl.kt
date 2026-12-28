@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * @param reduceMotion Whether motion is reduced: the pill then slides without lifting into a lens.
  * @param role The role every option reads as: [Role.Tab] where the options switch between views, [Role.RadioButton]
  * where they choose a value.
+ * @param pillColour The pill's colour: the system's grey, or an application's accent where the chosen option is lit.
  * @param optionModifier Returns the modifier applied to one option's node, such as its test tag.
  * @param option Draws one option, centred in its room and told whether it is chosen; it answers no press of its own.
  */
@@ -58,6 +59,7 @@ public fun <T> QuvenGlassSegmentedControl(
     style: QuvenGlassStyle = QuvenGlassStyle.Standard,
     reduceMotion: Boolean = false,
     role: Role = Role.Tab,
+    pillColour: Color = PillColour,
     optionModifier: (option: T) -> Modifier = { Modifier },
     option: @Composable (option: T, selected: Boolean) -> Unit,
 ) {
@@ -73,7 +75,7 @@ public fun <T> QuvenGlassSegmentedControl(
             .distinctUntilChanged()
             .collectLatest { lens.follow(it) }
     }
-    val thumb = remember(optionSize) { segmentThumb(optionSize) }
+    val thumb = remember(optionSize, pillColour) { segmentThumb(optionSize, pillColour) }
     Box(
         modifier
             .height(TouchHeight)
@@ -118,12 +120,13 @@ public fun <T> QuvenGlassSegmentedControl(
  * Apple's: the lens 18 wider and 12 taller than the pill, its glass clear and showing the options at their own size.
  *
  * @param optionSize The size every option takes.
+ * @param colour The pill's colour; the system's grey by default.
  * @return The pill.
  */
-internal fun segmentThumb(optionSize: DpSize): GlassLensThumb = GlassLensThumb(
+internal fun segmentThumb(optionSize: DpSize, colour: Color = PillColour): GlassLensThumb = GlassLensThumb(
     thumb = optionSize,
     lens = DpSize(optionSize.width + LensGrowth.width, optionSize.height + LensGrowth.height),
-    colour = PillColour,
+    colour = colour,
     glass = GlassLensThumb.LensMaterial.copy(zoom = 1f),
 )
 
