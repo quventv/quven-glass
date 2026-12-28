@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -43,6 +44,8 @@ import androidx.compose.ui.util.lerp
  * @property colour The colour of the thumb at rest.
  * @property shadow The soft shadow the thumb casts at rest, which fades with it.
  * @property glass The clear glass of the lens once lifted.
+ * @property underContent Whether the resting thumb lies under the control's content, as an opaque fill must, rather than
+ * over it as a see-through one may.
  */
 internal class GlassLensThumb(
     val thumb: DpSize,
@@ -50,6 +53,7 @@ internal class GlassLensThumb(
     val colour: Color = Color.White,
     val shadow: Shadow = RestingShadow,
     val glass: QuvenGlassStyle = LensMaterial,
+    val underContent: Boolean = false,
 ) {
 
     /**
@@ -196,11 +200,15 @@ internal fun BoxScope.LensTrack(
             .matchParentSize()
             .onSizeChanged { size = it }
             .then(if (liquid) Modifier.lensSource(backdrop) { frame().takeIf { lift() > 0f } } else Modifier)
-            .drawBehind(track),
+            .drawBehind(track)
+            .then(if (thumb.underContent) Modifier.drawBehind { drawRestingThumb(thumb, frame(), if (liquid) thumb.thumbOpacity(lift()) else 1f) } else Modifier),
         content = content,
     )
     LensThumb(thumb, backdrop, lift, frame, liquid)
 }
+
+private fun DrawScope.drawRestingThumb(thumb: GlassLensThumb, frame: Rect, opacity: Float) =
+    drawRoundRect(thumb.colour, frame.topLeft, frame.size, CornerRadius(frame.height / 2f), alpha = opacity)
 
 /**
  * Draws a [GlassLensThumb] at the frame [frame] reads, over [backdrop], which records the track alone.
@@ -228,14 +236,16 @@ private fun BoxScope.LensThumb(
             .testTag(LensThumbTag)
             .then(glass),
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = if (liquid) thumb.thumbOpacity(lift()) else 1f }
-                .blur(if (liquid) thumb.thumbBlur(shown) else 0.dp, BlurredEdgeTreatment.Unbounded)
-                .dropShadow(CircleShape, thumb.shadow)
-                .background(thumb.colour, CircleShape),
-        )
+        if (!thumb.underContent) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = if (liquid) thumb.thumbOpacity(lift()) else 1f }
+                    .blur(if (liquid) thumb.thumbBlur(shown) else 0.dp, BlurredEdgeTreatment.Unbounded)
+                    .dropShadow(CircleShape, thumb.shadow)
+                    .background(thumb.colour, CircleShape),
+            )
+        }
     }
 }
 

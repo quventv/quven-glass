@@ -127,6 +127,7 @@ internal fun segmentThumb(optionSize: DpSize, colour: Color = PillColour): Glass
     thumb = optionSize,
     lens = DpSize(optionSize.width + LensGrowth.width, optionSize.height + LensGrowth.height),
     colour = colour,
+    underContent = colour != PillColour,
     glass = GlassLensThumb.LensMaterial.copy(zoom = 1f),
 )
 

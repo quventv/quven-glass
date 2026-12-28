@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,6 +84,8 @@ class QuvenGlassSegmentedControlTest {
         val asked = segmentThumb(DpSize(98.dp, 28.dp), accent)
 
         assertEquals(accent, asked.colour)
+        assertTrue(asked.underContent)
+        assertFalse(segmentThumb(DpSize(98.dp, 28.dp)).underContent)
         assertEquals(segmentThumb(DpSize(98.dp, 28.dp)).lens, asked.lens)
     }
 
