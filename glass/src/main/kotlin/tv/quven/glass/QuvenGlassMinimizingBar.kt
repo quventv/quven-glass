@@ -84,10 +84,11 @@ public fun QuvenGlassMinimizingBar(
         return@remember { minimizingBarFold(progress.value, minimizing = minimized, width, tall, inset) }
     }
     val item = remember(style) { style.forBarItems() }
+    val bar = remember(style) { style.forTabBarContainers() }
     val gaps = with(density) { AccessoryGaps(AccessoryGap.toPx(), AccessoryInlineGap.toPx()) }
     Layout(
         {
-            QuvenGlassContainer(style = style, backdrop = backdrop) {
+            QuvenGlassContainer(style = bar, backdrop = backdrop) {
                 Layout({
                     FoldingTabs(
                         atRest = progress.value == 0f && !minimized,

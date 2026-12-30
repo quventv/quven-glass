@@ -120,8 +120,7 @@ public fun QuvenGlassSearchMorph(
         }
     }
     val item = remember(style) { style.forBarItems() }
-    // One program draws the whole bar, so the pill of the tabs takes its colour from the bar's own material.
-    val bar = remember(style) { style.copy(platter = style.tabPlatter) }
+    val bar = remember(style) { style.forTabBarContainers() }
     val gaps = with(density) { AccessoryGaps(AccessoryGap.toPx(), AccessoryInlineGap.toPx()) }
     Layout(
         {

@@ -2,6 +2,11 @@
 
 Versions follow Semantic Versioning.
 
+## [3.1.1] - 2026-12-30
+
+### Fixed
+- The chosen tab of `QuvenGlassMinimizingBar` stands on `tabPlatter`, as it does in the bar with Search beside it.
+
 ## [3.1.0] - 2026-12-30
 
 ### Added

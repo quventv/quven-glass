@@ -358,6 +358,14 @@ public data class QuvenGlassStyle(
     )
 
     /**
+     * Returns this material as a container holding a tab bar draws it. One program draws every surface of a container, so
+     * the pill of the tabs takes its colour from the container's material.
+     *
+     * @return The container's material.
+     */
+    internal fun forTabBarContainers(): QuvenGlassStyle = copy(platter = tabPlatter)
+
+    /**
      * Returns this material with its growth under the finger left out where motion is reduced, so a press only lights it.
      *
      * @param reduceMotion Whether motion is reduced.

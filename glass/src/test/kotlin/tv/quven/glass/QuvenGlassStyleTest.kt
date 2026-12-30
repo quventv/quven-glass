@@ -103,6 +103,7 @@ class QuvenGlassStyleTest {
         assertEquals(0.52f, track.platter.alpha, 0.005f)
         assertEquals(0f, track.platter.red, 0f)
         assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTracks().platter)
+        assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTabBarContainers().platter)
     }
 
     @Test
