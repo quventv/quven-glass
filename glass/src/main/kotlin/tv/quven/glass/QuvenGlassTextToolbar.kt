@@ -367,7 +367,7 @@ private fun EditMenuBar(
         },
         modifier = Modifier
             .height(metrics.height)
-            .liquidGlass(backdrop, style, CircleShape, null, reduceMotion, lift = null, pill = null)
+            .liquidGlass(backdrop, style, CircleShape, reduceMotion = reduceMotion)
             .drawBehind {
                 val tall = metrics.hairlineHeight.toPx()
                 hairlines.value.forEach { x ->
@@ -437,7 +437,7 @@ private fun ExpandedEditMenu(
     val clipboard = actions.filter { it.kind in ClipboardKinds }
     val others = actions - clipboard.toSet()
     val palette = clipboard.mapNotNull { action -> editGlyph(action)?.let { glyph -> PaletteAction(action.label, glyph) { run(action) } } }
-    Box(Modifier.liquidGlass(backdrop, remember(style) { style.forMenus() }, RoundedCornerShape(metrics.cornerRadius), null, reduceMotion, lift = null, pill = null)) {
+    Box(Modifier.liquidGlass(backdrop, remember(style) { style.forMenus() }, RoundedCornerShape(metrics.cornerRadius), reduceMotion = reduceMotion)) {
         QuvenGlassMenu(metrics = metrics, textStyle = textStyle) {
             if (palette.isNotEmpty()) MenuPalette(palette)
             if (palette.isNotEmpty() && others.isNotEmpty()) QuvenGlassMenuDivider()

@@ -94,7 +94,7 @@ internal const val LiquidGlassContent = "content"
  *
  * Press. `shapeState` holds how far a surface is lifted, lit, turned towards white and turned light. Where `pressGlow` is
  * positive, a lit surface turns towards the untoned backdrop lit `pressGlow` times, its saturation scaled by `pressSaturation`
- * and up to `pressBrighten` added, the more the darker it is, blurred `pressBlur` further, while it reads the backdrop
+ * and `pressBrighten` added, blurred `pressBlur` further, while it reads the backdrop
  * `pressZoom` times further from its centre; where `pressLighten` is, it turns towards white by `pressLighten` times the mean
  * luminance under it. Interactive glass brightens around the finger as a Gaussian, by `touchLook`. Where `rimGlow` is positive,
  * the rim shows what lies just outside it `rimGlow` times brighter. Over a see-through backdrop the glass keeps the backdrop's
@@ -264,178 +264,228 @@ half lumaUnder(float4 rect) {
     return sum / 9.0;
 }
 
-half4 main(float2 coord) {
-    float pixel = detail.y;
-    float3 edge = float3(0.0, -1.0, FAR);
+// What one pixel stands on: the outline it is nearest to, and what the surfaces holding it are doing.
+struct Ground {
+    float3 edge;
+    float4 rect;
+    float2 bevel;
+    half4 picture;
+    half4 aura;
+    float turned;
+    float lift;
+    float glow;
+    float white;
+    float touched;
+};
+
+Ground groundAt(float2 coord) {
+    Ground g;
+    g.edge = float3(0.0, -1.0, FAR);
+    g.rect = shapeRect[0];
+    g.bevel = shapeBevel[0];
+    g.picture = half4(shapePicture[0]);
+    g.aura = half4(shapeAura[0]);
+    g.turned = shapeState[0].w;
+    g.lift = 0.0;
+    g.glow = 0.0;
+    g.white = 0.0;
+    g.touched = 0.0;
     float closest = FAR;
-    float4 rect = shapeRect[0];
-    float2 bevel = shapeBevel[0];
-    half4 ofPicture = half4(shapePicture[0]);
-    half4 ofAura = half4(shapeAura[0]);
-    float turned = shapeState[0].w;
-    float lift = 0.0;
-    float glow = 0.0;
-    float white = 0.0;
-    float touched = 0.0;
     for (int i = 0; i < SURFACES; i++) {
         if (SURFACES == 1 || i < shapeCount) {
             float3 outline = outlineOf(coord, shapeRect[i], shapeRadii[i], shapeWedge[i]);
-            edge = SURFACES == 1 ? outline : joined(edge, outline, blend);
+            g.edge = SURFACES == 1 ? outline : joined(g.edge, outline, blend);
             if (SURFACES > 1 && outline.z < closest) {
                 closest = outline.z;
-                rect = shapeRect[i];
-                bevel = shapeBevel[i];
-                ofPicture = half4(shapePicture[i]);
-                ofAura = half4(shapeAura[i]);
-                turned = shapeState[i].w;
+                g.rect = shapeRect[i];
+                g.bevel = shapeBevel[i];
+                g.picture = half4(shapePicture[i]);
+                g.aura = half4(shapeAura[i]);
+                g.turned = shapeState[i].w;
             }
             if (LIVE) {
                 float4 state = shapeState[i];
                 float within = 1.0 - smoothstep(-EDGE_FEATHER, EDGE_FEATHER, outline.z);
-                lift = max(lift, state.x * within);
-                glow = max(glow, state.y * within);
-                white = max(white, state.z * state.y * within);
+                g.lift = max(g.lift, state.x * within);
+                g.glow = max(g.glow, state.y * within);
+                g.white = max(g.white, state.z * state.y * within);
                 if (shapeTouch[i].w > 0.0) {
                     float2 away = coord - shapeTouch[i].xy;
                     float sigma = shapeTouch[i].z;
-                    touched += within * shapeTouch[i].w * exp(-dot(away, away) / (2.0 * sigma * sigma));
+                    g.touched += within * shapeTouch[i].w * exp(-dot(away, away) / (2.0 * sigma * sigma));
                 }
                 float4 look = pillLook[i];
                 if (look.x > 0.0 && look.w > 0.0) {
                     float3 pill = roundBox(coord, pillRect[i], float4(look.z));
-                    edge = joined(edge, pill, PILL_JOIN_DP * pixel);
+                    g.edge = joined(g.edge, pill, PILL_JOIN_DP * detail.y);
                     float pillLift = look.w * look.x * (1.0 - smoothstep(-EDGE_FEATHER, EDGE_FEATHER, pill.z));
-                    lift = max(lift, pillLift);
-                    glow = max(glow, pillLift);
+                    g.lift = max(g.lift, pillLift);
+                    g.glow = max(g.glow, pillLift);
                 }
             }
         }
     }
-    float d = edge.z;
+    return g;
+}
+
+// How much of a pill covers a pixel.
+float pillCover(float2 coord, float4 rect, float4 look) {
+    return look.x > 0.0 ? clamp(0.5 - roundBox(coord, rect, float4(look.z)).z, 0.0, 1.0) * look.x : 0.0;
+}
+
+// Where a lifted pill, a lens of its own, sends the ray that would have landed at a point.
+float2 throughPills(float2 coord, float2 at) {
+    for (int i = 0; i < SURFACES; i++) {
+        float4 look = pillLook[i];
+        if (i < shapeCount && look.x > 0.0 && look.y > 0.0) {
+            float4 pr = pillRect[i];
+            float3 pill = roundBox(coord, pr, float4(look.z));
+            if (pill.z < 0.0) {
+                float strength = look.x * look.y;
+                float2 centre = 0.5 * (pr.xy + pr.zw);
+                float band = max(0.5 * min(pr.z - pr.x, pr.w - pr.y), 1.0);
+                at = centre + (at - centre) / (1.0 + PILL_MAGNIFY * strength);
+                at -= pill.xy * pow(clamp(1.0 + pill.z / band, 0.0, 1.0), PILL_CURVE) * PILL_FOLD_DP * detail.y * strength;
+            }
+        }
+    }
+    return at;
+}
+
+// The picture about a point under a pill, blurred, with its colours weighed by their luminance: the toned glass is what is
+// blurred there, so what its tone is worked out of, the picture and its square, is.
+void mistAt(float2 coord, float2 at, inout half3 x, inout half3 squared) {
+    for (int i = 0; i < SURFACES; i++) {
+        float covered = i < shapeCount ? pillCover(coord, pillRect[i], pillLook[i]) * (1.0 - pillLook[i].w) : 0.0;
+        if (covered > 0.0) {
+            half3 sum = half3(0.0);
+            half3 squares = half3(0.0);
+            for (int tap = 0; tap < 12; tap++) {
+                float turn = float(tap) * (tap < 4 ? 1.570796 : 0.785398) + 0.392699;
+                half3 near = pictureAt(at + float2(cos(turn), sin(turn)) * platterTone.w * (tap < 4 ? 0.75 : 1.65));
+                sum += near;
+                squares += near * luma(near);
+            }
+            x = mix(x, sum / 12.0, half(covered));
+            squared = mix(squared, squares / 12.0, half(covered));
+        }
+    }
+}
+
+// The colour of still glass before its light, unclamped, and what a press sees through it.
+half3 tonedAt(Ground g, half3 x, half3 squared, float2 around, out half3 seen) {
+    half X = luma(x);
+    half3 toned = x * g.picture.x - squared * g.picture.y + g.picture.z * X + g.aura.w;
+    seen = x;
+    if (aura.w > 0.0) {
+        half3 h = auraAt(around);
+        half H = luma(h);
+        toned += x * (g.picture.w * H) + h * (g.aura.x - g.aura.y * H + g.picture.w * X) + g.aura.z * H;
+        seen = mix(x, h, half(aura.w));
+    }
+    return toned;
+}
+
+// The light the rim catches at a depth inside the edge, given how squarely it faces the two lights.
+float rimShine(float inside, float facing) {
+    if (inside >= SHEEN_END_DP) {
+        return 0.0;
+    }
+    float focused = facing * facing;
+    focused *= focused;
+    focused *= focused;
+    float line = max(LINE_GAIN - LINE_FALL * inside, 0.0) * (1.0 - smoothstep(LINE_DP - 0.1, LINE_DP + 0.1, inside));
+    return light.x * mix(focused, facing, LINE_SPREAD) * (line + SHEEN_GAIN * exp(-inside / SHEEN_DP));
+}
+
+// The glass under its pills, each a tone and a colour over it.
+half3 underPills(float2 coord, half3 rgb, float turned) {
+    for (int i = 0; i < SURFACES; i++) {
+        half stands = i < shapeCount ? half(pillCover(coord, pillRect[i], pillLook[i])) * (1.0 - PLATTER_CLEARING * half(pillLook[i].w)) : 0.0;
+        if (stands > 0.0) {
+            float4 shown = mix(platter, lightPlatter, turned);
+            half3 deep = half(platterTone.x) + rgb * half(platterTone.z) + luma(rgb) * half(platterTone.y - platterTone.z);
+            rgb = mix(rgb, mix(clamp(deep, 0.0, 1.0), half3(shown.rgb), half(shown.a)), stands);
+        }
+    }
+    return rgb;
+}
+
+// The glass lit by a press, and by the finger on interactive glass.
+half3 answering(Ground g, half3 rgb, half3 seen, float2 at) {
+    half glow = half(g.glow);
+    if (g.glow > 0.0) {
+        if (pressGlow > 0.0) {
+            half3 soft = pressBlur > 0.0 ? softBackdropAt(at, pressBlur * g.glow) : seen;
+            rgb = mix(rgb, clamp(vividOf(soft, pressSaturation, pressGlow) + half(pressBrighten), 0.0, 1.0), glow);
+        }
+        if (pressLighten > 0.0 || g.white > 0.0) {
+            float lighten = pressLighten > 0.0 ? clamp(pressLighten * float(lumaUnder(g.rect)), 0.0, 1.0) * g.glow : 0.0;
+            rgb = mix(rgb, half3(1.0), half(max(g.white, lighten)));
+        }
+    }
+    if (g.touched > 0.0) {
+        if (touchLook.y > 0.0) {
+            rgb = mix(rgb, clamp(vividOf(rgb, touchLook.z, touchLook.y), 0.0, 1.0), half(g.touched));
+        }
+        rgb = clamp(rgb + half(g.touched * touchLook.x), 0.0, 1.0);
+    }
+    return rgb;
+}
+
+half4 main(float2 coord) {
+    float pixel = detail.y;
+    Ground g = groundAt(coord);
+    float d = g.edge.z;
     if (d > 1.0 + DARK_LINE_DP * pixel) {
         return half4(0.0);
     }
     float depth = max(-d, 0.0);
-    float inside = depth / pixel;
-    float2 n = edge.xy / max(length(edge.xy), EPSILON);
+    float2 n = g.edge.xy / max(length(g.edge.xy), EPSILON);
 
-    float shift = depth < bevel.x ? foldAt(depth, bevel) * (1.0 + LIFT_REACH_GAIN * lift) : 0.0;
+    // Where the ray lands.
+    float shift = depth < g.bevel.x ? foldAt(depth, g.bevel) * (1.0 + LIFT_REACH_GAIN * g.lift) : 0.0;
     float2 at = coord - n * shift;
     float2 around = coord;
     if (LIVE) {
-        float zoomed = zoom * mix(1.0, pressZoom, glow);
+        float zoomed = zoom * mix(1.0, pressZoom, g.glow);
         if (zoomed != 1.0 && d < 0.0) {
-            float2 centre = 0.5 * (rect.xy + rect.zw);
+            float2 centre = 0.5 * (g.rect.xy + g.rect.zw);
             at = centre + (at - centre) * zoomed;
             around = centre + (around - centre) * zoomed;
         }
-        for (int i = 0; i < SURFACES; i++) {
-            float4 look = pillLook[i];
-            if (i < shapeCount && look.x > 0.0 && look.y > 0.0) {
-                float4 pr = pillRect[i];
-                float3 pill = roundBox(coord, pr, float4(look.z));
-                if (pill.z < 0.0) {
-                    float strength = look.x * look.y;
-                    float2 centre = 0.5 * (pr.xy + pr.zw);
-                    float band = max(0.5 * min(pr.z - pr.x, pr.w - pr.y), 1.0);
-                    at = centre + (at - centre) / (1.0 + PILL_MAGNIFY * strength);
-                    at -= pill.xy * pow(clamp(1.0 + pill.z / band, 0.0, 1.0), PILL_CURVE) * PILL_FOLD_DP * pixel * strength;
-                }
-            }
-        }
+        at = throughPills(coord, at);
     }
 
+    // The colour it brings back.
     half3 x = pictureAt(at);
     float spread = detail.x * shift;
     if (spread > MIN_SPREAD_PX) {
         x = half3(pictureAt(at + n * spread).r, x.g, pictureAt(at - n * spread).b);
     }
-    half X = luma(x);
-    half3 loss = x * X;
+    half3 squared = x * luma(x);
     if (LIVE && platterTone.w > 0.0) {
-        // Under a pill the toned glass is blurred, so what its tone is worked out of, the picture and its square, is.
-        for (int i = 0; i < SURFACES; i++) {
-            float4 look = pillLook[i];
-            if (i < shapeCount && look.x > 0.0 && look.w < 1.0) {
-                float covered = clamp(0.5 - roundBox(coord, pillRect[i], float4(look.z)).z, 0.0, 1.0) * look.x * (1.0 - look.w);
-                if (covered > 0.0) {
-                    half3 sum = half3(0.0);
-                    half3 squares = half3(0.0);
-                    for (int tap = 0; tap < 12; tap++) {
-                        float turn = float(tap) * (tap < 4 ? 1.570796 : 0.785398) + 0.392699;
-                        half3 near = pictureAt(at + float2(cos(turn), sin(turn)) * platterTone.w * (tap < 4 ? 0.75 : 1.65));
-                        sum += near;
-                        squares += near * luma(near);
-                    }
-                    x = mix(x, sum / 12.0, half(covered));
-                    loss = mix(loss, squares / 12.0, half(covered));
-                    X = luma(x);
-                }
-            }
-        }
+        mistAt(coord, at, x, squared);
     }
-    half3 toned = x * ofPicture.x - loss * ofPicture.y + ofPicture.z * X + ofAura.w;
-    half3 seen = x;
-    if (aura.w > 0.0) {
-        half3 h = auraAt(around);
-        half H = luma(h);
-        toned += x * (ofPicture.w * H) + h * (ofAura.x - ofAura.y * H + ofPicture.w * X) + ofAura.z * H;
-        seen = mix(x, h, half(aura.w));
-    }
-    half3 rgb = clamp(toned, 0.0, 1.0);
+    half3 seen;
+    half3 toned = tonedAt(g, x, squared, around, seen);
 
     // A tint covers the glass and brightens a little with what lies under it; the rim catches its light over the tint.
     half3 hue = half3(tint.rgb);
     half covers = half(tint.a);
-    rgb = mix(rgb, hue + (1.0 - hue) * (TINT_GLOW * luma(seen)), covers);
+    half3 rgb = mix(clamp(toned, 0.0, 1.0), hue + (1.0 - hue) * (TINT_GLOW * luma(seen)), covers);
     float facing = dot(n, light.yz);
     facing *= facing;
-    float shine = LIVE && !(pressLighten > 0.0 || white > 0.0 || touched > 0.0) ? LIFT_GLOW * glow : 0.0;
-    if (inside < SHEEN_END_DP) {
-        float focused = facing * facing;
-        focused *= focused;
-        focused *= focused;
-        float line = max(LINE_GAIN - LINE_FALL * inside, 0.0) * (1.0 - smoothstep(LINE_DP - 0.1, LINE_DP + 0.1, inside));
-        shine += light.x * mix(focused, facing, LINE_SPREAD) * (line + SHEEN_GAIN * exp(-inside / SHEEN_DP));
-    }
+    float inside = depth / pixel;
+    bool lit = pressLighten > 0.0 || g.white > 0.0 || g.touched > 0.0;
+    float shine = rimShine(inside, facing) + (LIVE && !lit ? LIFT_GLOW * g.glow : 0.0);
     rgb += half(shine) * mix(half3(1.0), min(TINT_SHINE + TINT_SHINE_OWN * hue, 1.0), covers);
-
     half rim = half(1.0 - smoothstep(0.0, RIM_WIDTH_DP, inside));
     if (LIVE) {
         if (pressTintGlow > 1.0) {
-            rgb = mix(rgb, clamp(rgb * half(pressTintGlow), 0.0, 1.0), half(glow * tint.a));
+            rgb = mix(rgb, clamp(rgb * half(pressTintGlow), 0.0, 1.0), half(g.glow) * covers);
         }
-        for (int i = 0; i < SURFACES; i++) {
-            float4 look = pillLook[i];
-            if (i < shapeCount && look.x > 0.0) {
-                float covered = clamp(0.5 - roundBox(coord, pillRect[i], float4(look.z)).z, 0.0, 1.0);
-                float4 shown = mix(platter, lightPlatter, turned);
-                half stands = half(covered * look.x) * (1.0 - PLATTER_CLEARING * half(look.w));
-                half3 deep = half(platterTone.x) + rgb * half(platterTone.z) + luma(rgb) * half(platterTone.y - platterTone.z);
-                rgb = mix(rgb, mix(clamp(deep, 0.0, 1.0), half3(shown.rgb), half(shown.a)), stands);
-            }
-        }
-        if (glow > 0.0) {
-            if (pressGlow > 0.0) {
-                half3 soft = pressBlur > 0.0 ? softBackdropAt(at, pressBlur * glow) : seen;
-                // The added light falls off steeply with brightness: all of it over black, almost none over a mid colour.
-                half dim = 1.0 - luma(soft);
-                dim *= dim;
-                dim *= dim;
-                dim *= dim;
-                rgb = mix(rgb, clamp(vividOf(soft, pressSaturation, pressGlow) + half(pressBrighten) * dim, 0.0, 1.0), half(glow));
-            }
-            if (pressLighten > 0.0 || white > 0.0) {
-                float lighten = pressLighten > 0.0 ? clamp(pressLighten * float(lumaUnder(rect)), 0.0, 1.0) * glow : 0.0;
-                rgb = mix(rgb, half3(1.0), half(max(white, lighten)));
-            }
-        }
-        if (touched > 0.0) {
-            if (touchLook.y > 0.0) {
-                rgb = mix(rgb, clamp(vividOf(rgb, touchLook.z, touchLook.y), 0.0, 1.0), half(touched));
-            }
-            rgb = clamp(rgb + half(touched * touchLook.x), 0.0, 1.0);
-        }
+        rgb = answering(g, underPills(coord, rgb, g.turned), seen, at);
         if (rimGlow > 0.0 && rim > 0.0) {
             rgb = mix(rgb, clamp(backdropAt(coord + n * RIM_REACH_DP * pixel) * half(rimGlow), 0.0, 1.0), rim);
         }

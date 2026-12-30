@@ -23,7 +23,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -145,7 +144,7 @@ internal fun GlassSwitch(
                     }
                 },
             )
-            .alpha(if (enabled) 1f else DisabledAlpha),
+            .dimmedUnless(enabled),
     ) {
         LensTrack(
             thumb = GlassLensThumb.Control,

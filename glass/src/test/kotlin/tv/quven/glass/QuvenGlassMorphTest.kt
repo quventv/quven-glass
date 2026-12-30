@@ -148,8 +148,7 @@ class QuvenGlassMorphTest {
             }
         }
 
-        compose.runOnIdle { expanded = true }
-        compose.waitForIdle()
+        settle(open = true)
 
         assertTrue("The glass's drop led its spread by $lead at half its spread", lead > DropLead)
     }
@@ -158,8 +157,7 @@ class QuvenGlassMorphTest {
     fun opening_laysThePanelWhereThePlacementStandsIt_andTheStateReadsShown() {
         render()
 
-        compose.runOnIdle { expanded = true }
-        compose.waitForIdle()
+        settle(open = true)
 
         val panel = compose.onNodeWithTag(PanelTag).getUnclippedBoundsInRoot()
         assertEquals(200f - PanelWidth, panel.left.value, 0.5f)
@@ -170,68 +168,48 @@ class QuvenGlassMorphTest {
     @Test
     fun closing_returnsTheGlassIntoItsControl_andLeavesNoPanel() {
         render()
-        compose.runOnIdle { expanded = true }
-        compose.waitForIdle()
+        settle(open = true)
 
-        compose.runOnIdle { expanded = false }
-        compose.waitForIdle()
+        settle(open = false)
 
         compose.onNodeWithTag(PanelTag).assertDoesNotExist()
         assertFalse(state.isShown)
     }
 
     @Test
-    fun closing_keepsTheControlHidden_untilTheSpringHasSettled() {
+    fun closing_keepsTheControlHidden_untilTheGlassStandsAtItsPlace_withinHalfASecond() {
         render()
-        compose.runOnIdle { expanded = true }
-        compose.waitForIdle()
-
-        compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { expanded = false }
-        var frames = 0
-        do {
-            compose.mainClock.advanceTimeByFrame()
-            assertTrue("The control showed at frame $frames while the glass still moved", state.isShown || !state.progress.isRunning)
-            frames++
-        } while ((frames < SettleFrames / 10 || state.progress.isRunning) && frames < SettleFrames)
-
-        assertFalse(state.isShown)
-    }
-
-    @Test
-    fun closing_returnsIntoTheControlWithinAQuarterOfASecond_withoutSwingingPastIt() {
-        render()
-        compose.runOnIdle { expanded = true }
-        compose.waitForIdle()
+        settle(open = true)
 
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { expanded = false }
         var elapsed = 0L
-        while (state.isShown && elapsed < SettleFrames * FrameMillis) {
+        do {
             compose.mainClock.advanceTimeBy(FrameMillis)
             elapsed += FrameMillis
-            assertTrue("The glass swung past its control at $elapsed ms", state.progress.value >= 0f)
-        }
+            assertTrue("The control showed at $elapsed ms while the glass still moved", state.isShown || state.player.pose == MorphPose.Closed)
+        } while (state.isShown && elapsed < SettleFrames * FrameMillis)
 
         assertFalse(state.isShown)
-        assertTrue("The glass took $elapsed ms to close", elapsed <= 250L)
+        assertTrue("The glass took $elapsed ms to close", elapsed <= 500L)
     }
 
     @Test
-    fun closing_stretchesTheControlAsTheGlassLands_andSettlesItBack() {
-        var longest = 0f
-        render {
-            LaunchedEffect(Unit) { snapshotFlow { state.landing.value }.collect { longest = maxOf(longest, it) } }
-        }
-        compose.runOnIdle { expanded = true }
-        compose.waitForIdle()
-        assertEquals(0f, longest, 0.001f)
+    fun aClosingCutShort_turnsTheGlassBackFromWhereItIs() {
+        render()
+        settle(open = true)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { expanded = false }
+        compose.mainClock.advanceTimeBy(100L)
+        val left = state.player.pose
 
-        compose.runOnIdle { expanded = false }
-        compose.waitForIdle()
+        compose.runOnUiThread { expanded = true }
+        compose.mainClock.advanceTimeBy(FrameMillis * 2)
 
-        assertEquals(1f, longest, 0.1f)
-        assertEquals(0f, state.landing.value, 0.01f)
+        assertEquals(left.width, state.player.pose.width, 0.2f)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(MorphPose.Open, state.player.pose)
     }
 
     @Test
@@ -240,10 +218,8 @@ class QuvenGlassMorphTest {
         render { remember<Int> { ++compositions } }
 
         repeat(2) {
-            compose.runOnIdle { expanded = true }
-            compose.waitForIdle()
-            compose.runOnIdle { expanded = false }
-            compose.waitForIdle()
+            settle(open = true)
+            settle(open = false)
         }
 
         assertEquals(1, compositions)
@@ -254,13 +230,17 @@ class QuvenGlassMorphTest {
     fun underReducedMotion_thePanelStandsOpenAndClosesAway() {
         render(reduceMotion = true)
 
-        compose.runOnIdle { expanded = true }
-        compose.waitForIdle()
+        settle(open = true)
         assertEquals(20f, compose.onNodeWithTag(PanelTag).getUnclippedBoundsInRoot().top.value, 0.5f)
 
         compose.runOnIdle { expanded = false }
         compose.waitForIdle()
         compose.onNodeWithTag(PanelTag).assertDoesNotExist()
+    }
+
+    private fun settle(open: Boolean) {
+        compose.runOnIdle { expanded = open }
+        compose.waitForIdle()
     }
 
     private fun render(reduceMotion: Boolean = false, inside: @Composable () -> Unit = {}) {

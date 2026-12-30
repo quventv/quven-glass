@@ -15,9 +15,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
@@ -25,11 +27,45 @@ import kotlin.math.sin
 
 /** The shape of a [QuvenGlassCircularGauge]. */
 public enum class QuvenGlassGaugeStyle {
-    /** An arc open at its foot, with a knob at the value, its name in the gap. */
-    Open,
+    /** An arc open at its foot, whose knob marks the value. */
+    Open {
+        override val valueRise: Dp get() = 1.dp
 
-    /** A whole ring filled from its top as far as the value. */
-    Capacity,
+        override fun DrawScope.drawRing(level: Float, color: Color) {
+            drawArcOf(color, OpenStart, OpenSweep)
+            val radians = Math.toRadians((OpenStart + OpenSweep * level).toDouble())
+            val radius = (size.width - RingWidth.toPx()) / 2f
+            val knob = Offset(center.x + radius * cos(radians).toFloat(), center.y + radius * sin(radians).toFloat())
+            drawCircle(Color.Black, RingWidth.toPx() * KnobGapShare, knob)
+            drawCircle(color, RingWidth.toPx() / 2f, knob)
+        }
+    },
+
+    /** A whole ring, filled as far as the value. */
+    Capacity {
+        override val valueRise: Dp get() = 0.dp
+
+        override fun DrawScope.drawRing(level: Float, color: Color) {
+            drawArcOf(color.copy(alpha = color.alpha * RingTrackShare), FromTheTop, FullTurn)
+            if (level > 0f) drawArcOf(color, FromTheTop, FullTurn * level)
+        }
+    }, ;
+
+    /** Gets how far above the ring's middle the value stands, making room for a caption at an open ring's foot. */
+    internal abstract val valueRise: Dp
+
+    /**
+     * Draws the ring at [level].
+     *
+     * @param level The value, from 0 to 1.
+     * @param color The ring's colour.
+     */
+    internal abstract fun DrawScope.drawRing(level: Float, color: Color)
+}
+
+private fun DrawScope.drawArcOf(color: Color, start: Float, sweep: Float) {
+    val width = RingWidth.toPx()
+    drawArc(color, start, sweep, false, Offset(width / 2f, width / 2f), Size(size.width - width, size.height - width), style = Stroke(width, cap = StrokeCap.Round))
 }
 
 /**
@@ -87,29 +123,10 @@ public fun QuvenGlassCircularGauge(
 ) {
     val level = value.coerceIn(0f, 1f)
     Box(modifier.size(RingDiameter).progressSemantics(level), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(RingDiameter)) {
-            val width = RingWidth.toPx()
-            val inset = width / 2f
-            val arc = Size(size.width - width, size.height - width)
-            val stroke = Stroke(width, cap = StrokeCap.Round)
-            when (style) {
-                QuvenGlassGaugeStyle.Capacity -> {
-                    drawArc(color.copy(alpha = color.alpha * RingTrackShare), -90f, 360f, false, Offset(inset, inset), arc, style = stroke)
-                    if (level > 0f) drawArc(color, -90f, 360f * level, false, Offset(inset, inset), arc, style = stroke)
-                }
-                QuvenGlassGaugeStyle.Open -> {
-                    drawArc(color, OpenStart, OpenSweep, false, Offset(inset, inset), arc, style = stroke)
-                    val radians = Math.toRadians((OpenStart + OpenSweep * level).toDouble())
-                    val radius = arc.width / 2f
-                    val knob = Offset(center.x + radius * cos(radians).toFloat(), center.y + radius * sin(radians).toFloat())
-                    drawCircle(Color.Black, width * KnobGapShare, knob)
-                    drawCircle(color, width / 2f, knob)
-                }
-            }
-        }
+        Canvas(Modifier.size(RingDiameter)) { with(style) { drawRing(level, color) } }
         BasicText(
             valueLabel,
-            Modifier.padding(bottom = if (style == QuvenGlassGaugeStyle.Open) ValueRise * 2 else 0.dp),
+            Modifier.padding(bottom = style.valueRise * 2),
             style = GaugeValue.merge(textStyle).merge(TextStyle(color = color)),
         )
         if (style == QuvenGlassGaugeStyle.Open && label != null) {
@@ -124,7 +141,8 @@ private val LinearGaugeHeight = 16.dp
 private val LabelGap = 11.dp
 private val ValueGap = 6.33.dp
 private val CaptionRise = 3.4.dp
-private val ValueRise = 1.dp
+private const val FromTheTop = -90f
+private const val FullTurn = 360f
 private const val OpenStart = 135f
 private const val OpenSweep = 270f
 private const val KnobGapShare = 0.82f

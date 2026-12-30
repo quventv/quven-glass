@@ -60,10 +60,10 @@ class QuvenGlassMenuTest {
     fun aPhoneMenu_standsItsRowsAndNamesWhereIOSStandsThem() {
         render(QuvenGlassMenuMetrics.Phone)
 
-        assertEquals(18f, middleOf(drawn("Library")), 1f)
-        assertEquals(37f, tagged("first").top.value, 0.5f)
+        assertEquals(22f, middleOf(drawn("Library")), 1f)
+        assertEquals(41f, tagged("first").top.value, 0.5f)
         assertEquals(42f, heightOf(tagged("first")), 0.5f)
-        assertEquals(62f, drawn("Collections").left.value, 0.5f)
+        assertEquals(64f, drawn("Collections").left.value, 0.5f)
     }
 
     @Test
@@ -110,7 +110,7 @@ class QuvenGlassMenuTest {
     }
 
     @Test
-    fun aMenuHoldingAChoice_opensAColumnOfChecksBeforeEveryRow_andWidensByIt() {
+    fun aTabletsMenuHoldingAChoice_opensAColumnOfChecksBeforeEveryRow_andWidensByIt() {
         show(QuvenGlassMenuMetrics.Tablet) {
             QuvenGlassMenuItem("Download", {}, Modifier.testTag("item"), icon = ColorPainter(Color.White))
             QuvenGlassMenuChoice("Year", selected = true, onClick = {}, modifier = Modifier.testTag("choice"))
@@ -119,6 +119,18 @@ class QuvenGlassMenuTest {
         assertEquals(55f + 12f, drawn("Download").left.value, 0.5f)
         assertEquals(32f, drawn("Year").left.value, 0.5f)
         assertEquals(223f + 12f, tagged("item").right.value - tagged("item").left.value, 0.5f)
+    }
+
+    @Test
+    fun aPhonesMenuHoldingAChoice_opensTheColumn_andKeepsItsWidth() {
+        show(QuvenGlassMenuMetrics.Phone) {
+            QuvenGlassMenuItem("Download", {}, Modifier.testTag("item"), icon = ColorPainter(Color.White))
+            QuvenGlassMenuChoice("Year", selected = true, onClick = {})
+        }
+
+        assertEquals(64f + 15f, drawn("Download").left.value, 0.5f)
+        assertEquals(44f, drawn("Year").left.value, 0.5f)
+        assertEquals(250f, tagged("item").right.value - tagged("item").left.value, 0.5f)
     }
 
     @Test

@@ -82,8 +82,8 @@ import androidx.compose.ui.util.lerp
  * show more of what lies around them while they swell; 1 reads it where it lies.
  * @property pressBlur How much further a pressed surface blurs its backdrop as [pressGlow] lights it, as the radius it
  * softens it over, as Apple's glass buttons soften what lies under them while they light.
- * @property pressBrighten How much light a pressed surface adds to its backdrop as [pressGlow] lights it, from 0 to 1, all
- * of it over black and less the brighter the backdrop, so it lights even over black, as Apple's glass buttons do.
+ * @property pressBrighten How much light a pressed surface adds to its backdrop as [pressGlow] lights it, from 0 to 1,
+ * the same whatever lies under it, so it lights even over black, as Apple's glass buttons do.
  * @property touchLight How much white light gathers under the finger on interactive glass and follows it, at its middle,
  * from 0 to 1; 0 for glass that adds no white where it is touched.
  * @property touchLightSpread How far the light under the finger spreads, as a Gaussian's standard deviation.
@@ -418,11 +418,12 @@ public data class QuvenGlassStyle(
         private val TrackTouchSpread = 104.dp
         private const val MenuPressGlow = 3.6f
         private const val ButtonTintGlow = 1.15f
-        private const val ButtonPressGlow = 1.5f
-        private const val ButtonPressSaturation = 1.3f
+        // Read on an iPhone with iOS 27 over black, greys, red and blue: a light of its own, the same over any of them.
+        private const val ButtonPressGlow = 1.88f
+        private const val ButtonPressSaturation = 1.96f
         private const val ButtonPressZoom = 1f
         private val ButtonPressBlur = 8.dp
-        private const val ButtonPressBrighten = 0.4f
+        private const val ButtonPressBrighten = 0.373f
         private val ButtonPressExpansion = 16.dp
         private const val MenuRimGlow = 1.7f
 

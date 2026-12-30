@@ -2,6 +2,19 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.1] - 2026-12-30
+
+### Fixed
+- Popovers and context menus stood lower than they should by the height of the status bar, and a popover could cover its control.
+- A menu or popover whose control stands below the middle of the window opens upwards, and a popover's panel and point always take the same side.
+- An alert is centred between the system bars and above the keyboard.
+- A menu opens out of its button and closes back into it as one body of glass, frame by frame as on an iPhone with iOS 27; one turned back on its way goes on from where it is. It closes as the finger lifts.
+- Pressed glass lights as brightly over colours and greys as over black.
+- Rows, checks, dividers and corners of a phone's menu follow iOS 27.
+
+### Deprecated
+- `stretches` of `quvenGlassAnchor`: a control no longer stretches as its glass lands.
+
 ## [4.1.0] - 2026-12-30
 
 ### Added

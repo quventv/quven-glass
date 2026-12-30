@@ -4,13 +4,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -68,13 +66,8 @@ public fun QuvenGlassToolbarGroup(
     GlassButton(
         onClick = null,
         modifier = modifier.height(ToolbarItemHeight).width(groupWidth(items.size)),
-        shape = CircleShape,
         material = material,
-        prominent = false,
         ink = ink,
-        lightInk = Color.Black,
-        contentPadding = PaddingValues(0.dp),
-        enabled = true,
         backdrop = backdrop,
         reduceMotion = reduceMotion,
         interactionSource = presses,

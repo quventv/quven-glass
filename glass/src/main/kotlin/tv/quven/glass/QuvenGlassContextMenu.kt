@@ -100,7 +100,7 @@ public fun QuvenGlassContextMenuBox(
     CompositionLocalProvider(LocalViewConfiguration provides configuration) {
         Box(
             modifier
-                .quvenGlassAnchor(state, stretches = false)
+                .quvenGlassAnchor(state)
                 .graphicsLayer {
                     alpha = if (state.isShown) 0f else 1f
                     scaleX = growth.value

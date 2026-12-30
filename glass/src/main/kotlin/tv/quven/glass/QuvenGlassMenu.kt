@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,7 +123,7 @@ public fun QuvenGlassMenu(
         Column(
             modifier
                 .graphicsLayer { alpha = lerp(1f, CoveredAlpha, submenus?.coverage() ?: 0f) }
-                .widthIn(min = metrics.width + menu.choiceShift, max = metrics.maxWidth)
+                .widthIn(min = metrics.width + menu.choiceWidening, max = metrics.maxWidth)
                 .width(IntrinsicSize.Max)
                 .onPlaced { touch.menu = it }
                 .pointerInput(touch, haptics) { scrubRows(touch, haptics) }
@@ -223,7 +224,7 @@ public fun QuvenGlassSubmenu(
     MenuItemRow(
         label = label,
         onClick = { slot.open(request) },
-        modifier = modifier.quvenGlassAnchor(morph, stretches = false),
+        modifier = modifier.quvenGlassAnchor(morph),
         icon = icon,
         enabled = enabled,
         ink = menu.inkOf(enabled, menu.colors.label),
@@ -352,21 +353,14 @@ internal fun MenuPalette(actions: List<PaletteAction>, modifier: Modifier = Modi
 }
 
 /**
- * Draws a submenu's chevron, pointing to the end and turning down as [turn] goes from 0 to 1.
+ * Draws the chevron of a row that opens a second menu.
  *
  * @param color The chevron's colour.
- * @param turn Reads how far the chevron has turned down.
+ * @param turn Reads how far it has turned down, from 0 to 1.
  */
 @Composable
 internal fun MenuChevron(color: Color, turn: () -> Float) {
-    Canvas(Modifier.size(ChevronSize).graphicsLayer { rotationZ = QuarterTurn * turn() }) {
-        val path = Path().apply {
-            moveTo(size.width * ChevronStart.x, size.height * ChevronStart.y)
-            lineTo(size.width * ChevronTip.x, size.height * ChevronTip.y)
-            lineTo(size.width * ChevronStart.x, size.height * (1f - ChevronStart.y))
-        }
-        drawPath(path, color, style = Stroke(width = size.width * ChevronStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
+    Box(Modifier.size(ChevronBox), contentAlignment = Alignment.Center) { GlassChevron(ChevronSize, ChevronStroke, color, turn = turn) }
 }
 
 /**
@@ -623,6 +617,10 @@ internal class OpenMenu(
     val choiceShift: Dp
         get() = if (contents.choices > 0) metrics.choiceShift else 0.dp
 
+    /** Gets how much wider the menu is for holding a choice. */
+    val choiceWidening: Dp
+        get() = if (contents.choices > 0) metrics.choiceWidening else 0.dp
+
     /** Gets where a row's name stands: after the glyphs where any row has one, after the checks, or at the plain inset. */
     val labelStart: Dp
         get() = when {
@@ -688,14 +686,12 @@ private val CheckStart = Offset(0.06f, 0.53f)
 private val CheckTurn = Offset(0.37f, 0.86f)
 private val CheckEnd = Offset(0.94f, 0.12f)
 private const val CheckStroke = 0.17f
-private val ChevronSize = 13.dp
+private val ChevronBox = 13.dp
+private val ChevronSize = DpSize(5.dp, 9.9.dp)
 
 private const val LabelLines = 2
 private val LabelBreathing = 4.dp
-private val ChevronStart = Offset(0.32f, 0.12f)
-private val ChevronTip = Offset(0.7f, 0.5f)
-private const val ChevronStroke = 0.17f
-private const val QuarterTurn = 90f
+private val ChevronStroke = 2.2.dp
 
 // Measured on a system menu holding a submenu open on an iPhone.
 private const val CoveredAlpha = 0.4f

@@ -187,9 +187,9 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         val constants = GlassConstants(style, form.rect.minDimension, surface.light, density)
         rects.put(at, form.rect.left, form.rect.top, form.rect.right, form.rect.bottom)
         radii.put(at, form.topLeft, form.topRight, form.bottomRight, form.bottomLeft)
-        constants.bevel.copyInto(bevels, index * 2)
-        constants.picture.copyInto(pictures, at)
-        constants.glow.copyInto(auras, at)
+        constants.bevel.writeTo(bevels, index * 2)
+        constants.picture.writeTo(pictures, at, last = constants.shared)
+        constants.aura.writeTo(auras, at, last = constants.lift)
         states.put(at, surface.lift, surface.glow, surface.white, constants.light)
         touches.put(at, surface.touch.at.x, surface.touch.at.y, surface.touch.sigma, surface.touch.amount)
         wedges[index] = form.wedge

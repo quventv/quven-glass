@@ -179,10 +179,7 @@ public fun QuvenGlassSheetHost(
                         backdrop = backdrop,
                         style = remember(style) { style.forMenus().dimmed(ScreenDim) },
                         shape = SheetShape,
-                        interactionSource = null,
                         reduceMotion = reduceMotion,
-                        lift = null,
-                        pill = null,
                         adapts = false,
                     )
                     .drawWithContent {

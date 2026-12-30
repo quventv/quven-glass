@@ -76,7 +76,6 @@ import tv.quven.glass.QuvenGlassMenuChoice
 import tv.quven.glass.QuvenGlassMenuChoices
 import tv.quven.glass.QuvenGlassMenuDivider
 import tv.quven.glass.QuvenGlassMenuItem
-import tv.quven.glass.QuvenGlassMenuTitle
 import tv.quven.glass.QuvenGlassPageControl
 import tv.quven.glass.QuvenGlassPopover
 import tv.quven.glass.QuvenGlassProgressBar
@@ -259,8 +258,8 @@ private fun BenchMenus() {
         Entry("Saved", "bookmark")
     }
     MenuDisc("more", Modifier.at(340, 90)) {
-        QuvenGlassMenuTitle("Sort by")
         QuvenGlassMenuChoices(orders, orders[order], label = { it }, onSelect = { order = orders.indexOf(it) })
+        QuvenGlassMenuDivider()
         QuvenGlassMenuChoice("Ascending", ascending, { ascending = !ascending }, role = Role.Checkbox)
         QuvenGlassMenuDivider()
         Entry("Share", "share")
@@ -326,7 +325,7 @@ private fun BenchDialogs() {
     Opener("Alert", Modifier.at(24, 90)) { alert = true }
     Opener("Confirm", Modifier.at(150, 90)) { confirmation = true }
     Opener("Sheet", Modifier.at(280, 90)) { sheet = true }
-    Opener("Popover", Modifier.at(150, 440).quvenGlassAnchor(point, stretches = false)) { popover = true }
+    Opener("Popover", Modifier.at(150, 440).quvenGlassAnchor(point)) { popover = true }
     if (alert) {
         QuvenGlassAlert(
             title = "Remove this collection?",

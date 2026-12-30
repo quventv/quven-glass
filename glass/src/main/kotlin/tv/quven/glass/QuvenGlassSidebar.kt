@@ -171,7 +171,7 @@ private fun SidebarPane(
                 IntOffset(if (reduceMotion) 0 else -sidebarAway(presence.value, travel), 0)
             }
             .graphicsLayer { alpha = if (reduceMotion) presence.value else 1f }
-            .liquidGlass(backdrop, remember(style) { style.forSidebars() }, RoundedCornerShape(SidebarCorner), null, reduceMotion, lift = null, pill = null),
+            .liquidGlass(backdrop, remember(style) { style.forSidebars() }, RoundedCornerShape(SidebarCorner), reduceMotion = reduceMotion),
         content = content,
     )
 }

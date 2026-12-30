@@ -3,6 +3,50 @@ package tv.quven.glass
 import androidx.compose.ui.unit.Density
 
 /**
+ * The edge of a surface, in pixels.
+ *
+ * @property width How wide the bevel is.
+ * @property reach How far in its rim shows.
+ */
+internal class GlassBevel(val width: Float, val reach: Float) {
+
+    /**
+     * Writes the bevel as the program reads it.
+     *
+     * @param target The uniform's values.
+     * @param at Where the surface's begin.
+     */
+    fun writeTo(target: FloatArray, at: Int) {
+        target[at] = width
+        target[at + 1] = reach
+    }
+}
+
+/**
+ * How one of the two copies of the backdrop, the picture or its aura, weighs in the glass's colour.
+ *
+ * @property own The weight of the copy's own colour.
+ * @property loss How much of that colour is lost for each part of its luminance.
+ * @property light The weight of its luminance alone.
+ */
+internal class GlassWeights(val own: Float, val loss: Float, val light: Float) {
+
+    /**
+     * Writes the weights as the program reads them.
+     *
+     * @param target The uniform's values.
+     * @param at Where the surface's begin.
+     * @param last The fourth value, which is not the copy's.
+     */
+    fun writeTo(target: FloatArray, at: Int, last: Float) {
+        target[at] = own
+        target[at + 1] = loss
+        target[at + 2] = light
+        target[at + 3] = last
+    }
+}
+
+/**
  * What the Liquid Glass program needs to know of one surface, the same for all its pixels, so it is worked out here once and
  * not again for each of them: the lens of its edge and the weights of the picture and of its glow in its colour.
  *
@@ -16,44 +60,44 @@ internal class GlassConstants(style: QuvenGlassStyle, shorterSide: Float, light:
     /** Gets how light the surface shows: thick glass never turns. */
     val light: Float
 
-    /** Gets the bevel's width and how far in its rim shows, in pixels. */
-    val bevel: FloatArray
+    /** Gets the surface's edge. */
+    val bevel: GlassBevel = with(density) {
+        val lens = style.lens
+        GlassBevel(
+            width = minOf(lens.bevel.toPx(), lens.bevelShare * shorterSide).coerceAtLeast(1f),
+            reach = minOf(lens.reach.toPx(), lens.reachShare * shorterSide),
+        )
+    }
 
-    /** Gets the picture's own weight, its loss for its luminance, its luminance's weight, and what each picture gains for the
-     * other's luminance. */
-    val picture: FloatArray
+    /** Gets how the picture weighs. */
+    val picture: GlassWeights
 
-    /** Gets the glow's own weight, its loss for its luminance, its luminance's weight and the light added to both. */
-    val glow: FloatArray
+    /** Gets how the aura weighs. */
+    val aura: GlassWeights
+
+    /** Gets what each copy gains for the other's luminance. */
+    val shared: Float
+
+    /** Gets the light added to both. */
+    val lift: Float
 
     init {
         with(density) {
             val thickness = smoothstep(style.thinSize.toPx(), style.thickSize.toPx(), shorterSide)
             val largeness = smoothstep(style.largeFromSize.toPx(), style.largeSize.toPx(), shorterSide)
             this@GlassConstants.light = light * (1f - thickness)
-            bevel = bevelOf(style.lens, shorterSide)
             val still = lerpTone(lerpTone(style.thinTone, style.thickTone, thickness), style.largeTone, largeness)
             val tone = lerpTone(still, style.lightTone, this@GlassConstants.light)
             val frost = style.frostFor(shorterSide, density)
-            val ownColour = tone.saturation * (1f - frost.colour)
-            val glowColour = tone.saturation * frost.colour
-            picture = floatArrayOf(
-                ownColour,
-                tone.depth * (1f - frost.shade) + frost.contrast,
-                tone.gain * (1f - frost.share) - ownColour,
-                frost.contrast,
-            )
-            glow = floatArrayOf(
-                glowColour,
-                tone.depth * frost.shade + frost.contrast,
-                tone.gain * frost.share - glowColour,
-                tone.lift + style.brighten,
-            )
+            picture = tone.weighed(colour = 1f - frost.colour, shade = 1f - frost.shade, share = 1f - frost.share, frost.contrast)
+            aura = tone.weighed(frost.colour, frost.shade, frost.share, frost.contrast)
+            shared = frost.contrast
+            lift = tone.lift + style.brighten
         }
     }
 
-    private fun Density.bevelOf(lens: QuvenGlassLens, shorterSide: Float): FloatArray = floatArrayOf(
-        minOf(lens.bevel.toPx(), lens.bevelShare * shorterSide).coerceAtLeast(1f),
-        minOf(lens.reach.toPx(), lens.reachShare * shorterSide),
-    )
+    private fun QuvenGlassTone.weighed(colour: Float, shade: Float, share: Float, contrast: Float): GlassWeights {
+        val own = saturation * colour
+        return GlassWeights(own, depth * shade + contrast, gain * share - own)
+    }
 }

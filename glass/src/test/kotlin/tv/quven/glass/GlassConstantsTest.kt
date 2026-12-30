@@ -40,7 +40,7 @@ class GlassConstantsTest {
     fun aLensWithoutReach_bendsNothing() {
         val flat = QuvenGlassStyle.Standard.copy(lens = QuvenGlassLens(reach = 0.dp))
 
-        assertEquals(0f, GlassConstants(flat, 62f, 0f, Points).bevel[1], 0f)
+        assertEquals(0f, GlassConstants(flat, 62f, 0f, Points).bevel.reach, 0f)
     }
 
     @Test
@@ -79,23 +79,20 @@ class GlassConstantsTest {
         val opaque = QuvenGlassStyle.Standard.withOpacity(1f)
 
         assertTrue(opaque.thinFrost.glowsAlone)
-        assertEquals(0f, GlassConstants(opaque, 48f, 0f, Points).picture[0], 1e-6f)
+        assertEquals(0f, GlassConstants(opaque, 48f, 0f, Points).picture.own, 1e-6f)
     }
 
     private fun constants(side: Float) = GlassConstants(QuvenGlassStyle.Standard, side, 0f, Points)
 
     // As the program works it out.
     private fun shownFrom(style: QuvenGlassStyle, side: Float, depth: Float): Float {
-        val (width, reach) = GlassConstants(style, side, 0f, Points).bevel
-        val across = (1f - depth / width).coerceAtLeast(0f)
-        return reach * (1f - sqrt(1f - across * across))
+        val bevel = GlassConstants(style, side, 0f, Points).bevel
+        val across = (1f - depth / bevel.width).coerceAtLeast(0f)
+        return bevel.reach * (1f - sqrt(1f - across * across))
     }
 
-    private fun greyThrough(glass: GlassConstants, grey: Float): Float {
-        val (own, loss, light, other) = glass.picture
-        val (aura, auraLoss, auraLight, lift) = glass.glow
-        return grey * (own - loss * grey + other * grey) + grey * (aura - auraLoss * grey + other * grey) + (light + auraLight) * grey + lift
-    }
+    private fun greyThrough(glass: GlassConstants, grey: Float): Float =
+        listOf(glass.picture, glass.aura).sumOf { copy -> (grey * (copy.own - copy.loss * grey + glass.shared * grey + copy.light)).toDouble() }.toFloat() + glass.lift
 
     private fun surface(live: Boolean) = GlassSurface(GlassForm(Rect(0f, 0f, 48f, 48f), 24f, 24f, 24f, 24f), 0f, null, live = live)
 

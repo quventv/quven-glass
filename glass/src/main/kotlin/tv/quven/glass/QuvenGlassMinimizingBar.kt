@@ -114,7 +114,7 @@ public fun QuvenGlassMinimizingBar(
             }
             if (accessory != null) {
                 Row(
-                    Modifier.liquidGlass(backdrop, style, CircleShape, null, reduceMotion, lift = null, pill = null),
+                    Modifier.liquidGlass(backdrop, style, CircleShape, reduceMotion = reduceMotion),
                     verticalAlignment = Alignment.CenterVertically,
                     content = accessory,
                 )

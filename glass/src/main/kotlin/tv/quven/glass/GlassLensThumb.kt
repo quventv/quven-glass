@@ -170,7 +170,7 @@ internal fun Modifier.lensSource(backdrop: QuvenGlassBackdrop, opacity: () -> Fl
  * @return The decorated modifier.
  */
 internal fun Modifier.lensGlass(backdrop: QuvenGlassBackdrop, material: QuvenGlassStyle): Modifier =
-    liquidGlass(backdrop, material, CircleShape, interactionSource = null, reduceMotion = false, lift = null, pill = null, adapts = false)
+    liquidGlass(backdrop, material, CircleShape, adapts = false)
 
 /**
  * Draws a control's track with a [GlassLensThumb] over it: the track records into a backdrop of its own, which the lens

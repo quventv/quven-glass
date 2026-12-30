@@ -934,7 +934,7 @@ internal fun BoxScope.PopoverExhibit(tuning: SampleTuning) {
         onClick = { shown = true },
         label = "Show popover",
         size = QuvenGlassButtonSize.Large,
-        modifier = Modifier.align(Alignment.Center).quvenGlassAnchor(state, stretches = false),
+        modifier = Modifier.align(Alignment.Center).quvenGlassAnchor(state),
         reduceMotion = tuning.reduceMotion,
     )
     QuvenGlassPopover(state, expanded = shown, onDismissRequest = { shown = false }, modifier = Modifier.width(280.dp)) {

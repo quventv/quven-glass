@@ -1,6 +1,6 @@
 package tv.quven.glass
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -141,16 +142,16 @@ public fun QuvenGlassButton(
 internal fun GlassButton(
     onClick: (() -> Unit)?,
     modifier: Modifier,
-    shape: Shape,
+    shape: Shape = CircleShape,
     material: QuvenGlassStyle,
-    prominent: Boolean,
-    ink: Color,
-    lightInk: Color,
-    contentPadding: PaddingValues,
-    enabled: Boolean,
+    prominent: Boolean = false,
+    ink: Color = Color.White,
+    lightInk: Color = Color.Black,
+    contentPadding: PaddingValues = NoPadding,
+    enabled: Boolean = true,
     backdrop: QuvenGlassBackdrop?,
     reduceMotion: Boolean,
-    interactionSource: MutableInteractionSource?,
+    interactionSource: MutableInteractionSource? = null,
     appearance: QuvenGlassAppearance? = null,
     content: @Composable RowScope.(ink: Color) -> Unit,
 ) {
@@ -339,10 +340,18 @@ internal val ButtonSprings = PressSprings(
 private val ButtonGlowRise = tween<Float>(70, easing = LinearOutSlowInEasing)
 
 /** How a glass button's light dies away once the finger lifts, as measured on Apple's. */
-private val ButtonGlowFade = tween<Float>(450, easing = FastOutSlowInEasing)
+private val ButtonGlowFade = tween<Float>(450, easing = CubicBezierEasing(0.26f, 0.2f, 0.2f, 0.88f))
 
 /** The opacity of a control that cannot be used, as Apple dims one. */
-internal const val DisabledAlpha = 0.5f
+private const val DisabledAlpha = 0.5f
+
+/**
+ * Dims a control that answers nothing, as the system dims its switches and sliders.
+ *
+ * @param enabled Whether the control answers.
+ * @return The decorated modifier.
+ */
+internal fun Modifier.dimmedUnless(enabled: Boolean): Modifier = if (enabled) this else alpha(DisabledAlpha)
 
 /** How much light the ink of a button that answers nothing adds to its glass, as measured on the system's. */
 private const val DisabledInk = 0.2f

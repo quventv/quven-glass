@@ -3,7 +3,6 @@ package tv.quven.glass
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -122,16 +120,9 @@ internal fun BarItemButton(
     GlassButton(
         onClick = onClick,
         modifier = modifier,
-        shape = CircleShape,
         material = material,
-        prominent = false,
-        ink = Color.White,
-        lightInk = Color.Black,
-        contentPadding = PaddingValues(0.dp),
-        enabled = true,
         backdrop = backdrop,
         reduceMotion = reduceMotion,
-        interactionSource = null,
         appearance = appearance,
     ) { content() }
 }

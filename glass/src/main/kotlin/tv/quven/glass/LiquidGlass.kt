@@ -67,7 +67,7 @@ public fun Modifier.quvenLiquidGlass(
     interactionSource: InteractionSource? = null,
     reduceMotion: Boolean = false,
     appearance: QuvenGlassAppearance? = null,
-): Modifier = liquidGlass(backdrop, style, shape, interactionSource, reduceMotion, lift = null, pill = null, appearance)
+): Modifier = liquidGlass(backdrop, style, shape, interactionSource, reduceMotion, appearance = appearance)
 
 /**
  * Draws Liquid Glass as [quvenLiquidGlass] does, swollen by [lift] as well as by its presses and carrying [pill].
@@ -88,10 +88,10 @@ internal fun Modifier.liquidGlass(
     backdrop: QuvenGlassBackdrop?,
     style: QuvenGlassStyle,
     shape: Shape,
-    interactionSource: InteractionSource?,
-    reduceMotion: Boolean,
-    lift: GlassLiftSource?,
-    pill: GlassPillSource?,
+    interactionSource: InteractionSource? = null,
+    reduceMotion: Boolean = false,
+    lift: GlassLiftSource? = null,
+    pill: GlassPillSource? = null,
     appearance: QuvenGlassAppearance? = null,
     adapts: Boolean = true,
     glow: GlassLiftSource? = null,

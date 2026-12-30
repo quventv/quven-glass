@@ -5,13 +5,13 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,13 +48,13 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.util.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
@@ -167,11 +167,13 @@ public fun QuvenGlassMenuHost(
         val seed = preview?.seed(lifted.translate(0f, beside), request.morph.openBounds, constraints.maxHeight.toFloat(), with(density) { SeedHeight.toPx() })
         // A popover grows from a drop of glass at its control's edge, which stays joined to it as its point.
         val point = if (request.popover) popoverPoint(anchor, constraints.maxHeight.toFloat(), density) else null
-        val placement = when {
-            preview != null -> request.placement.around(lifted)
-            point != null -> request.placement.around(anchor)
-            else -> request.placement
-        }.within(roomTop, roomBottom)
+        // A lifted card is placed in the room between the bars, which it must share with its menu; a control's own glass takes the
+        // side the window gives it, bars and all, as its point does, and is only held clear of them.
+        val placement = if (preview != null) {
+            request.placement.within(roomTop, roomBottom).around(lifted)
+        } else {
+            request.placement.heldBetween(roomTop, roomBottom).let { if (point != null) it.around(anchor) else it }
+        }
         // A lifted card and its menu share the room: the menu scrolls rather than push the card under a bar.
         val menuRoom = (roomBottom - roomTop - if (preview != null) lifted.height + gapPx else 0f).coerceAtLeast(0f)
         val roomHeight = with(density) { menuRoom.toDp() }
@@ -579,18 +581,32 @@ internal fun QuvenGlassMorphPlacement.within(top: Float, bottom: Float): QuvenGl
 }
 
 /**
- * Keeps a press anywhere on this layer, and whatever it goes on to do, from what lies under it, and invokes [onPress]
- * as it lands.
+ * Returns this placement, chosen for the whole window, moved no further than keeps the glass between [top] and [bottom].
  *
- * @param onPress Invoked when a press lands, such as closing a menu.
+ * @param top The top edge of the room between the system bars, in the host's pixels.
+ * @param bottom The bottom edge of that room.
+ * @return The placement.
  */
-internal suspend fun PointerInputScope.keepPresses(onPress: () -> Unit = {}) = awaitEachGesture {
+internal fun QuvenGlassMorphPlacement.heldBetween(top: Float, bottom: Float): QuvenGlassMorphPlacement =
+    QuvenGlassMorphPlacement { size, anchor, space, density ->
+        val placed = place(size, anchor, space, density)
+        val highest = top.roundToInt()
+        IntOffset(placed.x, placed.y.coerceIn(highest, (bottom.roundToInt() - size.height).coerceAtLeast(highest)))
+    }
+
+/**
+ * Keeps a press anywhere on this layer, and whatever it goes on to do, from what lies under it, and invokes [onLift] as the
+ * finger leaves, when the system closes its own.
+ *
+ * @param onLift Invoked when the last finger lifts, such as closing a menu.
+ */
+internal suspend fun PointerInputScope.keepPresses(onLift: () -> Unit = {}) = awaitEachGesture {
     awaitFirstDown(requireUnconsumed = false).consume()
-    onPress()
     do {
         val event = awaitPointerEvent()
         event.changes.forEach { it.consume() }
     } while (event.changes.any { it.pressed })
+    onLift()
 }
 
 /** The diameter of the drop of glass a popover grows from, and keeps as its point. */

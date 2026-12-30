@@ -7,7 +7,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,20 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
@@ -37,8 +28,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -65,8 +56,7 @@ public fun QuvenGlassDisclosureGroup(
     stateLabel: ((Boolean) -> String)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val turn by animateFloatAsState(if (expanded) 90f else 0f, tween(TurnMillis), label = "chevron")
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val turn by animateFloatAsState(if (expanded) 1f else 0f, tween(TurnMillis), label = "chevron")
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -81,14 +71,7 @@ public fun QuvenGlassDisclosureGroup(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(title, Modifier.weight(1f), style = TextStyle(color = color, fontSize = 17.sp).merge(textStyle))
-            Canvas(Modifier.padding(end = ChevronInset).offset { chevronDrift(turn / 90f) }.size(ChevronWidth, ChevronHeight).rotate(if (rtl) 180f - turn else turn)) {
-                val path = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, size.height / 2f)
-                    lineTo(0f, size.height)
-                }
-                drawPath(path, Color.White, style = Stroke(ChevronStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
+            GlassChevron(ChevronSize, ChevronStroke, Color.White, Modifier.padding(end = ChevronInset).offset { chevronDrift(turn) }, turn = { turn })
         }
         AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.fillMaxWidth().padding(top = ContentDrop), horizontalAlignment = Alignment.CenterHorizontally, content = content)
@@ -98,8 +81,7 @@ public fun QuvenGlassDisclosureGroup(
 
 // As tall as the system's; a finger still finds it in the 48 dp Compose gives a smaller control.
 private val RowHeight = 28.dp
-private val ChevronWidth = 5.2.dp
-private val ChevronHeight = 10.4.dp
+private val ChevronSize = DpSize(5.2.dp, 10.4.dp)
 private val ChevronStroke = 2.dp
 private val ChevronInset = 1.67.dp
 private val ContentDrop = 0.67.dp

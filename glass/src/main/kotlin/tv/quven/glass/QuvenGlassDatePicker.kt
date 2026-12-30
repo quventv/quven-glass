@@ -1,6 +1,5 @@
 package tv.quven.glass
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,16 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -44,9 +36,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.Month
@@ -100,8 +91,8 @@ public fun QuvenGlassDatePicker(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicText(monthTitle(month, locale), style = words.copy(fontWeight = FontWeight.SemiBold))
-                    Spacer(Modifier.width(2.6.dp))
-                    Chevron(accent, down = choosingMonth)
+                    Spacer(Modifier.width(6.8.dp))
+                    GlassChevron(TitleChevron, ChevronStroke, accent, turn = { if (choosingMonth) 1f else 0f })
                 }
                 Spacer(Modifier.weight(1f))
                 Arrow(previousMonthLabel, accent, forward = false, enabled = month > YearMonth.from(range.start)) { shown = month.minusMonths(1).toString() }
@@ -158,19 +149,6 @@ private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, locale:
 }
 
 @Composable
-private fun Chevron(color: Color, down: Boolean) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(Modifier.size(ChevronSize).rotate(if (down) 90f else if (rtl) 180f else 0f)) {
-        val path = Path().apply {
-            moveTo(size.width * 0.3f, size.height * 0.15f)
-            lineTo(size.width * 0.75f, size.height / 2f)
-            lineTo(size.width * 0.3f, size.height * 0.85f)
-        }
-        drawPath(path, color, style = Stroke(ChevronStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-@Composable
 private fun Day(day: LocalDate, chosen: Boolean, today: Boolean, enabled: Boolean, accent: Color, words: TextStyle, locale: Locale, diameter: Dp, onClick: () -> Unit) {
     val spoken = remember(day, locale) { day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)) }
     val fill = when {
@@ -203,20 +181,11 @@ private fun Day(day: LocalDate, chosen: Boolean, today: Boolean, enabled: Boolea
 
 @Composable
 private fun Arrow(label: String, color: Color, forward: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         Modifier.size(ArrowTouch).clip(RectangleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(ArrowWidth, ArrowHeight)) {
-            val points = forward != rtl
-            val path = Path().apply {
-                moveTo(if (points) 0f else size.width, 0f)
-                lineTo(if (points) size.width else 0f, size.height / 2f)
-                lineTo(if (points) 0f else size.width, size.height)
-            }
-            drawPath(path, color.copy(alpha = if (enabled) color.alpha else DisabledShare), style = Stroke(ArrowStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
+        GlassChevron(ArrowSize, ArrowStroke, color.copy(alpha = if (enabled) color.alpha else DisabledShare), forward = forward)
     }
 }
 
@@ -259,10 +228,9 @@ private val WeekdayHeight = 18.dp
 private val DaySize = 44.dp
 private val ArrowTouch = DpSize(27.dp, 36.dp)
 private val ArrowGap = 18.6.dp
-private val ArrowWidth = 8.dp
-private val ArrowHeight = 15.dp
+private val ArrowSize = DpSize(8.dp, 15.dp)
 private val ArrowStroke = 2.8.dp
-private val ChevronSize = 14.dp
+private val TitleChevron = DpSize(6.3.dp, 9.8.dp)
 private val ChevronStroke = 2.2.dp
 private val DayText = 20.sp
 private val CalendarText = TextStyle(color = Color.White, fontSize = 17.sp)

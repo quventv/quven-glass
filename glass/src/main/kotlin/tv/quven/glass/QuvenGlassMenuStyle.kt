@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Describes how a glass menu lays out its rows, as Apple lays out its system menus. A menu holding a choice gains a
- * column for its check before every row, which widens it by [choiceShift].
+ * column for its check before every row, which moves the other rows by [choiceShift].
  *
  * @property width The least width of a menu; a longer row widens it up to [maxWidth].
  * @property maxWidth The greatest width of a menu, past which a row's name is cut short.
@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
  * @property highlightInset The room between the menu's sides and a held row's highlight, a capsule as tall as the row
  * less a sliver above and below.
  * @property previewLift How much larger a context menu lifts its control, as a share of its own size.
+ * @property choiceWidening How much wider than [width] a menu holding a choice is.
  */
 @Immutable
 public data class QuvenGlassMenuMetrics(
@@ -59,6 +60,7 @@ public data class QuvenGlassMenuMetrics(
     val titleSize: TextUnit,
     val highlightInset: Dp,
     val previewLift: Float = PreviewLift,
+    val choiceWidening: Dp = 0.dp,
 ) {
     public companion object {
         /** Gets the layout of a menu on a tablet, as iPadOS lays out its system menus. */
@@ -83,27 +85,28 @@ public data class QuvenGlassMenuMetrics(
             labelSize = 15.sp,
             titleSize = 12.sp,
             highlightInset = 13.dp,
+            choiceWidening = 12.dp,
         )
 
         /** Gets the layout of a menu on a phone, as iOS lays out its system menus. */
         public val Phone: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics(
-            width = 247.dp,
+            width = 250.dp,
             maxWidth = 340.dp,
-            cornerRadius = 25.dp,
-            verticalInset = 6.dp,
+            cornerRadius = 33.dp,
+            verticalInset = 10.dp,
             rowHeight = 42.dp,
             titleAbove = 12.dp,
             titleBelow = 19.dp,
             sideInset = 26.dp,
-            iconCentre = 37.dp,
-            iconSize = 24.dp,
-            labelStart = 62.dp,
+            iconCentre = 40.dp,
+            iconSize = 22.dp,
+            labelStart = 64.dp,
             plainLabelStart = 27.5.dp,
-            checkCentre = 24.dp,
+            checkCentre = 28.dp,
             checkSize = 10.dp,
-            choiceLabelStart = 36.dp,
-            choiceShift = 14.dp,
-            dividerSpace = 9.5.dp,
+            choiceLabelStart = 44.dp,
+            choiceShift = 15.dp,
+            dividerSpace = 10.5.dp,
             labelSize = 17.sp,
             titleSize = 13.sp,
             highlightInset = 14.dp,

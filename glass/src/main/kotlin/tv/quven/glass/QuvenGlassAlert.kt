@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlendMode
@@ -218,7 +218,7 @@ public fun QuvenGlassAlertHost(
     }
     // Taken even with nothing to invoke, so Back never reaches what the alert covers.
     if (request.standing) BackHandler { request.onDismissRequest?.invoke() }
-    BoxWithConstraints(
+    Box(
         modifier
             .fillMaxSize()
             .drawBehind { drawRect(Color.Black, alpha = ScreenDim * dim.value) }
@@ -229,17 +229,20 @@ public fun QuvenGlassAlertHost(
         if (request.dismissesOutside && request.standing) {
             Box(Modifier.matchParentSize().pointerInput(request) { detectTapGestures { request.onDismissRequest?.invoke() } })
         }
-        AlertPanel(
-            request = request,
-            width = min(AlertWidth, maxWidth - AlertEdge * 2),
-            maxHeight = maxHeight - AlertEdge * 2,
-            style = remember(style) { style.forAlerts() },
-            textStyle = textStyle,
-            backdrop = backdrop,
-            shown = { shown.value },
-            settle = { settle.value },
-            reduceMotion = reduceMotion,
-        )
+        // Centred between the bars, and above the keyboard, as the system centres its own.
+        BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
+            AlertPanel(
+                request = request,
+                width = min(AlertWidth, maxWidth - AlertEdge * 2),
+                maxHeight = maxHeight - AlertEdge * 2,
+                style = remember(style) { style.forAlerts() },
+                textStyle = textStyle,
+                backdrop = backdrop,
+                shown = { shown.value },
+                settle = { settle.value },
+                reduceMotion = reduceMotion,
+            )
+        }
     }
 }
 
@@ -356,10 +359,7 @@ private fun AlertPanel(
                 backdrop = backdrop,
                 style = style,
                 shape = AlertShape,
-                interactionSource = null,
                 reduceMotion = reduceMotion,
-                lift = null,
-                pill = null,
                 adapts = false,
             )
             .pointerInput(request) { keepPresses() }
@@ -438,7 +438,7 @@ private fun AlertButton(
                 drawRect(Color.White, alpha = lerp(ActionWhite, PressedActionWhite, lit))
             }
             .clickable(interactions, indication = null, enabled = action.enabled, role = Role.Button, onClick = action.onClick)
-            .alpha(if (action.enabled) 1f else DisabledAlpha),
+            .dimmedUnless(action.enabled),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(action.label, style = textStyle.merge(ActionStyle.copy(color = ink)), maxLines = 1)

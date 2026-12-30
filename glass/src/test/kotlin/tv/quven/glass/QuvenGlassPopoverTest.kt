@@ -22,6 +22,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,6 +60,21 @@ class QuvenGlassPopoverTest {
         val control = compose.onNodeWithTag(ControlTag).getUnclippedBoundsInRoot()
         val panel = compose.onNodeWithTag(PanelTag).getUnclippedBoundsInRoot()
         assertTrue(panel.bottom < control.top)
+    }
+
+    @Test
+    fun belowTheMiddleOfTheWindow_thePanelAndItsPoint_openToTheSameSide_whateverTheBarsTake() {
+        // An iPhone Air's window, its bars taking twice as much at the top as at the foot, and a control just below its middle.
+        val window = IntSize(420, 912)
+        val control = IntRect(150, 440, 260, 490)
+        val placed = QuvenGlassMorphPlacement.aboveOrBelowCentred(gap = PopoverGap, edge = MenuEdge)
+            .heldBetween(68f, 878f)
+            .place(IntSize(280, 111), control, window, Density(1f))
+
+        val point = popoverPoint(Rect(150f, 440f, 260f, 490f), spaceHeight = 912f, density = Density(1f))
+
+        assertEquals(IntOffset(65, 440 - 14 - 111), placed)
+        assertTrue(point.bottom <= control.top)
     }
 
     @Test
@@ -98,7 +116,7 @@ class QuvenGlassPopoverTest {
             CompositionLocalProvider(LocalDensity provides Density(1f), LocalQuvenGlassMenuHost provides host) {
                 val state = rememberQuvenGlassMorphState()
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.offset(300.dp, top.dp).size(150.dp, 50.dp).quvenGlassAnchor(state, stretches = false).testTag(ControlTag))
+                    Box(Modifier.offset(300.dp, top.dp).size(150.dp, 50.dp).quvenGlassAnchor(state).testTag(ControlTag))
                     QuvenGlassPopover(state, expanded = open, onDismissRequest = { open = false }) {
                         BasicText("A panel that points at its control.", Modifier.size(280.dp, 80.dp).testTag(PanelTag))
                     }

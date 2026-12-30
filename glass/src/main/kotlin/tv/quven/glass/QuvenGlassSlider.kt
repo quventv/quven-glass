@@ -179,7 +179,7 @@ internal fun GlassSlider(
                     }
                 }
             }
-            .alpha(if (enabled) 1f else DisabledAlpha),
+            .dimmedUnless(enabled),
     ) {
         LensTrack(
             thumb = GlassLensThumb.Control,

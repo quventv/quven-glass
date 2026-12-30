@@ -19,6 +19,8 @@ enum Bench {
     /// The pictures shown one after the other, each as the Mac posts `tv.quven.bench.next`, separated by commas; the strip then
     /// holds the place of the one shown instead of the offset.
     static let series = (environment["GLASS_SERIES"] ?? "").split(separator: ",").map(String.init)
+    /// Whether the next picture of the series comes by itself a little after each touch, so one recording presses over them all.
+    static let advances = environment["GLASS_ADVANCE"] != nil
     /// How fast the picture scrolls, in points a second, or 0 for a still one.
     static let sweep = CGFloat(Double(environment["GLASS_SWEEP"] ?? "") ?? 0)
 }
@@ -180,7 +182,10 @@ final class BenchMarker {
         over.isHidden = false
         window = over
         let watch = BenchTouchWatch()
-        watch.onChange = { [weak self] down in self?.set(0, down) }
+        watch.onChange = { [weak self] down in
+            self?.set(0, down)
+            if !down && Bench.advances { DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { BenchScroll.advance() } }
+        }
         main.addGestureRecognizer(watch)
         show(offset: Bench.offset)
     }
@@ -240,7 +245,7 @@ final class BenchScroll {
             Self.current = self
             BenchMarker.shared.show(offset: 0)
             CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
-                DispatchQueue.main.async { MainActor.assumeIsolated { BenchScroll.current?.next() } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { BenchScroll.advance() } }
             }, "tv.quven.bench.next" as CFString, nil, .deliverImmediately)
         }
         guard Bench.sweep > 0, link == nil else { return }
@@ -249,6 +254,8 @@ final class BenchScroll {
         link.add(to: .main, forMode: .common)
         self.link = link
     }
+
+    static func advance() { current?.next() }
 
     private func next() {
         place = min(place + 1, Bench.series.count - 1)
