@@ -23,7 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
@@ -62,17 +62,17 @@ public enum class QuvenGlassButtonSize(
     public val iconSize: Dp,
     public val iconGap: Dp,
 ) {
-    /** The size of a mini control, 28 dp tall, its label smaller than a small control's. */
-    Mini(10.dp, 5.dp, 13.sp, 18.sp, 14.dp, 5.dp),
+    /** The size of a mini control, 26 dp tall, its label smaller than a small control's. */
+    Mini(10.dp, 4.dp, 13.sp, 18.sp, 14.dp, 5.dp),
 
     /** The size of a small control, 28 dp tall. */
     Small(10.dp, 5.dp, 15.sp, 18.sp, 16.dp, 6.dp),
 
     /** The size of a regular control, 34.5 dp tall. */
-    Regular(12.dp, 7.dp, 17.sp, 20.5.sp, 18.dp, 8.dp),
+    Regular(12.dp, 7.dp, 17.sp, 20.5.sp, 18.dp, 7.7.dp),
 
     /** The size of a large control, 50.5 dp tall. */
-    Large(20.dp, 15.dp, 17.sp, 20.5.sp, 18.dp, 8.dp),
+    Large(20.dp, 15.dp, 17.sp, 20.5.sp, 18.dp, 7.7.dp),
 }
 
 /**
@@ -110,8 +110,13 @@ public fun QuvenGlassButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.(ink: Color) -> Unit,
 ) {
-    val glass = remember(style, tint) { style.forButtons(tint) }
-    GlassButton(onClick, modifier, shape, glass, tint.isSpecified, ink, lightInk, contentPadding, enabled, backdrop, reduceMotion, interactionSource, content = content)
+    // A prominent button that answers nothing trades its tint for a grey, as the system's does.
+    val worn = if (enabled) tint else Color.Unspecified
+    val glass = remember(style, tint, enabled) {
+        val dressed = style.forButtons(worn)
+        if (!enabled && tint.isSpecified) dressed.copy(tint = SystemFills.Disabled) else dressed
+    }
+    GlassButton(onClick, modifier, shape, glass, worn.isSpecified, ink, lightInk, contentPadding, enabled, backdrop, reduceMotion, interactionSource, content = content)
 }
 
 /**
@@ -191,7 +196,7 @@ internal fun GlassButton(
                 scaleX = grown
                 scaleY = grown
             }
-            .alpha(if (enabled) 1f else DisabledAlpha),
+            .then(if (enabled) Modifier else Modifier.graphicsLayer(alpha = DisabledInk, blendMode = BlendMode.Plus)),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -234,7 +239,7 @@ public fun QuvenGlassButton(
         modifier = modifier,
         tint = tint,
         style = style,
-        contentPadding = size.padding,
+        contentPadding = if (icon == null) size.padding else size.paddingAfterIcon,
         enabled = enabled,
         backdrop = backdrop,
         reduceMotion = reduceMotion,
@@ -269,6 +274,7 @@ public fun QuvenGlassButton(
  * @param enabled Whether the button can be pressed.
  * @param backdrop The backdrop the glass stands over, or `null` to draw the static material.
  * @param reduceMotion Whether motion is reduced.
+ * @param circular Whether the button is a circle rather than a capsule.
  */
 @Composable
 public fun QuvenGlassIconButton(
@@ -282,13 +288,14 @@ public fun QuvenGlassIconButton(
     enabled: Boolean = true,
     backdrop: QuvenGlassBackdrop? = LocalQuvenGlassBackdrop.current,
     reduceMotion: Boolean = false,
+    circular: Boolean = false,
 ) {
     QuvenGlassButton(
         onClick = onClick,
         modifier = modifier.semantics { if (contentDescription != null) this.contentDescription = contentDescription },
         tint = tint,
         style = style,
-        contentPadding = size.padding,
+        contentPadding = if (circular) PaddingValues(size.verticalPadding) else size.padding,
         enabled = enabled,
         backdrop = backdrop,
         reduceMotion = reduceMotion,
@@ -313,6 +320,10 @@ private fun ButtonGlyph(icon: Painter, ink: Color, size: QuvenGlassButtonSize, m
 private val QuvenGlassButtonSize.padding: PaddingValues
     get() = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding)
 
+// The system sets a label that follows a glyph a point nearer the end.
+private val QuvenGlassButtonSize.paddingAfterIcon: PaddingValues
+    get() = PaddingValues(start = horizontalPadding, top = verticalPadding, end = horizontalPadding - 1.dp, bottom = verticalPadding)
+
 private val NoPadding = PaddingValues(0.dp)
 
 /**
@@ -331,4 +342,7 @@ private val ButtonGlowRise = tween<Float>(70, easing = LinearOutSlowInEasing)
 private val ButtonGlowFade = tween<Float>(450, easing = FastOutSlowInEasing)
 
 /** The opacity of a control that cannot be used, as Apple dims one. */
-internal const val DisabledAlpha = 0.4f
+internal const val DisabledAlpha = 0.5f
+
+/** How much light the ink of a button that answers nothing adds to its glass, as measured on the system's. */
+private const val DisabledInk = 0.2f

@@ -52,7 +52,7 @@ import androidx.compose.ui.util.lerp
  * @property lightAngle The direction the rim's light comes from, in degrees clockwise from the top.
  * @property platter The colour of the pill marking the held option on Liquid Glass.
  * @property lightPlatter The colour of that pill on glass turned light.
- * @property tabPlatter The colour of the pill marking the chosen tab of a tab bar, which Apple draws darker than the bar.
+ * @property tabPlatter A colour over the pill marking the chosen tab of a tab bar, which [tabTone] draws.
  * @property pressGrowth The share of its shorter side by which a pressed surface swells.
  * @property pressGlow How brightly a pressed surface lights its backdrop: fully pressed, the glass shows the backdrop
  * this many times brighter and untoned, as a glass button lights under the finger; 0 keeps the toned glass.
@@ -102,6 +102,13 @@ import androidx.compose.ui.util.lerp
  * sidebar, which Apple's glass veils more deeply than a bar.
  * @property largeFromSize The shorter side from which thick glass begins to turn into large glass.
  * @property largeSize The shorter side at and above which a surface is large glass.
+ * @property tabTone What the pill marking the chosen tab of a tab bar makes of the glass under it: Apple's darkens it and deepens
+ * its colours. [tabPlatter] lies over it.
+ * @property tabMist How far that pill blurs the glass under it, as a standard deviation.
+ * @property platterTone What the pill marking the held option makes of the glass under it; [QuvenGlassTone.None] leaves it.
+ * @property platterMist How far that pill blurs the glass under it, as a standard deviation.
+ * @property blursWithin Whether the blur of [thinFrost], [thickFrost] and [largeFrost] sees the backdrop within the surface's own
+ * bounds alone, as the material under Apple's page control does, rather than what lies around it as well.
  */
 @Immutable
 public data class QuvenGlassStyle(
@@ -133,8 +140,7 @@ public data class QuvenGlassStyle(
     val lightAngle: Float = 0f,
     val platter: Color = Color(0x1CFFFFFF),
     val lightPlatter: Color = Color(0x12000000),
-    // Measured on the system's tab bar on an iPhone with iOS 27: black at 52%.
-    val tabPlatter: Color = Color(0x85000000),
+    val tabPlatter: Color = Color.Transparent,
     val pressGrowth: Float = 0.12f,
     val pressGlow: Float = 0f,
     val rimGlow: Float = 0f,
@@ -163,6 +169,12 @@ public data class QuvenGlassStyle(
     val largeTone: QuvenGlassTone = QuvenGlassTone.Large,
     val largeFromSize: Dp = 70.dp,
     val largeSize: Dp = 102.dp,
+    // Measured on the system's tab bar on an iPhone with iOS 27, over pictures and flat colours, within 2 levels of 255.
+    val tabTone: QuvenGlassTone = QuvenGlassTone(lift = -0.0738f, depth = 0f, gain = 0.887f, saturation = 1.148f),
+    val tabMist: Dp = 2.dp,
+    val platterTone: QuvenGlassTone = QuvenGlassTone.None,
+    val platterMist: Dp = 0.dp,
+    val blursWithin: Boolean = false,
 ) {
 
     /**
@@ -344,6 +356,8 @@ public data class QuvenGlassStyle(
         touchLight = TrackTouchLight,
         touchLightSpread = TrackTouchSpread,
         platter = tabPlatter,
+        platterTone = tabTone,
+        platterMist = tabMist,
     )
 
     /**
@@ -352,7 +366,7 @@ public data class QuvenGlassStyle(
      *
      * @return The container's material.
      */
-    internal fun forTabBarContainers(): QuvenGlassStyle = copy(platter = tabPlatter)
+    internal fun forTabBarContainers(): QuvenGlassStyle = copy(platter = tabPlatter, platterTone = tabTone, platterMist = tabMist)
 
     /**
      * Returns this material with its growth under the finger left out where motion is reduced, so a press only lights it.

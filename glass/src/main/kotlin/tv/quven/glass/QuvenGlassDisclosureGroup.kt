@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -34,6 +36,8 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,7 +81,7 @@ public fun QuvenGlassDisclosureGroup(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(title, Modifier.weight(1f), style = TextStyle(color = color, fontSize = 17.sp).merge(textStyle))
-            Canvas(Modifier.size(ChevronWidth, ChevronHeight).rotate(if (rtl) 180f - turn else turn)) {
+            Canvas(Modifier.padding(end = ChevronInset).offset { chevronDrift(turn / 90f) }.size(ChevronWidth, ChevronHeight).rotate(if (rtl) 180f - turn else turn)) {
                 val path = Path().apply {
                     moveTo(0f, 0f)
                     lineTo(size.width, size.height / 2f)
@@ -87,13 +91,19 @@ public fun QuvenGlassDisclosureGroup(
             }
         }
         AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(content = content)
+            Column(Modifier.fillMaxWidth().padding(top = ContentDrop), horizontalAlignment = Alignment.CenterHorizontally, content = content)
         }
     }
 }
 
-private val RowHeight = 44.dp
-private val ChevronWidth = 6.dp
-private val ChevronHeight = 11.dp
+// As tall as the system's; a finger still finds it in the 48 dp Compose gives a smaller control.
+private val RowHeight = 28.dp
+private val ChevronWidth = 5.2.dp
+private val ChevronHeight = 10.4.dp
 private val ChevronStroke = 2.dp
+private val ChevronInset = 1.67.dp
+private val ContentDrop = 0.67.dp
+
+// The system turns its chevron about a point off its middle, so an open one stands a little to the side and lower.
+private fun Density.chevronDrift(turned: Float) = IntOffset((-1 * turned).dp.roundToPx(), (0.33f + 0.67f * turned).dp.roundToPx())
 private const val TurnMillis = 250

@@ -81,7 +81,7 @@ internal data class TouchLight(val at: Offset, val sigma: Float, val amount: Flo
 }
 
 /**
- * Where a recorded layer keeps the aura of its backdrop, the wide blur, beside the picture.
+ * Where a recorded layer keeps the aura of its backdrop, beside the picture.
  *
  * @property origin Where the picture's own origin falls in the aura, in the layer.
  * @property bounds The part of the layer the aura fills.
@@ -149,12 +149,20 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
             setIntUniform(LiquidGlassUniform.ShapeCount.uniform, count)
             setFloatUniform(LiquidGlassUniform.Blend.uniform, blend)
             setFloatUniform(LiquidGlassUniform.Aura.uniform, aura.origin.x, aura.origin.y, aura.scale, aura.share)
+            // Read half a pixel inside its bounds, the aura never mixes with the picture beside it in the layer.
             setFloatUniform(LiquidGlassUniform.AuraEdge.uniform, aura.bounds.left + 0.5f, aura.bounds.top + 0.5f, aura.bounds.right - 0.5f, aura.bounds.bottom - 0.5f)
             setFloatUniform(LiquidGlassUniform.Light.uniform, style.specular, sin(radians).toFloat(), -cos(radians).toFloat())
             setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp)
             setColor(LiquidGlassUniform.Tint, style.tint)
             setColor(LiquidGlassUniform.Platter, style.platter)
             setColor(LiquidGlassUniform.LightPlatter, style.lightPlatter)
+            setFloatUniform(
+                LiquidGlassUniform.PlatterTone.uniform,
+                style.platterTone.lift,
+                style.platterTone.gain,
+                style.platterTone.saturation,
+                style.platterMist.value * dp,
+            )
             setFloatUniform(LiquidGlassUniform.PressGlow.uniform, style.pressGlow)
             setFloatUniform(LiquidGlassUniform.RimGlow.uniform, style.rimGlow)
             setFloatUniform(LiquidGlassUniform.Veil.uniform, style.brighten * SeeThroughVeil)

@@ -146,7 +146,7 @@ internal class GlassLensThumb(
         )
 
         /** Gets the thumb of a switch and of a slider, and the lens it lifts into, as measured on Apple's. */
-        val Control: GlassLensThumb = GlassLensThumb(thumb = DpSize(36.dp, 24.dp), lens = DpSize(57.dp, 37.5.dp))
+        val Control: GlassLensThumb = GlassLensThumb(thumb = DpSize(37.dp, 24.dp), lens = DpSize(57.dp, 37.5.dp))
     }
 }
 

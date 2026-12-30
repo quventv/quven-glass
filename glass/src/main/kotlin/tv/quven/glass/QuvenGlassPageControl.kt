@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isUnspecified
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.semantics
@@ -34,7 +36,8 @@ import kotlin.math.roundToInt
  * @param current The page shown, from 0.
  * @param onSelect Invoked with the page asked for.
  * @param modifier Modifier applied to the control.
- * @param containerColor The colour of the capsule behind the dots, transparent for none.
+ * @param containerColor The capsule's colour, or [Color.Unspecified] for the blurred material the system draws.
+ * @param backdrop The backdrop the material blurs, or `null` for a plain capsule.
  */
 @Composable
 public fun QuvenGlassPageControl(
@@ -42,7 +45,8 @@ public fun QuvenGlassPageControl(
     current: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = PageControlContainer,
+    containerColor: Color = Color.Unspecified,
+    backdrop: QuvenGlassBackdrop? = LocalQuvenGlassBackdrop.current,
 ) {
     if (count <= 0) return
     val select by rememberUpdatedState(onSelect)
@@ -51,8 +55,13 @@ public fun QuvenGlassPageControl(
     Row(
         modifier
             .height(ContainerHeight)
-            .clip(CircleShape)
-            .background(containerColor)
+            .then(
+                if (containerColor.isUnspecified && backdrop != null) {
+                    Modifier.quvenLiquidGlass(backdrop, ContainerMaterial, CircleShape)
+                } else {
+                    Modifier.clip(CircleShape).background(containerColor.takeOrElse { PageControlContainer })
+                },
+            )
             .progressSemantics(current.toFloat(), 0f..(count - 1).coerceAtLeast(1).toFloat(), (count - 2).coerceAtLeast(0))
             // A screen reader turns the pages as it moves a slider.
             .semantics {
@@ -85,9 +94,27 @@ public fun QuvenGlassPageControl(
     }
 }
 
-private val ContainerHeight = 25.5.dp
-private val ContainerInset = 14.dp
-private val DotSize = 7.5.dp
-private val DotGap = 10.2.dp
-private val PageControlContainer = Color(0xFF1E1E1E)
-private val DotColor = Color(0xFF5A5A5A)
+private val ContainerHeight = 25.67.dp
+private val ContainerInset = 15.15.dp
+private val DotSize = 7.33.dp
+private val DotGap = 10.33.dp
+private val PageControlContainer = Color(red = 49, green = 49, blue = 49).copy(alpha = 0.63f)
+
+/** What the system draws under the dots: no glass but what lies within its own bounds, blurred and held low, without a rim, a lens or a shadow. */
+private val ContainerMaterial: QuvenGlassStyle = QuvenGlassTone(lift = 0.122f, depth = 0f, gain = 0.369f, saturation = 0.537f).let { tone ->
+    QuvenGlassStyle(
+        ground = PageControlContainer,
+        trackTop = Color.Transparent,
+        trackBottom = Color.Transparent,
+        rimTop = Color.Transparent,
+        rimBottom = Color.Transparent,
+        thinTone = tone,
+        thickTone = tone,
+        largeTone = tone,
+        lens = QuvenGlassLens(reach = 0.dp),
+        specular = 0f,
+        shadow = Color.Transparent,
+            blursWithin = true,
+    ).withBlur(20.dp)
+}
+private val DotColor = Color.White.copy(alpha = 0.25f)

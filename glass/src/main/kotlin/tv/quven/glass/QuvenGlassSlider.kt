@@ -304,7 +304,7 @@ internal class SliderThumbMotion {
 internal val SliderActiveColor = Color(0xFF0091FF)
 
 /** The colour of an Apple slider's track past the thumb, in its dark appearance: a pale fill over the page. */
-internal val SliderInactiveColor = Color(0x21FFFFFF)
+internal val SliderInactiveColor = Color.White.copy(alpha = 0.1f)
 
 /** The height of an Apple slider. */
 internal val SliderHeight: Dp = 31.dp

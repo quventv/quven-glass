@@ -39,7 +39,7 @@ public enum class QuvenGlassActivityIndicatorSize(
     Medium(diameter = 20.dp, spokeLength = 6.8.dp, spokeWidth = 2.5.dp),
 
     /** The size of a wait that fills a screen or a sheet. */
-    Large(diameter = 37.dp, spokeLength = 12.7.dp, spokeWidth = 5.dp),
+    Large(diameter = 35.dp, spokeLength = 12.7.dp, spokeWidth = 5.dp),
 }
 
 /**

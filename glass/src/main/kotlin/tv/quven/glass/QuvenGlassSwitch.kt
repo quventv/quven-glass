@@ -271,7 +271,7 @@ internal val SwitchOnColor = Color(0xFF30D158)
 internal val SwitchOffColor = Color(0x4FDFDFEC)
 
 /** The size of an Apple switch. */
-internal val SwitchSize = DpSize(62.dp, 28.dp)
+internal val SwitchSize = DpSize(63.dp, 28.dp)
 
 /** The room between the track's edge and the thumb at rest. */
 private val SwitchInset: Dp = 2.dp

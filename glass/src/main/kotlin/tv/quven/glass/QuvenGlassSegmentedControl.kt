@@ -1,11 +1,9 @@
 package tv.quven.glass
 
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -40,7 +38,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * @param selected The index of the chosen option, or a negative value for none.
  * @param onSelect Invoked with an option pressed, or dragged to and let go over.
  * @param modifier Modifier applied to the control.
- * @param optionWidth The width every option takes.
+ * @param optionWidth The width of the pill; an option takes 4 more, 2 on either side of it.
  * @param style The material; the pill crosses on the system control's own spring whatever its slide.
  * @param reduceMotion Whether motion is reduced: the pill then slides without lifting into a lens.
  * @param role The role every option reads as: [Role.Tab] where the options switch between views, [Role.RadioButton]
@@ -65,8 +63,8 @@ public fun <T> QuvenGlassSegmentedControl(
 ) {
     val optionSize = DpSize(optionWidth, ControlHeight - PillInset * 2)
     val presses = remember { GlassTrackPresses() }
-    presses.lay(options.size, optionWidth, 0.dp, PillInset, LocalDensity.current)
-    val motion = rememberTrackedPillMotion(presses, selected, options.size, optionSize, 0.dp, SegmentDynamics, reduceMotion)
+    presses.lay(options.size, optionWidth, PillInset * 2, PillInset, LocalDensity.current)
+    val motion = rememberTrackedPillMotion(presses, selected, options.size, optionSize, PillInset * 2, SegmentDynamics, reduceMotion)
     val answer = rememberDragAnswer(options, onSelect)
     val lens = remember { LensLift() }
     LaunchedEffect(presses, motion) {
@@ -79,7 +77,7 @@ public fun <T> QuvenGlassSegmentedControl(
     Box(
         modifier
             .height(TouchHeight)
-            .width(optionWidth * options.size + PillInset * 2)
+            .width((optionWidth + PillInset * 2) * options.size)
             .glassTrackPresses(presses, answer),
     ) {
         LensTrack(
@@ -91,11 +89,11 @@ public fun <T> QuvenGlassSegmentedControl(
             },
             liquid = QuvenGlass.isLiquidSupported && !reduceMotion,
             content = {
-                Row(Modifier.padding(horizontal = PillInset), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                Row {
                     options.forEachIndexed { index, item ->
                         Box(
                             Modifier
-                                .size(optionWidth, TouchHeight)
+                                .size(optionWidth + PillInset * 2, TouchHeight)
                                 .then(optionModifier(item))
                                 .selectable(index == selected, interactionSource = null, indication = null, role = role) { onSelect(item) },
                             contentAlignment = Alignment.Center,
@@ -141,8 +139,8 @@ private val TouchHeight = 48.dp
 private val PillInset = 2.dp
 private val SegmentWidth = 98.dp
 private val LensGrowth = DpSize(18.dp, 12.dp)
-private val TrackColour = Color(red = 118, green = 118, blue = 128, alpha = 61)
-private val PillColour = Color(red = 240, green = 240, blue = 250, alpha = 70)
+private val TrackColour = SystemFills.Track
+private val PillColour = Color(red = 240, green = 240, blue = 250, alpha = 75)
 
 /** The damping and stiffness of the spring the pill crosses on, measured on Apple's. */
 private const val SegmentDamping = 0.85f

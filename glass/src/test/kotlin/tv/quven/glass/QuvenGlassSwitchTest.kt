@@ -53,7 +53,7 @@ class QuvenGlassSwitchTest {
         render { QuvenGlassSwitch(checked = true, onCheckedChange = {}, modifier = Modifier.testTag(SwitchTag)) }
 
         val bounds = compose.onNodeWithTag(SwitchTag).getUnclippedBoundsInRoot()
-        assertEquals(62f, (bounds.right - bounds.left).value, 0.5f)
+        assertEquals(63f, (bounds.right - bounds.left).value, 0.5f)
         assertEquals(28f, (bounds.bottom - bounds.top).value, 0.5f)
         compose.onNodeWithTag(SwitchTag)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
@@ -208,7 +208,7 @@ class QuvenGlassSwitchTest {
         assertEquals(Offset(40f, 14f), lifted.center)
         assertEquals(57f, lifted.width, 0.001f)
         assertEquals(37.5f, lifted.height, 0.001f)
-        assertEquals(36f, thumb.frame(density, Offset(40f, 14f), GlassLensThumb.GrowthStart).width, 0.001f)
+        assertEquals(37f, thumb.frame(density, Offset(40f, 14f), GlassLensThumb.GrowthStart).width, 0.001f)
         assertEquals(1f, thumb.thumbOpacity(0f), 0f)
         assertEquals(0f, thumb.thumbOpacity(GlassLensThumb.ThumbGone), 0f)
         assertEquals(GlassLensThumb.LensFrost, thumb.material(GlassLensThumb.FrostClearStart).thinFrost.sharp)
@@ -253,7 +253,7 @@ class QuvenGlassSwitchTest {
         const val TravellingMillis = 80L
         const val FadingMillis = 64L
         const val FadedMillis = 200L
-        val Thumb = DpSize(36.dp, 24.dp)
+        val Thumb = DpSize(37.dp, 24.dp)
         val Lens = DpSize(57.dp, 37.5.dp)
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -75,7 +76,7 @@ public fun QuvenGlassTextField(
                 Modifier
                     .heightIn(min = FieldHeight)
                     .border(FieldBorderWidth, borderColor, FieldShape)
-                    .padding(horizontal = FieldInset),
+                    .padding(start = FieldInset, end = FieldInset, bottom = TextRise * 2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
@@ -93,8 +94,9 @@ public fun QuvenGlassTextField(
 private const val DisabledShare = 0.3f
 private val FieldHeight = 34.dp
 private val FieldInset = 7.dp
-private val FieldBorderWidth = 0.5.dp
+private val TextRise = 0.33.dp
+private val FieldBorderWidth = Dp.Hairline
 private val FieldShape = RoundedCornerShape(6.dp)
-private val FieldBorder = Color(0xFF38383A)
-private val PlaceholderColor = Color(0xFF4A4A4C)
+private val FieldBorder = Color.White.copy(alpha = 0.2f)
+private val PlaceholderColor = SystemFills.Quiet
 private val FieldText = TextStyle(color = Color.White, fontSize = 17.sp)

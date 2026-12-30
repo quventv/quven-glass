@@ -60,4 +60,4 @@ internal fun DrawScope.drawCapsule(topLeft: Offset, size: Size, color: Color) =
 private val ProgressHeight = 4.dp
 
 /** The colour of the system's unfilled track over a dark page. */
-internal val ProgressTrackColor: Color = Color(0xFF2B2B2D)
+internal val ProgressTrackColor: Color = SystemFills.Remainder

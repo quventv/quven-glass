@@ -62,7 +62,7 @@ class QuvenGlassSegmentedControlTest {
         compose.runOnIdle { assertEquals(1, selected) }
         compose.onNodeWithText("Year").assertIsSelected()
         val bounds = compose.onNodeWithTag(Control).getUnclippedBoundsInRoot()
-        assertEquals(304f, (bounds.right - bounds.left).value, 0.5f)
+        assertEquals(312f, (bounds.right - bounds.left).value, 0.5f)
         assertEquals(48f, (bounds.bottom - bounds.top).value, 0.5f)
         val option = compose.onNodeWithText("Year").getUnclippedBoundsInRoot()
         assertEquals(48f, (option.bottom - option.top).value, 0.5f)

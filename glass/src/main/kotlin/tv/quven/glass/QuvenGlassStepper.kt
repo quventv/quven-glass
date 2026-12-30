@@ -81,9 +81,9 @@ private fun StepPress(onClick: () -> Unit, label: String, enabled: Boolean, colo
 private val StepperWidth = 93.dp
 private val StepperHeight = 32.dp
 private val DividerHeight = 23.dp
-private val SignSize = 12.dp
+private val SignSize = 10.5.dp
 private val SignWidth = 2.dp
 private const val DisabledShare = 0.3f
-private val StepperContainer = Color(0xFF141416)
-private val StepperDivider = Color(0xFF48484A)
+private val StepperContainer = SystemFills.Faint
+private val StepperDivider = SystemFills.Quiet
 private val StepperPressed = Color(0x1AFFFFFF)

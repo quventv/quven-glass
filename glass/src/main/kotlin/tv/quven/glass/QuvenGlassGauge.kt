@@ -1,10 +1,10 @@
 package tv.quven.glass
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.text.BasicText
@@ -52,15 +52,15 @@ public fun QuvenGlassGauge(
     textStyle: TextStyle = TextStyle.Default,
 ) {
     val words = GaugeText.merge(textStyle)
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(GaugeGap)) {
-        label?.let { BasicText(it, style = words) }
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        label?.let { BasicText(it, Modifier.padding(bottom = LabelGap), style = words) }
         QuvenGlassProgressBar(
             progress = { value },
             color = color,
             trackColor = GaugeTrack,
             height = LinearGaugeHeight,
         )
-        valueLabel?.let { BasicText(it, style = words) }
+        valueLabel?.let { BasicText(it, Modifier.padding(top = ValueGap), style = words) }
     }
 }
 
@@ -107,9 +107,13 @@ public fun QuvenGlassCircularGauge(
                 }
             }
         }
-        BasicText(valueLabel, style = GaugeValue.merge(textStyle).merge(TextStyle(color = color)))
+        BasicText(
+            valueLabel,
+            Modifier.padding(bottom = if (style == QuvenGlassGaugeStyle.Open) ValueRise * 2 else 0.dp),
+            style = GaugeValue.merge(textStyle).merge(TextStyle(color = color)),
+        )
         if (style == QuvenGlassGaugeStyle.Open && label != null) {
-            BasicText(label, style = GaugeCaption.merge(TextStyle(color = color)), modifier = Modifier.align(Alignment.BottomCenter))
+            BasicText(label, style = GaugeCaption.merge(textStyle).merge(TextStyle(color = color)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = CaptionRise))
         }
     }
 }
@@ -117,12 +121,15 @@ public fun QuvenGlassCircularGauge(
 private val RingDiameter = 58.dp
 private val RingWidth = 5.5.dp
 private val LinearGaugeHeight = 16.dp
-private val GaugeGap = 9.dp
+private val LabelGap = 11.dp
+private val ValueGap = 6.33.dp
+private val CaptionRise = 3.4.dp
+private val ValueRise = 1.dp
 private const val OpenStart = 135f
 private const val OpenSweep = 270f
 private const val KnobGapShare = 0.82f
 private const val RingTrackShare = 0.35f
-private val GaugeTrack = Color(0xFF1C1C1E)
+private val GaugeTrack = SystemFills.Track
 private val GaugeText = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 26.sp)
 private val GaugeValue = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium)
 private val GaugeCaption = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium)

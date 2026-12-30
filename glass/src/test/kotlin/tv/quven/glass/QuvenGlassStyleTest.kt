@@ -93,14 +93,15 @@ class QuvenGlassStyleTest {
     }
 
     @Test
-    fun aTrack_growsAlongItsLengthUnderTheFinger_lightsAroundIt_andMarksItsChoiceBrighter() {
+    fun aTrack_growsAlongItsLengthUnderTheFinger_lightsAroundIt_andDarkensItsChoice() {
         val track = QuvenGlassStyle.Standard.forTracks()
 
         assertEquals(0f, track.pressGrowth, 0f)
         assertEquals(16.dp, track.pressExpansion)
         assertEquals(0.137f, track.touchLight, 0f)
         assertEquals(104.dp, track.touchLightSpread)
-        assertEquals(0.52f, track.platter.alpha, 0.005f)
+        assertEquals(QuvenGlassStyle.Standard.tabTone, track.platterTone)
+        assertTrue(track.platterTone.gain < 1f && track.platterTone.saturation > 1f)
         assertEquals(0f, track.platter.red, 0f)
         assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTracks().platter)
         assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTabBarContainers().platter)

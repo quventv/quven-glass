@@ -2,6 +2,19 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.0] - 2026-12-30
+
+### Added
+- `QuvenGlassIconButton` can be a circle, with `circular`.
+- `tabTone` and `tabMist` of `QuvenGlassStyle` set what the pill of a tab bar's chosen entry makes of the glass under it.
+
+### Changed
+- The chosen entry of a tab bar blurs the glass under it, darkens it and deepens its colours, as on an iPhone, in place of a black veil. `tabPlatter` is transparent by default and still lies over it.
+- The stepper, progress bar, gauge, page control and text field wear the see-through fills of the system, so they take on what they stand over. The page control blurs what lies under it.
+- A button that answers nothing keeps its glass whole and dims its ink, and a prominent one trades its tint for grey.
+- Sizes follow an iPhone with iOS 27: switch and slider thumb, mini button, large activity indicator, segmented control, toolbar group, calendar and disclosure group, whose content is centred.
+- `optionWidth` of `QuvenGlassSegmentedControl` is the width of its pill; an option takes 4 dp more.
+
 ## [4.0.0] - 2026-12-30
 
 ### Changed

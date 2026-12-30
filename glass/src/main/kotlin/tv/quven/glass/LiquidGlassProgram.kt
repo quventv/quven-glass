@@ -52,6 +52,7 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     Tint("tint", 4),
     Platter("platter", 4),
     LightPlatter("lightPlatter", 4),
+    PlatterTone("platterTone", 4),
     PressGlow("pressGlow", 1),
     RimGlow("rimGlow", 1),
     Veil("veil", 1),
@@ -88,7 +89,8 @@ internal const val LiquidGlassContent = "content"
  *
  * Light. Two lights, from `light.yz` and from its opposite, draw a line on the rim that faces them and a sheen fading inwards;
  * where neither reaches, a line as dark stands just outside the edge. They lie over the tint, and the pill's platter, which clears
- * into a lens while the pill is lifted, over them.
+ * into a lens while the pill is lifted, over them. `platterTone` holds the lift, gain and saturation of what the pill makes of the
+ * glass under it, and how far it blurs it.
  *
  * Press. `shapeState` holds how far a surface is lifted, lit, turned towards white and turned light. Where `pressGlow` is
  * positive, a lit surface turns towards the untoned backdrop lit `pressGlow` times, its saturation scaled by `pressSaturation`
@@ -120,6 +122,7 @@ uniform float2 detail;
 uniform float4 tint;
 uniform float4 platter;
 uniform float4 lightPlatter;
+uniform float4 platterTone;
 uniform float pressGlow;
 uniform float rimGlow;
 uniform float veil;
@@ -348,7 +351,30 @@ half4 main(float2 coord) {
         x = half3(pictureAt(at + n * spread).r, x.g, pictureAt(at - n * spread).b);
     }
     half X = luma(x);
-    half3 toned = x * (ofPicture.x - ofPicture.y * X) + ofPicture.z * X + ofAura.w;
+    half3 loss = x * X;
+    if (LIVE && platterTone.w > 0.0) {
+        // Under a pill the toned glass is blurred, so what its tone is worked out of, the picture and its square, is.
+        for (int i = 0; i < SURFACES; i++) {
+            float4 look = pillLook[i];
+            if (i < shapeCount && look.x > 0.0 && look.w < 1.0) {
+                float covered = clamp(0.5 - roundBox(coord, pillRect[i], float4(look.z)).z, 0.0, 1.0) * look.x * (1.0 - look.w);
+                if (covered > 0.0) {
+                    half3 sum = half3(0.0);
+                    half3 squares = half3(0.0);
+                    for (int tap = 0; tap < 12; tap++) {
+                        float turn = float(tap) * (tap < 4 ? 1.570796 : 0.785398) + 0.392699;
+                        half3 near = pictureAt(at + float2(cos(turn), sin(turn)) * platterTone.w * (tap < 4 ? 0.75 : 1.65));
+                        sum += near;
+                        squares += near * luma(near);
+                    }
+                    x = mix(x, sum / 12.0, half(covered));
+                    loss = mix(loss, squares / 12.0, half(covered));
+                    X = luma(x);
+                }
+            }
+        }
+    }
+    half3 toned = x * ofPicture.x - loss * ofPicture.y + ofPicture.z * X + ofAura.w;
     half3 seen = x;
     if (aura.w > 0.0) {
         half3 h = auraAt(around);
@@ -384,7 +410,9 @@ half4 main(float2 coord) {
             if (i < shapeCount && look.x > 0.0) {
                 float covered = clamp(0.5 - roundBox(coord, pillRect[i], float4(look.z)).z, 0.0, 1.0);
                 float4 shown = mix(platter, lightPlatter, turned);
-                rgb = mix(rgb, half3(shown.rgb), half(shown.a * covered * look.x) * (1.0 - PLATTER_CLEARING * half(look.w)));
+                half stands = half(covered * look.x) * (1.0 - PLATTER_CLEARING * half(look.w));
+                half3 deep = half(platterTone.x) + rgb * half(platterTone.z) + luma(rgb) * half(platterTone.y - platterTone.z);
+                rgb = mix(rgb, mix(clamp(deep, 0.0, 1.0), half3(shown.rgb), half(shown.a)), stands);
             }
         }
         if (glow > 0.0) {

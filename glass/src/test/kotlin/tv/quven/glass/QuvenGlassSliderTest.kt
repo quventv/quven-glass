@@ -209,7 +209,7 @@ class QuvenGlassSliderTest {
     private companion object {
         const val SliderTag = "slider"
         const val Width = 300f
-        const val ThumbWidth = 36f
+        const val ThumbWidth = 37f
         const val Travel = Width - ThumbWidth
         const val HeldMillis = 400L
     }

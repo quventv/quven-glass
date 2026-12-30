@@ -118,5 +118,5 @@ public val QuvenGlassToolbarJoin: Dp = 16.dp
 // Measured on the system's toolbar on an iPhone and an iPad; a stock icon's glyph fills 20 of its 24, so a 26 dp icon
 // stands as large as the system's symbols.
 private val ToolbarItemHeight = 44.dp
-private val ToolbarItemStep = 59.dp
+private val ToolbarItemStep = 57.dp
 private val ToolbarGlyph = 26.dp

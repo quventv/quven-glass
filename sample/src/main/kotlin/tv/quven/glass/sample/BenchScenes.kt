@@ -163,7 +163,7 @@ private fun BenchButtons() {
     QuvenGlassButton({}, "Extra large", Modifier.at(150, 140), size = QuvenGlassButtonSize.Large, textStyle = BenchText)
     QuvenGlassButton({}, "Play", Modifier.at(24, 220), icon = play, textStyle = BenchText)
     QuvenGlassIconButton({}, heart, "Like", Modifier.at(140, 220))
-    QuvenGlassIconButton({}, heart, "Like", Modifier.at(210, 220))
+    QuvenGlassIconButton({}, heart, "Like", Modifier.at(210, 220), circular = true)
     QuvenGlassButton({}, "Disabled", Modifier.at(270, 220), enabled = false, textStyle = BenchText)
     QuvenGlassButton({}, "Buy", Modifier.at(24, 290), tint = SystemBlue, textStyle = BenchText)
     QuvenGlassButton({}, "Play", Modifier.at(100, 290), icon = play, tint = Accent, textStyle = BenchText)
@@ -208,8 +208,8 @@ private fun BenchValues() {
 @Composable
 private fun BenchSegments(held: Int, onHold: (Int) -> Unit, modifier: Modifier, width: Dp) {
     val names = listOf("Titles", "Actors", "Places")
-    QuvenGlassSegmentedControl(names, held, { onHold(names.indexOf(it)) }, modifier, optionWidth = (width - 4.dp) / 3) { name, chosen ->
-        BasicText(name, style = BenchText.copy(color = Color.White, fontSize = 14.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium))
+    QuvenGlassSegmentedControl(names, held, { onHold(names.indexOf(it)) }, modifier, optionWidth = width / 3 - 4.dp) { name, _ ->
+        BasicText(name, style = BenchText.copy(color = Color.White, fontSize = 13.sp))
     }
 }
 
@@ -389,13 +389,14 @@ private fun BoxScope.BenchTabs() {
     QuvenGlassSegmentedTrack(
         options = tabs,
         held = held,
-        optionSize = DpSize(84.dp, 54.dp),
+        optionSize = DpSize(102.dp, 54.dp),
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 21.dp),
         inset = 4.dp,
+        gap = (-12.8).dp,
         onDraggedTo = { held = tabs.indexOf(it) },
     ) { (name, glyph), chosen ->
-        val ink = if (chosen) SystemBlue else Color.White
-        Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+        val ink = if (chosen) TabBlue else Color.White
+        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             BenchGlyph(glyph, 25.dp, ink)
             BasicText(name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = FontWeight.Medium))
         }
@@ -404,14 +405,14 @@ private fun BoxScope.BenchTabs() {
 
 @Composable
 private fun BoxScope.BenchBars() {
-    Row(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 68.dp, end = 16.dp).fillMaxWidth(), Arrangement.SpaceBetween) {
-        QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(benchGlyph("back"), "Back") {}))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(benchGlyph("share"), "Share") {}, QuvenGlassToolbarItem(benchGlyph("heart"), "Like") {}))
-            QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(benchGlyph("more"), "More") {}))
+    Row(Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 68.dp, end = 20.dp).fillMaxWidth(), Arrangement.SpaceBetween) {
+        QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("back"), "Back") {}))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.6.dp)) {
+            QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("share"), "Share") {}, QuvenGlassToolbarItem(barGlyph("heart"), "Like") {}))
+            QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("more"), "More") {}))
         }
     }
-    BasicText("Library", Modifier.align(Alignment.TopCenter).padding(top = 80.dp), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
+    BasicText("Library", Modifier.align(Alignment.TopStart).padding(start = 76.dp, top = 80.dp), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
 }
 
 @Composable
@@ -424,13 +425,13 @@ private fun BoxScope.BenchList() {
             items(20) { row ->
                 QuvenGlassSwipeActions(
                     listOf(QuvenGlassSwipeAction("Delete", SystemRed) {}, QuvenGlassSwipeAction("Share", Color(0xFF8E8E93)) {}),
-                    Modifier.height(52.dp),
+                    Modifier.height(50.67.dp),
                     textStyle = BenchText,
                 ) {
                     Box(Modifier.fillMaxSize().background(Color.Black).padding(start = 20.dp), Alignment.CenterStart) {
                         BasicText("Row ${row + 1}", style = BenchText.copy(color = Color.White, fontSize = 17.sp))
                     }
-                    Box(Modifier.align(Alignment.BottomStart).padding(start = 20.dp).fillMaxWidth().height(0.34.dp).background(Color(0xFF3A3A3C)))
+                    Box(Modifier.align(Alignment.BottomStart).padding(start = 20.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2C2C2E)))
                 }
             }
         }
@@ -449,8 +450,16 @@ private fun benchGlyph(name: String): Painter {
     return rememberVectorPainter(remember(name) { readGlyph(context, name) })
 }
 
-private fun readGlyph(context: Context, name: String): ImageVector =
-    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+/** Returns a glyph with the room about it a toolbar's 26 dp ask for, so it stands as large as the system draws it there. */
+@Composable
+private fun barGlyph(name: String): Painter {
+    val context = LocalContext.current
+    return rememberVectorPainter(remember(name) { readGlyph(context, name, room = 2f) })
+}
+
+private fun readGlyph(context: Context, name: String, room: Float = 0f): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f + 2 * room, 24f + 2 * room).apply {
+        addGroup(translationX = room, translationY = room)
         context.assets.open("glyphs.txt").bufferedReader().useLines { lines ->
             lines.filter { it.startsWith("$name|") }.forEach { line ->
                 val (_, width, path) = line.split('|')
@@ -460,10 +469,12 @@ private fun readGlyph(context: Context, name: String): ImageVector =
                 else addPath(nodes, stroke = SolidColor(Color.Black), strokeLineWidth = stroke, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
             }
         }
+        clearGroup()
     }.build()
 
 private val Accent = Color(0xFFE8540E)
 private val SystemBlue = Color(0xFF0091FF)
+private val TabBlue = Color(0xFF21B3FF)
 private val SystemRed = Color(0xFFFF4245)
 private val Secondary = Color.White.copy(alpha = 0.6f)
 

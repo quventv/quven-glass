@@ -3,7 +3,6 @@ package tv.quven.glass
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -30,6 +29,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.dp
@@ -89,17 +90,17 @@ public fun QuvenGlassDatePicker(
     val month = YearMonth.parse(shown)
     val first = WeekFields.of(locale).firstDayOfWeek
     val words = CalendarText.merge(textStyle)
-    BoxWithConstraints(modifier.widthIn(max = CalendarMaxWidth)) {
+    BoxWithConstraints(modifier.widthIn(max = CalendarMaxWidth).padding(top = CalendarTop, bottom = CalendarFoot)) {
         // A day stands in a square cell as wide as a seventh of the calendar, so it shrinks with the room it is given.
-        val cell = min(maxWidth / DaysOfWeek, CellHeight)
+        val cell = (maxWidth - CalendarSide * 2) / DaysOfWeek
         Column {
-            Row(Modifier.fillMaxWidth().padding(horizontal = HeadInset).height(HeadHeight), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = HeadInset, end = HeadEnd).height(HeadHeight), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.clickable(role = Role.Button) { choosingMonth = !choosingMonth }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicText(monthTitle(month, locale), style = words.copy(fontWeight = FontWeight.SemiBold))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(2.6.dp))
                     Chevron(accent, down = choosingMonth)
                 }
                 Spacer(Modifier.weight(1f))
@@ -111,7 +112,7 @@ public fun QuvenGlassDatePicker(
                 MonthWheels(month, range, locale, words, Modifier.fillMaxWidth()) { shown = it.toString() }
                 return@Column
             }
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(start = CalendarSide, end = CalendarSide, top = WeekdayDrop)) {
                 repeat(DaysOfWeek) { index ->
                     val day = first.plus(index.toLong())
                     Box(Modifier.weight(1f).height(WeekdayHeight), contentAlignment = Alignment.Center) {
@@ -120,7 +121,7 @@ public fun QuvenGlassDatePicker(
                 }
             }
             monthCells(month, first).chunked(DaysOfWeek).forEach { week ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                Row(Modifier.fillMaxWidth().padding(end = CalendarSide * 2)) {
                     week.forEach { day ->
                         Box(Modifier.weight(1f).height(cell), contentAlignment = Alignment.Center) {
                             if (day != null) Day(day, day == selected, day == today, day in range, accent, words, locale, min(cell - 3.dp, DaySize)) { onSelect(day) }
@@ -204,7 +205,7 @@ private fun Day(day: LocalDate, chosen: Boolean, today: Boolean, enabled: Boolea
 private fun Arrow(label: String, color: Color, forward: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        Modifier.size(ArrowTouch).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        Modifier.size(ArrowTouch).clip(RectangleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(ArrowWidth, ArrowHeight)) {
@@ -247,13 +248,17 @@ private const val DaysOfWeek = 7
 private const val TodayShare = 0.16f
 private const val DisabledShare = 0.3f
 private val CalendarMaxWidth = 340.dp
-private val HeadInset = 8.dp
+private val CalendarSide = 1.dp
+private val CalendarTop = 12.7.dp
+private val CalendarFoot = 8.dp
+private val HeadInset = 11.67.dp
+private val HeadEnd = 1.33.dp
 private val HeadHeight = 44.dp
-private val WeekdayHeight = 24.dp
-private val CellHeight = 47.dp
+private val WeekdayDrop = 11.73.dp
+private val WeekdayHeight = 18.dp
 private val DaySize = 44.dp
-private val ArrowTouch = 36.dp
-private val ArrowGap = 8.dp
+private val ArrowTouch = DpSize(27.dp, 36.dp)
+private val ArrowGap = 18.6.dp
 private val ArrowWidth = 8.dp
 private val ArrowHeight = 15.dp
 private val ArrowStroke = 2.8.dp
