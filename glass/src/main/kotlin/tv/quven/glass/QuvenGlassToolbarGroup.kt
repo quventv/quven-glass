@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -117,71 +115,62 @@ public fun QuvenGlassToolbarGroup(
     reduceMotion: Boolean = false,
 ) {
     require(items.isNotEmpty()) { "A toolbar group holds at least one item." }
-    val presses = remember { MutableInteractionSource() }
     val material = remember(style) { style.forToolbarItems() }
-    val opening = remember { ToolbarOpening() }
-    val opensMenus = items.any { it.menu != null }
+    val capsule: @Composable (Modifier, (Int) -> Unit) -> Unit = { place, onPress -> ToolbarCapsule(items, onPress, place, material, ink, backdrop, reduceMotion) }
+    if (items.none { it.menu != null }) {
+        capsule(modifier) { items[it].press(open = {}) }
+        return
+    }
+    var opened by remember { mutableIntStateOf(0) }
+    QuvenGlassMenuBox(
+        menu = { items.getOrNull(opened)?.menu?.invoke(this) },
+        face = { ToolbarGlyphs(items, ink) },
+    ) {
+        // The menu's glass stands in for the group while it is on screen.
+        capsule(modifier.menuAnchor().graphicsLayer { alpha = if (isMenuShown) 0f else 1f }) { index ->
+            items[index].press(open = {
+                opened = index
+                openMenu()
+            })
+        }
+    }
+}
+
+/** Draws the capsule of a group, whose members tell their place as they are pressed. */
+@Composable
+private fun ToolbarCapsule(
+    items: List<QuvenGlassToolbarEntry>,
+    onPress: (Int) -> Unit,
+    modifier: Modifier,
+    material: QuvenGlassStyle,
+    ink: Color,
+    backdrop: QuvenGlassBackdrop?,
+    reduceMotion: Boolean,
+) {
+    val presses = remember { MutableInteractionSource() }
     GlassButton(
         onClick = null,
-        modifier = modifier.height(ToolbarItemHeight).width(groupWidth(items.size)).then(if (opensMenus) opening.control else Modifier),
+        modifier = modifier.height(ToolbarItemHeight).width(groupWidth(items.size)),
         material = material,
         ink = ink,
         backdrop = backdrop,
         reduceMotion = reduceMotion,
         interactionSource = presses,
     ) { shownInk ->
-        ToolbarGlyphs(items, shownInk) { index, item ->
+        ToolbarGlyphs(items, shownInk) { index ->
             Modifier
-                .semantics { contentDescription = item.contentDescription }
-                .clickable(interactionSource = presses, indication = null, role = Role.Button) { item.press { opening.open(index) } }
-        }
-    }
-    if (opensMenus) {
-        QuvenGlassDropdown(opening.morph, opening.isOpen, opening::close, face = { ToolbarGlyphs(items, ink) { _, _ -> Modifier } }) {
-            items.getOrNull(opening.index)?.menu?.invoke(this)
+                .semantics { contentDescription = items[index].contentDescription }
+                .clickable(interactionSource = presses, indication = null, role = Role.Button) { onPress(index) }
         }
     }
 }
 
-/** The menu open out of a toolbar group, and the member it belongs to. */
-@Stable
-private class ToolbarOpening {
-    /** The opening of the menu. */
-    val morph = QuvenGlassMorphState()
-
-    /** Whether the menu is open. */
-    var isOpen by mutableStateOf(false)
-        private set
-
-    /** The place of the member whose menu opened last, kept while the menu closes. */
-    var index by mutableIntStateOf(0)
-        private set
-
-    /** Marks the group the menu grows out of, which hides while the menu's glass stands in for it. */
-    val control: Modifier = Modifier.quvenGlassAnchor(morph).graphicsLayer { alpha = if (morph.isShown) 0f else 1f }
-
-    /**
-     * Opens the menu of a member.
-     *
-     * @param at The member's place in the group.
-     */
-    fun open(at: Int) {
-        index = at
-        isOpen = true
-    }
-
-    /** Closes the menu. */
-    fun close() {
-        isOpen = false
-    }
-}
-
-/** Draws the glyphs of a group where its members stand, each in a box taking [modifierOf] its place and member. */
+/** Draws the glyphs of a group where its members stand, each in a box taking [modifierOf] its place. */
 @Composable
-private fun ToolbarGlyphs(items: List<QuvenGlassToolbarEntry>, ink: Color, modifierOf: (Int, QuvenGlassToolbarEntry) -> Modifier) {
+private fun ToolbarGlyphs(items: List<QuvenGlassToolbarEntry>, ink: Color, modifierOf: (Int) -> Modifier = { Modifier }) {
     Row(Modifier.size(groupWidth(items.size), ToolbarItemHeight).padding(horizontal = endInset(items.size)), Arrangement.SpaceBetween) {
         items.forEachIndexed { index, item ->
-            Box(Modifier.width(ToolbarItemHeight).fillMaxHeight().then(modifierOf(index, item)), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(ToolbarItemHeight).fillMaxHeight().then(modifierOf(index)), contentAlignment = Alignment.Center) {
                 Image(item.icon, contentDescription = null, colorFilter = ColorFilter.tint(ink), modifier = Modifier.size(ToolbarGlyph))
             }
         }

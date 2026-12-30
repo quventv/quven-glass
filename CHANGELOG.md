@@ -2,7 +2,7 @@
 
 Versions follow Semantic Versioning.
 
-## [Unreleased]
+## [4.1.7] - 2026-12-30
 
 ### Added
 - `quvenGlassSource(backdrop, over)` records a node together with the page it stands on, so a second piece of glass can stand over the first.
