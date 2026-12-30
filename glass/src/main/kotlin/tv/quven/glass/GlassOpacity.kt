@@ -39,7 +39,7 @@ internal val GlassOpacityLevels: List<GlassOpacityLevel> = listOf(
         largeTone = QuvenGlassTone.Large,
         thinFrost = QuvenGlassFrost(sharp = 0.2.dp, wide = Glow, share = 0.56f, colour = 0.646f, shade = 0.29f, contrast = 0.111f),
         thickFrost = QuvenGlassFrost(sharp = 2.2.dp, wide = Glow, share = 0.754f, colour = 0.759f, shade = 0.782f, contrast = 0.248f),
-        largeFrost = QuvenGlassFrost(sharp = 5.7.dp, wide = Glow, share = 0.851f, colour = 0.911f, shade = 0.871f, contrast = 0.274f),
+        largeFrost = QuvenGlassFrost(sharp = 5.7.dp, wide = Glow, share = 0.729f, colour = 0.758f, shade = 0.734f, contrast = 0.151f, haze = 0.193f),
     ),
     GlassOpacityLevel(
         at = 1f,

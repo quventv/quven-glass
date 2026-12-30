@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.ceil
+import kotlin.math.sqrt
 
 /**
  * The blurs of a backdrop its glass shares, each a quarter of its size: the GPU blurs the source once for each frame in which it
@@ -32,8 +33,23 @@ internal class BackdropAura(private val graphics: GraphicsContext, private val s
      * @param sigma The standard deviation of the blur, in the source's pixels.
      * @return The layer, or `null` while the source has recorded nothing.
      */
-    fun DrawScope.blurredBy(sigma: Float): GraphicsLayer? {
-        val size = source.size
+    fun DrawScope.blurredBy(sigma: Float): GraphicsLayer? = blurred(source, sigma, sigma * Scale)
+
+    /**
+     * Returns a far wider blur, of [sigma] pixels of the screen, [Scale] of the size of [glow]. It is made of a blur that is there
+     * already, which holds nothing finer than its own pixels, so it costs a sixteenth of one made of the source.
+     *
+     * @param glow The blur it widens.
+     * @param held The standard deviation [glow] has, in the source's pixels.
+     * @param sigma The standard deviation to reach, larger than [held].
+     * @return The layer, or `null` while the source has recorded nothing.
+     */
+    fun DrawScope.widened(glow: GraphicsLayer, held: Float, sigma: Float): GraphicsLayer? =
+        blurred(glow, sigma, sqrt(sigma * sigma - held * held) * Scale * Scale)
+
+    // Blurs [of] at [Scale] of its size by [spread] of its own pixels there, and keeps it for the blur of [sigma].
+    private fun DrawScope.blurred(of: GraphicsLayer, sigma: Float, spread: Float): GraphicsLayer? {
+        val size = of.size
         if (size.width <= 0 || size.height <= 0) return null
         if (sigma !in blurs && blurs.size >= MostBlurs) release()
         val blur = blurs.getOrPut(sigma) { Blur(graphics.createGraphicsLayer()) }
@@ -41,9 +57,9 @@ internal class BackdropAura(private val graphics: GraphicsContext, private val s
         if (size != blur.size) {
             blur.size = size
             layer.record(IntSize(ceil(size.width * Scale).toInt(), ceil(size.height * Scale).toInt())) {
-                scale(Scale, Scale, pivot = Offset.Zero) { drawLayer(source) }
+                scale(Scale, Scale, pivot = Offset.Zero) { drawLayer(of) }
             }
-            val radius = blurRadius(sigma * Scale)
+            val radius = blurRadius(spread)
             layer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
             layer.clip = true
         }
@@ -57,10 +73,10 @@ internal class BackdropAura(private val graphics: GraphicsContext, private val s
     }
 
     companion object {
-        /** The size of the blur as a share of the source's. */
+        /** The size of a blur as a share of what it is made of. */
         const val Scale: Float = 0.25f
 
-        // More than one comes only from a material whose blur is its own.
-        private const val MostBlurs = 3
+        // The glow, its haze, and what a material whose blur is its own asks for.
+        private const val MostBlurs = 4
     }
 }

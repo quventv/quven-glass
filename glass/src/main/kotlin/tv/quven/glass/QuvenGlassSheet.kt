@@ -518,5 +518,6 @@ private val FloatingWidth = 580.dp
 private val FloatingBottomGap = 92.5.dp
 private val FloatingMediumHeight = 357.5.dp
 private val FloatingLargeTop = 84.5.dp
-private const val SettleStiffness = 450f
-private val SettleSpring = spring<Float>(dampingRatio = 0.9f, stiffness = SettleStiffness)
+private const val SettleStiffness = 372f
+// Read on an iPhone with iOS 27, whose sheet keeps to this curve within a hundredth of its way, the screen darkening with it.
+private val SettleSpring = spring<Float>(dampingRatio = 1f, stiffness = SettleStiffness)

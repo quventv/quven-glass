@@ -1,7 +1,7 @@
 package tv.quven.glass
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -11,10 +11,12 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +33,13 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -92,7 +96,7 @@ public fun QuvenGlassContextMenuBox(
         when {
             // Hidden while its preview stands lifted, the card waits at its own size for the menu to close.
             open -> growth.snapTo(1f)
-            pressed && !reduceMotion -> growth.animateTo(HeldGrowth, tween(holdMillis, easing = LinearEasing))
+            pressed && !reduceMotion -> growth.animateTo(HeldGrowth, tween(holdMillis - GrowthDelayMillis, GrowthDelayMillis, GrowthEasing))
             else -> growth.animateTo(1f, spring())
         }
     }
@@ -130,8 +134,13 @@ public fun QuvenGlassContextMenuBox(
             }
         }
     }
-    GlassDropdown(
-        state = state,
+    val lifted = remember(preview != null) {
+        if (preview != null) GlassMenuPreview(own, { liftedFrom }, ContextMenuGap) { ownSize } else GlassMenuPreview(card, { liftedFrom }, ContextMenuGap)
+    }
+    val opening = remember(state) { ContextMenuOpening(state, lifted) }
+    SideEffect { opening.preview = lifted }
+    PresentOpening(
+        opening,
         expanded = open,
         onDismissRequest = {
             // The preview lifts from the size the card was held at, and settles back to the card's own.
@@ -141,13 +150,67 @@ public fun QuvenGlassContextMenuBox(
         modifier = Modifier,
         outsideModifier = Modifier,
         placement = ContextMenuPlacement,
-        face = {},
-        preview = remember(preview != null) {
-            if (preview != null) GlassMenuPreview(own, { liftedFrom }, ContextMenuGap) { ownSize }
-            else GlassMenuPreview(card, { liftedFrom }, ContextMenuGap)
-        },
         content = menu,
     )
+}
+
+/**
+ * A menu beside the control it lifts out of the dimmed screen.
+ *
+ * @param preview What lifts.
+ */
+internal class ContextMenuOpening(morph: QuvenGlassMorphState, preview: GlassMenuPreview) : GlassOpening(morph) {
+
+    /** Gets or sets what lifts out of the screen. */
+    var preview: GlassMenuPreview by mutableStateOf(preview)
+
+    @Composable
+    override fun Draw(stage: OpeningStage) {
+        val look = stage.look
+        val control = stage.controlOf(morph)
+        val card = with(LocalDensity.current) { LiftedCard.of(preview, control, stage, look.metrics.previewLift, this) }
+        val shift = card.shift + Offset(0f, morph.openBounds?.let { liftedShift(card.bounds, it, card.gap, stage.roomTop, stage.roomBottom) } ?: 0f)
+        // The glass passes over the lifted card, so it stands over the page, its veil and the card together.
+        val together = remember { QuvenGlassBackdrop() }
+        LiftedPreview(preview, control, shift, look.metrics.previewLift, card.fit, Modifier.quvenGlassSource(together, beneath = look.backdrop)) { morph.progress.value }
+        // A lifted card and its menu share the room: the menu scrolls rather than push the card under a bar.
+        OpenedMenu(this, stage, stage.panelHeight(taken = card.bounds.height + card.gap)) { entries ->
+            ArrivingPanel(
+                state = morph,
+                expanded = expanded,
+                origin = with(LocalDensity.current) { LiftedCardOrigin(control.center, this) },
+                anchor = control,
+                placement = placement.within(stage.roomTop, stage.roomBottom).around(card.bounds),
+                modifier = Modifier.fillMaxSize(),
+                style = look.style,
+                cornerRadius = look.metrics.cornerRadius,
+                backdrop = look.backdrop?.let { together },
+                reduceMotion = look.reduceMotion,
+                content = entries,
+            )
+        }
+    }
+}
+
+/**
+ * The origin of a menu that leaves the card it belongs to: a drop of glass at the card's middle.
+ *
+ * @param centre The card's middle, before it lifts.
+ * @param density The density the drop is measured in.
+ */
+internal class LiftedCardOrigin(centre: Offset, density: Density) : GlassOrigin {
+    private val drop = Rect(centre, with(density) { DropDiameter.toPx() } / 2f)
+
+    override val motion: ArrivalMotion get() = LiftMotion
+
+    override fun seed(open: Rect): Rect = drop
+
+    private companion object {
+        val DropDiameter = 60.dp
+
+        // Read on an iPhone with iOS 27: four measures of the glass keep to these springs within a hundredth of the way.
+        val LiftMotion = ArrivalMotion(opening = spring(dampingRatio = 0.88f, stiffness = 732f), closing = spring(dampingRatio = 1f, stiffness = 1174f))
+    }
 }
 
 /**
@@ -208,41 +271,6 @@ internal class GlassMenuPreview(
         val from = if (image.width > 0f) liftedFrom() * anchor.width / image.width else liftedFrom()
         return lerp(from, lift, progress)
     }
-
-    /**
-     * Returns where the menu's glass grows out of the lifted control: a capsule half the control's width on the edge the
-     * menu stands beyond, as the system's menu flows out of the card it lifts.
-     *
-     * @param lifted The lifted control's bounds.
-     * @param menu The open menu's bounds, or `null` until they are known.
-     * @param spaceHeight The height of the space the menu stands in.
-     * @param seedHeight The height of the capsule.
-     * @return The capsule's bounds.
-     */
-    fun seed(lifted: Rect, menu: Rect?, spaceHeight: Float, seedHeight: Float): Rect {
-        val width = lifted.width * SeedShare
-        val left = lifted.center.x - width / 2f
-        val above = if (menu != null) menu.center.y < lifted.center.y else opensAbove(lifted.top, lifted.bottom, spaceHeight)
-        val top = if (above) lifted.top else lifted.bottom - seedHeight
-        return Rect(left, top, left + width, top + seedHeight)
-    }
-}
-
-/**
- * Returns how far a lifted control moves so its menu, held inside the screen, stands [gap] beyond it: down from a menu
- * above it, up from one below, as the system moves a card whose menu has no room beside it, never past the room's edges.
- *
- * @param lifted The lifted control's bounds.
- * @param menu The open menu's bounds.
- * @param gap The room between the two, in pixels.
- * @param top The top edge of the room the system bars leave, in pixels.
- * @param bottom The bottom edge of that room, in pixels.
- * @return The distance to move the control down, negative to move it up.
- */
-internal fun liftedShift(lifted: Rect, menu: Rect, gap: Float, top: Float, bottom: Float): Float {
-    val wanted = if (menu.center.y < lifted.center.y) (menu.bottom + gap - lifted.top).coerceAtLeast(0f)
-    else (menu.top - gap - lifted.bottom).coerceAtMost(0f)
-    return if (top - lifted.top <= bottom - lifted.bottom) wanted.coerceIn(top - lifted.top, bottom - lifted.bottom) else wanted
 }
 
 /**
@@ -275,12 +303,6 @@ private fun PreviewRecording(layer: GraphicsLayer, onSize: (IntSize) -> Unit, pr
 /** The room between a lifted card and its menu, as measured on the system's. */
 private val ContextMenuGap = 22.dp
 
-/** The share of the lifted card's width the menu's glass grows out of. */
-private const val SeedShare = 0.5f
-
-/** The height of the capsule a context menu's glass grows out of. */
-internal val SeedHeight = 44.dp
-
 /**
  * The view configuration of a context menu's card: the system's, its long press held at least as long as iOS holds a
  * card before lifting it.
@@ -295,26 +317,17 @@ private class ContextMenuViewConfiguration(private val system: ViewConfiguration
 /** The shape a preview of a card's own lifts in, as an iPad rounds it whatever the preview's own corners. */
 private val PreviewShape = RoundedCornerShape(22.dp)
 
-/** How long a card is held before its context menu opens, as measured on an iPad. */
-private const val ContextMenuHoldMillis = 500L
+/** How long a card is held before its context menu opens, as read on an iPhone with iOS 27. */
+private const val ContextMenuHoldMillis = 800L
 
 /** How much a card grows while it is held, before its context menu opens, as measured on the system's. */
-private const val HeldGrowth = 1.06f
+private const val HeldGrowth = 1.08f
+
+/** How long a card is held before it starts to grow. */
+private const val GrowthDelayMillis = 170
+
+/** How a held card grows: at once, then less and less, until its menu opens. */
+private val GrowthEasing = CubicBezierEasing(0.39f, 0.575f, 0.565f, 1f)
 
 /** Where a context menu stands: below its lifted card wherever it fits there, as the system's does, and above otherwise. */
 private val ContextMenuPlacement = QuvenGlassMorphPlacement.belowWhereItFits(gap = ContextMenuGap, edge = MenuEdge)
-
-/**
- * Returns how far a lifted control moves to stand whole inside the room the system bars leave, as the system brings a card
- * partly scrolled under them back into view before it opens its menu; one taller than the room keeps its top in view.
- *
- * @param lifted The lifted control's bounds.
- * @param top The top edge of the room, in pixels.
- * @param bottom The bottom edge of the room, in pixels.
- * @return The distance to move the control down, negative to move it up; nothing where it stands inside already.
- */
-internal fun liftedInside(lifted: Rect, top: Float, bottom: Float): Float = when {
-    lifted.top < top -> top - lifted.top
-    lifted.bottom > bottom -> (bottom - lifted.bottom).coerceAtLeast(top - lifted.top)
-    else -> 0f
-}

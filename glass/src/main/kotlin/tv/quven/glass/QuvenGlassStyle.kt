@@ -295,13 +295,6 @@ public data class QuvenGlassStyle(
     internal fun forSidebars(): QuvenGlassStyle = withBlur(SidebarBlur).copy(rimLight = SidebarRimLight)
 
     /**
-     * Returns this material as a context menu draws it over the screen it dims, as Apple's.
-     *
-     * @return The context menu's material.
-     */
-    internal fun forContextMenus(): QuvenGlassStyle = dimmed(ScreenDim)
-
-    /**
      * Returns this material as an alert draws it over the screen it dims, as Apple's alerts: a menu's glass, its rim
      * faintly lit.
      *

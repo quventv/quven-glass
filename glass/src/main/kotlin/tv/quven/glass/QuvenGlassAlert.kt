@@ -2,9 +2,8 @@ package tv.quven.glass
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -51,9 +50,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -61,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
-import kotlinx.coroutines.launch
 
 /** The part an action of a [QuvenGlassAlert] plays, which sets how its name is drawn. */
 public enum class QuvenGlassAlertRole {
@@ -163,6 +164,36 @@ public fun QuvenGlassConfirmationDialog(
     RaiseAlert(title, actions, modifier, message, onDismissRequest, dismissesOutside = true, content = null)
 }
 
+/**
+ * Raises a confirmation of an action beside the control that asked for it, as Apple's confirmation dialog stands since iOS 27: a
+ * popover pointing at the control over a screen that is not dimmed, which a press outside it or Back closes.
+ *
+ * @param state The opening, whose control [quvenGlassAnchor] marks.
+ * @param expanded Whether the confirmation stands open.
+ * @param title The question.
+ * @param actions The actions that confirm, one above another in the order given.
+ * @param onDismissRequest Invoked on Back and on a press outside the confirmation.
+ * @param modifier Modifier applied to the confirmation.
+ * @param message What the confirmation explains under its title, or `null` for nothing.
+ * @param textStyle The style its words start from.
+ * @throws IllegalStateException No [QuvenGlassMenuHost] is provided above the confirmation.
+ */
+@Composable
+public fun QuvenGlassConfirmationDialog(
+    state: QuvenGlassMorphState,
+    expanded: Boolean,
+    title: String,
+    actions: List<QuvenGlassAlertAction>,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    message: String? = null,
+    textStyle: TextStyle = TextStyle.Default,
+) {
+    QuvenGlassPopover(state, expanded, onDismissRequest, modifier.width(ConfirmationWidth).semantics { paneTitle = title }) {
+        AlertContent(title, message, actions, rememberAlertPresses(actions.size), textStyle, sideBySide = false)
+    }
+}
+
 @Composable
 private fun RaiseAlert(
     title: String,
@@ -201,27 +232,18 @@ public fun QuvenGlassAlertHost(
     reduceMotion: Boolean = false,
 ) {
     val request = state.slot.shown ?: return
-    val dim = remember(request) { Animatable(0f) }
-    val shown = remember(request) { Animatable(0f) }
-    val settle = remember(request) { Animatable(if (reduceMotion) 1f else OpeningScale) }
+    // One spring brings the alert in and takes it away: how much of it shows, how dark the screen is and how large it opens.
+    val presence = remember(request) { Animatable(0f) }
     LaunchedEffect(request, request.standing) {
-        if (request.standing) {
-            launch { dim.animateTo(1f, tween(SettleMillis, easing = LinearOutSlowInEasing)) }
-            launch { settle.animateTo(1f, tween(SettleMillis, easing = LinearOutSlowInEasing)) }
-            shown.animateTo(1f, tween(FadeInMillis, easing = LinearOutSlowInEasing))
-        } else {
-            // Gone, it fades at its own size while the screen brightens a little longer behind it.
-            launch { shown.animateTo(0f, tween(FadeOutMillis, easing = LinearOutSlowInEasing)) }
-            dim.animateTo(0f, tween(UndimMillis, easing = FastOutSlowInEasing))
-            state.slot.release(request)
-        }
+        presence.animateTo(if (request.standing) 1f else 0f, PresenceSpring)
+        if (!request.standing) state.slot.release(request)
     }
     // Taken even with nothing to invoke, so Back never reaches what the alert covers.
     if (request.standing) BackHandler { request.onDismissRequest?.invoke() }
     Box(
         modifier
             .fillMaxSize()
-            .drawBehind { drawRect(Color.Black, alpha = ScreenDim * dim.value) }
+            .drawBehind { drawRect(Color.Black, alpha = ScreenDim * presence.value) }
             .pointerInput(request) { keepPresses() },
         contentAlignment = Alignment.Center,
     ) {
@@ -238,8 +260,9 @@ public fun QuvenGlassAlertHost(
                 style = remember(style) { style.forAlerts() },
                 textStyle = textStyle,
                 backdrop = backdrop,
-                shown = { shown.value },
-                settle = { settle.value },
+                shown = { presence.value },
+                // It settles from larger as it comes, and goes at its own size.
+                settle = { if (reduceMotion || !request.standing) 1f else lerp(OpeningScale, 1f, presence.value) },
                 reduceMotion = reduceMotion,
             )
         }
@@ -336,12 +359,10 @@ private fun AlertPanel(
     settle: () -> Float,
     reduceMotion: Boolean,
 ) {
-    val actions = request.actions
-    val presses = remember(actions.size) { List(actions.size) { MutableInteractionSource() } }
-    val pressed = presses.map { it.collectIsPressedAsState() }
+    val presses = rememberAlertPresses(request.actions.size)
     // Under the finger the whole alert grows a little, as the system's does.
     val held by animateFloatAsState(
-        if (!reduceMotion && pressed.any(State<Boolean>::value)) 1f else 0f,
+        if (!reduceMotion && presses.any(AlertPress::isHeld)) 1f else 0f,
         ButtonSprings.rise,
         label = "alert press",
     )
@@ -374,38 +395,84 @@ private fun AlertPanel(
             }
             .focusGroup(),
     ) {
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
-                .padding(start = TextInset, end = TextInset, top = TopInset),
-        ) {
-            BasicText(request.title, style = textStyle.merge(TitleStyle))
-            request.message?.let { message ->
-                Spacer(Modifier.height(MessageGap))
-                BasicText(message, style = textStyle.merge(MessageStyle))
-            }
-            request.content?.invoke(this)
-        }
-        Spacer(Modifier.height(ActionsGap))
-        val sideBySide = actions.size == 2
-        val arrangement = Arrangement.spacedBy(ActionGap)
-        val inset = Modifier.padding(horizontal = ActionInset).fillMaxWidth()
-        if (sideBySide) {
-            Row(inset, horizontalArrangement = arrangement) {
-                actions.forEachIndexed { index, action ->
-                    AlertButton(action, presses[index], pressed[index].value, textStyle, Modifier.weight(1f))
-                }
-            }
-        } else {
-            Column(inset, verticalArrangement = arrangement) {
-                actions.forEachIndexed { index, action ->
-                    AlertButton(action, presses[index], pressed[index].value, textStyle, Modifier.fillMaxWidth())
-                }
-            }
-        }
-        Spacer(Modifier.height(BottomInset))
+        AlertContent(request.title, request.message, request.actions, presses, textStyle, sideBySide = request.actions.size == 2, request.content)
     }
+}
+
+/** Returns these words with an unbreakable space before the last of them. */
+private fun String.withLastWordsJoined(): String {
+    val space = lastIndexOf(' ')
+    return if (space < 0) this else replaceRange(space, space + 1, "\u00A0")
+}
+
+/**
+ * One action's press.
+ *
+ * @property interactions What its button is touched through.
+ * @param held Whether a finger holds it.
+ */
+@Stable
+private class AlertPress(val interactions: MutableInteractionSource, held: State<Boolean>) {
+
+    /** Gets a value indicating whether a finger holds the action. */
+    val isHeld: Boolean by held
+}
+
+@Composable
+private fun rememberAlertPresses(count: Int): List<AlertPress> = List(count) {
+    val interactions = remember { MutableInteractionSource() }
+    val held = interactions.collectIsPressedAsState()
+    remember(interactions, held) { AlertPress(interactions, held) }
+}
+
+/**
+ * Draws what an alert or a confirmation says and the actions it offers, whatever glass it stands on.
+ *
+ * @param title Its title.
+ * @param message What it explains under the title, or `null` for nothing.
+ * @param actions Its actions, in the order they are drawn.
+ * @param presses The press of each action.
+ * @param textStyle The style its words start from.
+ * @param sideBySide Whether the actions share a row; otherwise, they stand one above another.
+ * @param content Draws what the caller adds under the message, or `null` for nothing.
+ */
+@Composable
+private fun ColumnScope.AlertContent(
+    title: String,
+    message: String?,
+    actions: List<QuvenGlassAlertAction>,
+    presses: List<AlertPress>,
+    textStyle: TextStyle,
+    sideBySide: Boolean,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    Column(
+        Modifier
+            .weight(1f, fill = false)
+            .verticalScroll(rememberScrollState())
+            .padding(start = TextInset, end = TextInset, top = TopInset),
+    ) {
+        BasicText(title, style = textStyle.merge(TitleStyle))
+        message?.let {
+            Spacer(Modifier.height(MessageGap))
+            // The last word never stands alone on its line; what is read out and looked for stays as the caller wrote it.
+            BasicText(it.withLastWordsJoined(), Modifier.clearAndSetSemantics { text = AnnotatedString(it) }, style = textStyle.merge(MessageStyle))
+        }
+        content?.invoke(this)
+    }
+    Spacer(Modifier.height(ActionsGap))
+    val arrangement = Arrangement.spacedBy(ActionGap)
+    val inset = Modifier.padding(horizontal = ActionInset).fillMaxWidth()
+    if (sideBySide) {
+        Row(inset, horizontalArrangement = arrangement) {
+            actions.zip(presses) { action, press -> AlertButton(action, press, textStyle, Modifier.weight(1f)) }
+        }
+    } else {
+        Column(inset, verticalArrangement = arrangement) {
+            actions.zip(presses) { action, press -> AlertButton(action, press, textStyle, Modifier.fillMaxWidth()) }
+        }
+    }
+    Spacer(Modifier.height(BottomInset))
 }
 
 /**
@@ -413,63 +480,59 @@ private fun AlertPanel(
  * white over it, a little more while it is pressed, holding the action's name.
  *
  * @param action The action.
- * @param interactions The source of the capsule's presses.
- * @param pressed Whether the capsule is pressed.
+ * @param press Its press.
  * @param textStyle The typeface of the action's name.
  * @param modifier Modifier applied to the capsule, which sizes it across.
  */
 @Composable
 private fun AlertButton(
     action: QuvenGlassAlertAction,
-    interactions: MutableInteractionSource,
-    pressed: Boolean,
+    press: AlertPress,
     textStyle: TextStyle,
     modifier: Modifier,
 ) {
-    val lit by animateFloatAsState(if (pressed) 1f else 0f, tween(if (pressed) LightUpMillis else LightDownMillis), label = "alert action")
-    val ink = if (action.role == QuvenGlassAlertRole.Destructive) DestructiveInk else Color.White
+    val lit by animateFloatAsState(if (press.isHeld) 1f else 0f, tween(if (press.isHeld) LightUpMillis else LightDownMillis), label = "alert action")
+    val destructive = action.role == QuvenGlassAlertRole.Destructive
+    val ink = if (destructive) DestructiveInk else Color.White
     Box(
         modifier
             .then(action.modifier)
             .height(ActionHeight)
             .clip(CircleShape)
             .drawBehind {
-                drawRect(Color.Gray, alpha = ActionGreying, blendMode = BlendMode.Saturation)
-                drawRect(Color.White, alpha = lerp(ActionWhite, PressedActionWhite, lit))
+                drawRect(Color.White, alpha = lerp(ActionLight, PressedActionLight, lit), blendMode = BlendMode.Plus)
             }
-            .clickable(interactions, indication = null, enabled = action.enabled, role = Role.Button, onClick = action.onClick)
+            .clickable(press.interactions, indication = null, enabled = action.enabled, role = Role.Button, onClick = action.onClick)
             .dimmedUnless(action.enabled),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(action.label, style = textStyle.merge(ActionStyle.copy(color = ink)), maxLines = 1)
+        BasicText(action.label, if (destructive) Modifier.quvenGlassInk() else Modifier, style = textStyle.merge(ActionStyle.copy(color = ink)), maxLines = 1)
     }
 }
 
 
 // Measured on the system's alert on an iPad.
 private val AlertWidth = 319.dp
+private val ConfirmationWidth = 240.dp
 private val AlertEdge = 24.dp
 private val AlertShape = RoundedCornerShape(33.dp)
 private val TextInset = 31.dp
-private val TopInset = 23.dp
-private val MessageGap = 8.dp
-private val ActionsGap = 20.dp
+private val TopInset = 21.7.dp
+private val MessageGap = 7.3.dp
+private val ActionsGap = 21.2.dp
 private val ActionInset = 15.5.dp
 private val ActionGap = 8.dp
 private val ActionHeight = 48.dp
 private val BottomInset = 16.dp
-private const val OpeningScale = 1.1f
+private const val OpeningScale = 1.155f
 private const val PressedScale = 1.016f
-private const val SettleMillis = 300
-private const val FadeInMillis = 200
-private const val FadeOutMillis = 100
-private const val UndimMillis = 230
+// Read on an iPhone with iOS 27: the title's size and brightness and the screen behind follow this one curve, within 3%.
+private val PresenceSpring = spring<Float>(dampingRatio = 1f, stiffness = 511f, visibilityThreshold = 0.002f)
 private const val LightUpMillis = 70
 private const val LightDownMillis = 250
-private const val ActionGreying = 0.8f
-private const val ActionWhite = 0.11f
-private const val PressedActionWhite = 0.16f
+private const val ActionLight = 0.11f
+private const val PressedActionLight = 0.16f
 private val DestructiveInk = Color(0xFFFF4245)
-private val TitleStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
-private val MessageStyle = TextStyle(color = Color(0x99EBEBF5), fontSize = 15.sp, lineHeight = 20.sp)
-private val ActionStyle = TextStyle(fontSize = 17.sp, lineHeight = 22.sp)
+private val TitleStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 20.3.sp, fontWeight = FontWeight.SemiBold)
+private val MessageStyle = TextStyle(color = Color(0x99EBEBF5), fontSize = 15.sp, lineHeight = 18.sp)
+private val ActionStyle = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)

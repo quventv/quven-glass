@@ -16,6 +16,8 @@ import androidx.compose.ui.util.lerp
  * @property colour How much of the colour is the glow's.
  * @property shade How much of [QuvenGlassTone.depth] is taken for the glow's luminance, the rest for the picture's.
  * @property contrast How far a detail that stands out from its glow, brighter or darker, is held down.
+ * @property haze How much of the glow comes from much farther around, [HazeSigma] in place of [wide], as large glass takes in the
+ * light of the whole screen about it.
  */
 @Immutable
 public data class QuvenGlassFrost(
@@ -25,6 +27,7 @@ public data class QuvenGlassFrost(
     val colour: Float = share,
     val shade: Float = share,
     val contrast: Float = 0f,
+    val haze: Float = 0f,
 ) {
 
     /** Gets a value indicating whether the glass shows any of the glow. */
@@ -64,4 +67,8 @@ internal fun lerpFrost(start: QuvenGlassFrost, stop: QuvenGlassFrost, fraction: 
     colour = lerp(start.colour, stop.colour, fraction),
     shade = lerp(start.shade, stop.shade, fraction),
     contrast = lerp(start.contrast, stop.contrast, fraction),
+    haze = lerp(start.haze, stop.haze, fraction),
 )
+
+/** How far the haze of large glass reaches, as a Gaussian's standard deviation. */
+internal val HazeSigma = 50.dp

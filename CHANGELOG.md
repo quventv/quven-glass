@@ -2,6 +2,24 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.2] - 2026-12-30
+
+### Added
+- `QuvenGlassConfirmationDialog` can stand beside the control that asked, as a popover over a screen that is not dimmed, as on an iPhone with iOS 27.
+- `quvenGlassInk` draws words or a glyph as ink that takes on the light of the glass under it.
+- `haze` of `QuvenGlassFrost` sets how much of the wide blur comes from much farther around.
+
+### Fixed
+- Popovers, context menus and submenus move as on an iPhone with iOS 27: one body of glass grows from the control's edge, from the middle of the card or from the row, its words growing with it.
+- The glass of a context menu shows the card it passes over.
+- A held card grows by 8% and opens its menu after 800 ms, or after the system's long press if longer; once lifted it stays 20 dp inside the screen's sides.
+- Alerts and sheets open and close on the system's springs.
+- Large glass takes on the light of the whole screen around it.
+- The lines and the insets of an alert follow iOS 27, and the last word of its message never stands alone.
+
+### Deprecated
+- `keepsSource` of `QuvenGlassMorph`: a panel that points at its control is a `QuvenGlassPopover`.
+
 ## [4.1.1] - 2026-12-30
 
 ### Fixed

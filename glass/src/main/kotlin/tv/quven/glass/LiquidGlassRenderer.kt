@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.Paint as LayerPaint
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -76,6 +77,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
     private val layer: GraphicsLayer = graphics.createGraphicsLayer()
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShadowFill }
     private val shadowPath = Path()
+    private val fade = LayerPaint()
     private val corners = FloatArray(8)
 
     /**
@@ -109,7 +111,9 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         // A blur of a pixel or two is lost at half the size, so nearly clear glass is blurred at the screen's own.
         val share = if (sigma * style.backdropScale < FineSigma) 1f else style.backdropScale.coerceIn(MinBackdropScale, 1f)
         if (blurs) recordSoftened(source, origin, region.size, share, sigma)
-        val glowing = if (frost.glows && aura != null && !style.blursWithin) with(aura) { blurredBy(frost.wide.toPx()) } else null
+        val shared = aura.takeIf { frost.glows && !style.blursWithin }
+        val glowing = shared?.run { blurredBy(frost.wide.toPx()) }
+        val hazy = if (frost.haze > 0f && glowing != null) shared.run { widened(glowing, frost.wide.toPx(), HazeSigma.toPx()) } else null
         val under = glowing?.let { auraUnder(origin, region.size, it.size) }
         val shelf = Offset(region.width + AuraGap, 0f)
         val glow = if (under == null) {
@@ -129,7 +133,10 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
             }
             if (under != null) {
                 clipRect(glow.bounds.left, 0f, glow.bounds.right, glow.bounds.bottom) {
-                    translate(shelf.x - under.left, -under.top.toFloat()) { drawLayer(glowing) }
+                    translate(shelf.x - under.left, -under.top.toFloat()) {
+                        drawLayer(glowing)
+                        if (hazy != null) scale(1f / BackdropAura.Scale, 1f / BackdropAura.Scale, pivot = Offset.Zero) { drawFaded(hazy, frost.haze) }
+                    }
                 }
             }
         }
@@ -153,6 +160,14 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
     fun release() {
         graphics.releaseGraphicsLayer(layer)
         graphics.releaseGraphicsLayer(softened)
+    }
+
+    // Draws a layer every glass shares at an opacity of this glass alone.
+    private fun DrawScope.drawFaded(shared: GraphicsLayer, alpha: Float) = drawIntoCanvas { canvas ->
+        fade.alpha = alpha
+        canvas.saveLayer(Rect(Offset.Zero, shared.size.toSize()), fade)
+        drawLayer(shared)
+        canvas.restore()
     }
 
     // Records what the source shows from [origin], at [share] of its size, blurred by [sigma] pixels of the screen.

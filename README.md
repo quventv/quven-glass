@@ -35,7 +35,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.1")
+implementation("tv.quven.glass:glass:4.1.2")
 ```
 
 To commit the artefact to your app instead, publish with
@@ -96,7 +96,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 | Sheet | `QuvenGlassSheet` | Half and full height; a floating card on tablets |
 | Alert | `QuvenGlassAlert` | Two actions side by side, more stacked |
 | Morph | `QuvenGlassMorph` | Your own panel growing out of a control |
-| Confirmation | `QuvenGlassConfirmationDialog` | An alert without a cancel action, closed by a press outside it |
+| Confirmation | `QuvenGlassConfirmationDialog` | A popover beside the control that asked, or an alert without a cancel action |
 | Activity and progress | `QuvenGlassActivityIndicator`, `QuvenGlassProgressBar` | Apple's eight spokes and thin bar |
 | Stepper, page control | `QuvenGlassStepper`, `QuvenGlassPageControl` | Steps a count; dots that a drag scrubs |
 | Gauges | `QuvenGlassGauge`, `QuvenGlassCircularGauge` | Linear, open ring and whole ring |

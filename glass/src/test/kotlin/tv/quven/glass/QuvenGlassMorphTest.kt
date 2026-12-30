@@ -5,15 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -31,7 +28,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlinx.coroutines.flow.first
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -87,70 +83,6 @@ class QuvenGlassMorphTest {
 
         assertEquals(IntOffset(300, 392), placement.place(IntSize(200, 100), IntRect(380, 500, 420, 540), Space, Unit))
         assertEquals(IntOffset(590, 392), placement.place(IntSize(200, 100), IntRect(760, 500, 800, 540), Space, Unit))
-    }
-
-    @Test
-    fun morphRadius_keepsTheGlassACapsuleWhileItGrows_andSettlesOnTheOpenRadius() {
-        val growing = Size(120f, 80f)
-
-        assertEquals(40f, morphRadius(growing, cornerRadius = 25f, progress = 0.3f), 0.001f)
-        assertEquals(40f, morphRadius(growing, cornerRadius = 25f, progress = 0.6f), 0.001f)
-        assertEquals(32.5f, morphRadius(growing, cornerRadius = 25f, progress = 0.8f), 0.001f)
-        assertEquals(25f, morphRadius(Size(250f, 400f), cornerRadius = 25f, progress = 1f), 0.001f)
-        assertEquals(25f, morphRadius(Size(250f, 400f), cornerRadius = 25f, progress = 1.04f), 0.001f)
-    }
-
-    @Test
-    fun morphRadius_neverRoundsPastACapsule() {
-        assertEquals(10f, morphRadius(Size(20f, 20f), cornerRadius = 25f, progress = 1f), 0.001f)
-    }
-
-    @Test
-    fun morphGeometry_atTheRelease_keepsTheCapAtTheControlsTop_andTheDropInsideTheControl() {
-        val geometry = morphGeometry(Control, Hanging, spread = 0f, reach = 0f, cornerRadius = 25f)
-
-        assertEquals(Control.top, geometry.source.top, 0.001f)
-        assertTrue(geometry.source.width < Control.width)
-        assertTrue(geometry.body.left > Control.left && geometry.body.right < Control.right)
-        assertEquals(Control.bottom, geometry.body.bottom, 0.001f)
-    }
-
-    @Test
-    fun morphGeometry_dropsAlongItsWayAsItSpreads_andLeavesTheControlOnlyAtTheEnd() {
-        val falling = morphGeometry(Control, Hanging, spread = 0.6f, reach = 0.75f, cornerRadius = 25f)
-
-        assertEquals(Control.bottom + (Hanging.bottom - Control.bottom) * 0.75f, falling.body.bottom, 0.001f)
-        assertEquals(Control.center.y, falling.body.top, 0.001f)
-
-        val open = morphGeometry(Control, Hanging, spread = 1f, reach = 1f, cornerRadius = 25f)
-        assertEquals(Hanging, open.body)
-        assertEquals(25f, open.bodyRadius, 0.001f)
-        assertEquals(0f, open.source.width, 0.001f)
-    }
-
-    @Test
-    fun morphGeometry_aRisingGlass_dropsUpwards_andKeepsItsCapAtTheControlsFoot() {
-        val rising = Rect(Control.left, Control.bottom - 300f, Control.left + 220f, Control.bottom)
-        val geometry = morphGeometry(Control, rising, spread = 0.3f, reach = 0.5f, cornerRadius = 25f)
-
-        assertEquals(Control.top + (rising.top - Control.top) * 0.5f, geometry.body.top, 0.001f)
-        assertEquals(Control.center.y, geometry.body.bottom, 0.001f)
-        assertEquals(Control.bottom, geometry.source.bottom, 0.001f)
-    }
-
-    @Test
-    fun opening_dropsTheGlassAlongItsWayAheadOfSpreadingIt() {
-        var lead = 0f
-        render {
-            LaunchedEffect(Unit) {
-                snapshotFlow { state.progress.value to state.reach.value }.first { (spread, _) -> spread >= HalfSpread }
-                    .let { (spread, reach) -> lead = reach - spread }
-            }
-        }
-
-        settle(open = true)
-
-        assertTrue("The glass's drop led its spread by $lead at half its spread", lead > DropLead)
     }
 
     @Test
@@ -267,10 +199,7 @@ class QuvenGlassMorphTest {
         const val PanelWidth = 150f
         const val SettleFrames = 200
         const val FrameMillis = 16L
-        const val HalfSpread = 0.5f
-        const val DropLead = 0.05f
         val Control = Rect(20f, 20f, 89f, 89f)
-        val Hanging = Rect(20f, 20f, 243f, 420f)
         val Space = IntSize(800, 600)
         val Unit = Density(1f)
     }

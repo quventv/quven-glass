@@ -56,7 +56,7 @@ class QuvenGlassContextMenuTest {
     fun aLongPress_opensTheMenuBesideTheCard_onTheSideWithMoreRoom() {
         render(top = 340f)
 
-        compose.onNodeWithTag(CardTag).performTouchInput { longClick() }
+        compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = HeldMillis) }
         compose.waitForIdle()
 
         val card = compose.onNodeWithTag(CardTag).getUnclippedBoundsInRoot()
@@ -70,13 +70,13 @@ class QuvenGlassContextMenuTest {
 
         compose.onNodeWithTag(CardTag).performTouchInput {
             down(center)
-            advanceEventTime(450)
+            advanceEventTime(700)
             up()
         }
         compose.waitForIdle()
 
         compose.onNodeWithText("Play").assertDoesNotExist()
-        compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = 600) }
+        compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = HeldMillis) }
         compose.waitForIdle()
         compose.onNodeWithText("Play", useUnmergedTree = true).assertIsDisplayed()
     }
@@ -85,7 +85,7 @@ class QuvenGlassContextMenuTest {
     fun aCardHighOnTheScreen_opensItsMenuBelowIt() {
         render(top = 40f)
 
-        compose.onNodeWithTag(CardTag).performTouchInput { longClick() }
+        compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = HeldMillis) }
         compose.waitForIdle()
 
         val card = compose.onNodeWithTag(CardTag).getUnclippedBoundsInRoot()
@@ -98,7 +98,7 @@ class QuvenGlassContextMenuTest {
         render(top = 100f, preview = true)
         compose.onNodeWithText(PreviewText).assertDoesNotExist()
 
-        compose.onNodeWithTag(CardTag).performTouchInput { longClick() }
+        compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = HeldMillis) }
         compose.waitForIdle()
 
         // The 272 by 408 preview stands centred on the card's centre, 227.5, so its foot is at 431.5.
@@ -107,22 +107,22 @@ class QuvenGlassContextMenuTest {
     }
 
     @Test
-    fun aCardLiftingItself_keepsItsMenuATenthBeyondItsOwnSize() {
+    fun aCardLiftingItself_keepsItsMenuBeyondItsLiftedSize() {
         render(top = 100f)
 
-        compose.onNodeWithTag(CardTag).performTouchInput { longClick() }
+        compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = HeldMillis) }
         compose.waitForIdle()
 
-        // Lifted a tenth about its centre, 227.5, the card's foot is at 367.75.
+        // Lifted by 13.3% about its centre, 227.5, the card's foot is at 371.96.
         val row = compose.onNodeWithText("Play", useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue(row.top.value > 367.75f + 22f)
+        assertTrue(row.top.value > 371.96f + 22f)
         assertTrue(row.top.value < 431.5f + 22f)
     }
 
     @Test
     fun choosingARow_runsIt_andClosesTheMenu() {
         render(top = 300f)
-        compose.onNodeWithTag(CardTag).performTouchInput { longClick() }
+        compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = HeldMillis) }
         compose.waitForIdle()
 
         compose.onNodeWithText("Play").performClick()
@@ -177,6 +177,9 @@ class QuvenGlassContextMenuTest {
     }
 
     private companion object {
+        /** Longer than iOS holds a card before it opens its menu. */
+        const val HeldMillis = 900L
+
         const val CardTag = "card"
         const val PreviewText = "Preview"
     }

@@ -21,6 +21,16 @@ class QuvenGlassStyleTest {
     )
 
     @Test
+    fun theHaze_growsWithTheGlass_fromNoneInAControl() {
+        val standard = QuvenGlassStyle.Standard
+
+        assertEquals(0f, standard.frostFor(62f, Density(1f)).haze, 0f)
+        assertEquals(0f, standard.frostFor(100f, Density(1f)).haze, 0f)
+        assertEquals(standard.largeFrost.haze * 4f / 7f, standard.frostFor(140f, Density(1f)).haze, 0.001f)
+        assertEquals(standard.largeFrost.haze, standard.frostFor(400f, Density(1f)).haze, 0f)
+    }
+
+    @Test
     fun theFrost_holdsUpToThinGlass_passesInProportion_andHoldsFromLargeGlass() {
         assertEquals(style.thinFrost, style.frostFor(80f, density))
         assertEquals(style.thinFrost, style.frostFor(120f, density))
@@ -38,16 +48,6 @@ class QuvenGlassStyleTest {
         assertEquals(one.frostFor(40f, density), one.frostFor(900f, density))
         assertEquals(3.dp, one.frostFor(900f, density).sharp)
         assertEquals(0f, one.frostFor(900f, density).share, 0f)
-    }
-
-    @Test
-    fun aContextMenu_isAMenuOverTheScreenItDims() {
-        val menu = QuvenGlassStyle.Standard.forMenus()
-        val context = menu.forContextMenus()
-
-        assertEquals(menu.frostFor(400f, density), context.frostFor(400f, density))
-        assertEquals(ScreenDim, context.backdropDim, 0f)
-        assertEquals(menu.largeTone, context.largeTone)
     }
 
     @Test

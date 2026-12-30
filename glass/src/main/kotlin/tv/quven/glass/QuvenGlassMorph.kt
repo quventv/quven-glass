@@ -1,46 +1,27 @@
 package tv.quven.glass
 
-import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RenderEffect
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -48,17 +29,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.round
-import androidx.compose.ui.unit.toOffset
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
-import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 /**
  * Where an opened [QuvenGlassMorph] comes to rest, given the size its content asks for, the anchor it grows from and
@@ -201,11 +175,8 @@ public fun interface QuvenGlassMorphPlacement {
 @Stable
 public class QuvenGlassMorphState {
 
-    /** Gets how far the glass has spread across, from 0 to 1, past 1 while its spring overshoots. */
+    /** Gets how far a panel that arrives beside its control has come, from 0 to 1, past either end while its spring swings. */
     internal val progress: Animatable<Float, *> = Animatable(0f)
-
-    /** Gets how far the glass has dropped along the way it opens, ahead of [progress], from 0 to 1. */
-    internal val reach: Animatable<Float, *> = Animatable(0f)
 
     /** Gets the movement of a menu out of its control and back, which moves one body of glass. */
     internal val player: MorphPlayer = MorphPlayer()
@@ -227,7 +198,7 @@ public class QuvenGlassMorphState {
      * meanwhile, as the glass takes its place; the spring's swing past the closed state still counts as closing.
      */
     public val isShown: Boolean by derivedStateOf {
-        progress.isRunning || reach.isRunning || progress.value != 0f || reach.value != 0f || player.isShown
+        progress.isRunning || progress.value != 0f || player.isShown
     }
 }
 
@@ -261,12 +232,10 @@ public fun Modifier.quvenGlassAnchor(state: QuvenGlassMorphState, stretches: Boo
 public fun rememberQuvenGlassMorphState(): QuvenGlassMorphState = remember { QuvenGlassMorphState() }
 
 /**
- * Opens a control into a panel as one piece of glass, as a system menu drops out of its button: the control's glass
- * stays where it stood, still lit by its press as [QuvenGlassStyle.pressGlow] lights it, while the panel's glass falls
- * from it as a drop, lengthening on one spring and spreading on a slower one, and joins it; the control's
- * [face] fades at once, the panel's [content] comes into focus as the glass spreads, and the glass takes the panel's
- * corners last. It closes back into the control on a short, even ease that never swings past it, and the control shows
- * again once [QuvenGlassMorphState.isShown] is `false`. Where motion is reduced, the glass and the panel fade in place.
+ * Opens a control into a panel as one piece of glass, as a system menu leaves its button since iOS 27: the control's own glass,
+ * still lit by its press, travels and grows into the panel, the control's [face] fading at once and the panel's [content] coming
+ * into focus on the way. It closes back into the control, which shows again once [QuvenGlassMorphState.isShown] is `false`. Where
+ * motion is reduced, the glass and the panel fade in place.
  *
  * The morph fills its parent, in whose coordinates [anchor] and [placement] are measured, and handles no dismissal.
  * The panel stays composed while closed, outside the semantics tree.
@@ -283,11 +252,8 @@ public fun rememberQuvenGlassMorphState(): QuvenGlassMorphState = remember { Quv
  * @param backdrop The backdrop the glass stands over, or `null` to draw the static material.
  * @param reduceMotion Whether motion is reduced.
  * @param face Draws the control's own face inside the glass while it starts to grow.
- * @param fromControl Whether the control's own glass stays as a lit cap the panel drops from, as a menu drops out of its
- * button; `false` grows the panel's glass alone, as a context menu flows out of the card it lifts.
- * @param keepsSource Whether the cap stays, joined to the open panel as its point, as a popover points at its control:
- * it turns into a wedge from the panel's edge to the far edge of [anchor], rather than sinking into the panel as it
- * opens.
+ * @param fromControl Whether the control's own glass becomes the panel, as a menu leaves its button; `false` grows the panel's
+ * glass out of [anchor] and leaves what stands there, as a submenu grows out of its row.
  * @param content Draws the open panel.
  */
 @Composable
@@ -304,99 +270,60 @@ public fun QuvenGlassMorph(
     reduceMotion: Boolean = false,
     face: @Composable () -> Unit = {},
     fromControl: Boolean = true,
-    keepsSource: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    LaunchedEffect(expanded, reduceMotion) {
-        val target = if (expanded) 1f else 0f
-        val oneBody = fromControl && !keepsSource && !reduceMotion
-        coroutineScope {
-            launch {
-                when {
-                    !oneBody -> state.player.settle(MorphPose.Closed)
-                    expanded -> state.player.play(MorphScore.MenuOpening)
-                    state.player.isShown -> state.player.play(MorphScore.MenuClosing)
-                }
-            }
-            launch { state.progress.animateTo(target, morphSpec(expanded, reduceMotion, SpreadDamping, SpreadStiffness)) }
-            launch { state.reach.animateTo(target, morphSpec(expanded, reduceMotion, DropDamping, DropStiffness)) }
-        }
-    }
-    if (fromControl && !keepsSource && !reduceMotion) {
+    if (fromControl && !reduceMotion) {
         MorphingBody(state, expanded, anchor, width, placement, modifier, style, cornerRadius, backdrop, face, content)
-        return
+    } else {
+        ArrivingPanel(state, expanded, SeedOrigin(anchor), anchor, placement, modifier, width, style, cornerRadius, backdrop, reduceMotion, content)
     }
-    val frame = remember { MorphFrame() }
-    val opening by rememberUpdatedState(expanded && !reduceMotion)
-    // The control's glass carries its press as the drop falls, and lets it go as the glass spreads.
-    val carriedPress = remember(state) { GlassLiftSource { if (opening) carriedPress(state.progress.value) else 0f } }
-    val joined = backdrop != null && QuvenGlass.isLiquidSupported
-    // The glass is as clear as its control's while it drops and spreads, and frosts over as the panel settles.
-    val frost by remember(state, reduceMotion) {
-        derivedStateOf { if (reduceMotion) 1f else smoothstep(FrostStart, 1f, state.progress.value) }
+}
+
+/**
+ * Opens a control into a panel as one piece of glass, optionally keeping a point towards it.
+ *
+ * @param keepsSource Whether the open panel keeps a point that reaches the far edge of [anchor].
+ * @see QuvenGlassPopover
+ */
+@Deprecated("A panel that points at its control is a QuvenGlassPopover.")
+@Composable
+public fun QuvenGlassMorph(
+    state: QuvenGlassMorphState,
+    expanded: Boolean,
+    anchor: Rect,
+    width: Dp = Dp.Unspecified,
+    placement: QuvenGlassMorphPlacement,
+    modifier: Modifier = Modifier,
+    style: QuvenGlassStyle = QuvenGlassStyle.Standard,
+    cornerRadius: Dp = DefaultMorphCornerRadius,
+    backdrop: QuvenGlassBackdrop? = LocalQuvenGlassBackdrop.current,
+    reduceMotion: Boolean = false,
+    face: @Composable () -> Unit = {},
+    fromControl: Boolean = true,
+    keepsSource: Boolean,
+    content: @Composable () -> Unit,
+) {
+    if (keepsSource) {
+        val origin = with(LocalDensity.current) { PointedOrigin(anchor.center.x, whenAbove = anchor.bottom, whenBelow = anchor.top, this) }
+        ArrivingPanel(state, expanded, origin, anchor, placement, modifier, width, style, cornerRadius, backdrop, reduceMotion, content)
+    } else {
+        QuvenGlassMorph(state, expanded, anchor, width, placement, modifier, style, cornerRadius, backdrop, reduceMotion, face, fromControl, content)
     }
-    val glassStyle = remember(style, frost) { style.frosted(frost) }
-    Layout(
-        modifier = modifier,
-        content = {
-            QuvenGlassContainer(
-                Modifier.graphicsLayer { alpha = if (reduceMotion) state.progress.value else 1f },
-                style = glassStyle,
-                spacing = if (keepsSource) PointJoin else MorphJoin,
-                backdrop = backdrop,
-            ) {
-                // The static material draws each surface apart, so only joined glass keeps the control's.
-                if (joined && fromControl) {
-                    Box(
-                        Modifier
-                            .standingAt { frame.source }
-                            .liquidGlass(
-                                backdrop, glassStyle, SourceShape(frame), null, reduceMotion = false, lift = carriedPress, pill = null,
-                                adapts = false,
-                            ),
-                    )
-                }
-                // The panel's glass never turns light.
-                Box(
-                    Modifier
-                        .standingAt { frame.body }
-                        .liquidGlass(
-                            backdrop, glassStyle, BodyShape(frame), null, reduceMotion = false, lift = null, pill = null, adapts = false,
-                        ),
-                )
-            }
-            // The face doubles the control, which keeps the semantics; it exists only while the glass stands in for it.
-            Box(Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = faceAlpha(state.progress.value) }) {
-                if (expanded || state.isShown) face()
-            }
-            Box(
-                Modifier
-                    .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
-                    .graphicsLayer {
-                        val shown = contentAlpha(state.progress.value)
-                        alpha = shown
-                        renderEffect = contentBlur((1f - shown) * ContentBlur.toPx())
-                    }
-                    .drawWithContent { frame.clipToBody(this) { drawContent() } },
-            ) { content() }
-        },
-    ) { measurables, constraints ->
-        val space = IntSize(constraints.maxWidth, constraints.maxHeight)
-        val panel = measurables[2].measure(panelConstraints(width, space))
-        if (!expanded && !state.isShown) return@Layout layout(space.width, space.height) {}
-        val open = state.open(IntSize(panel.width, panel.height), anchor, placement, space, this)
-        frame.update(
-            if (reduceMotion) MorphGeometry.settled(open, cornerRadius.toPx(), anchor.takeIf { keepsSource }, PointBase.toPx())
-            else morphGeometry(anchor, open, state.progress.value, state.reach.value, cornerRadius.toPx(), keepsSource, PointBase.toPx()),
-            open,
-        )
-        val glassPlaceable = measurables[0].measure(Constraints.fixed(space.width, space.height))
-        val facePlaceable = measurables[1].measure(Constraints.fixed(anchor.width.roundToInt(), anchor.height.roundToInt()))
-        layout(space.width, space.height) {
-            glassPlaceable.place(0, 0)
-            facePlaceable.place(anchor.left.roundToInt(), anchor.top.roundToInt())
-            panel.place(open.topLeft.round())
-        }
+}
+
+/**
+ * The origin of a panel that grows out of a shape drawn already, such as the row a submenu opens from.
+ *
+ * @param seed The shape's bounds.
+ */
+internal class SeedOrigin(private val seed: Rect) : GlassOrigin {
+    override val motion: ArrivalMotion get() = SeedMotion
+
+    override fun seed(open: Rect): Rect = seed
+
+    private companion object {
+        // Read on an iPhone with iOS 27, from the row of a menu to its submenu.
+        val SeedMotion = ArrivalMotion(spring(dampingRatio = 1f, stiffness = 500f))
     }
 }
 
@@ -419,6 +346,10 @@ private fun MorphingBody(
     content: @Composable () -> Unit,
 ) {
     val player = state.player
+    LaunchedEffect(expanded) {
+        state.progress.snapTo(0f)
+        if (expanded) player.play(MorphScore.MenuOpening) else if (player.isShown) player.play(MorphScore.MenuClosing)
+    }
     val frame = remember { MorphFrame() }
     val shape = remember(frame) { BodyShape(frame) }
     val still = remember { GlassLiftSource { 0f } }
@@ -448,7 +379,7 @@ private fun MorphingBody(
                     .drawWithContent { frame.clipToBody(this) { drawContent() } }
                     .graphicsLayer {
                         val pose = player.pose
-                        val moved = frame.body.center - frame.openCentre
+                        val moved = frame.body.center - frame.open.center
                         alpha = pose.content
                         scaleX = pose.zoom
                         scaleY = pose.zoom
@@ -465,7 +396,7 @@ private fun MorphingBody(
         val open = state.open(IntSize(panel.width, panel.height), anchor, placement, space, this)
         val pose = player.pose
         val body = pose.bodyBetween(anchor, open, pose.swell.toPx())
-        frame.update(MorphGeometry(Rect(open.center, Size.Zero), body, lerp(cornerRadius.toPx(), body.minDimension / 2f, pose.round).coerceAtMost(body.minDimension / 2f)), open)
+        frame.update(body, lerp(cornerRadius.toPx(), body.minDimension / 2f, pose.round), open)
         val glassPlaceable = measurables[0].measure(Constraints.fixed(space.width, space.height))
         val facePlaceable = measurables[1].measure(Constraints.fixed(anchor.width.roundToInt(), anchor.height.roundToInt()))
         layout(space.width, space.height) {
@@ -476,211 +407,11 @@ private fun MorphingBody(
     }
 }
 
-private fun Density.panelConstraints(width: Dp, space: IntSize): Constraints = if (width.isSpecified) {
-    Constraints(minWidth = width.roundToPx(), maxWidth = width.roundToPx(), maxHeight = space.height)
-} else {
-    Constraints(maxWidth = space.width, maxHeight = space.height)
-}
-
-// Places the panel, telling whoever watches the morph where it stands open and whether it rises from its control: it does when
-// it ends at the control's foot, and not when it is only held inside the space past it.
-private fun QuvenGlassMorphState.open(size: IntSize, anchor: Rect, placement: QuvenGlassMorphPlacement, space: IntSize, density: Density): Rect {
-    val open = Rect(placement.place(size, anchor.toIntRectRounded(), space, density).toOffset(), size.toSize())
-    rises = open.top < anchor.top && abs(open.bottom - anchor.bottom) < 1f
-    openBounds = open
-    return open
-}
-
 /** How far the control's face is blurred as it goes. */
 private val FaceBlur = 6.dp
 
 /** The radius of an open morph's corners, unless the caller names another. */
 public val DefaultMorphCornerRadius: Dp = 24.dp
-
-/**
- * Where the morph's two glass surfaces stand at this frame, written by the layout and read, observed, by the surfaces'
- * placement and shape and by the panel's clip, so all of them follow the glass as it grows.
- */
-private class MorphFrame {
-
-    /** Gets the control's glass at this frame. */
-    var source: Rect by mutableStateOf(Rect.Zero)
-        private set
-
-    /** Gets the panel's glass at this frame. */
-    var body: Rect by mutableStateOf(Rect.Zero)
-        private set
-
-    /** Gets the radius of the panel's glass's corners at this frame, in pixels. */
-    var bodyRadius: Float by mutableFloatStateOf(0f)
-        private set
-
-    /** Gets how far the control's glass has turned into a point at this frame, signed as [GlassForm.wedge]. */
-    var sourceWedge: Float by mutableFloatStateOf(0f)
-        private set
-
-    private var open: Rect = Rect.Zero
-    private val clip = Path()
-
-    /** Gets the middle of the open panel. */
-    val openCentre: Offset
-        get() = open.center
-
-    /**
-     * Records the glass at this frame.
-     *
-     * @param geometry The two surfaces.
-     * @param open The bounds the panel is laid out at, where it stands open.
-     */
-    fun update(geometry: MorphGeometry, open: Rect) {
-        source = geometry.source
-        body = geometry.body
-        bodyRadius = geometry.bodyRadius
-        sourceWedge = geometry.sourceWedge
-        this.open = open
-    }
-
-    /**
-     * Runs [block], which draws the panel laid out where it stands open, clipped to the panel's glass as it grows.
-     *
-     * @param scope The panel's drawing scope.
-     * @param block Draws the panel.
-     */
-    fun clipToBody(scope: ContentDrawScope, block: () -> Unit) {
-        clip.rewind()
-        clip.addOutline(Outline.Rounded(RoundRect(body.translate(-open.topLeft), CornerRadius(bodyRadius))))
-        with(scope) { clipPath(clip) { block() } }
-    }
-}
-
-/** The control's glass at this frame: a circle, turning into the point a popover keeps. */
-private class SourceShape(private val frame: MorphFrame) : GlassFormShape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        CircleShape.createOutline(size, layoutDirection, density)
-
-    override fun form(size: Size, layoutDirection: LayoutDirection, density: Density): GlassForm {
-        val radius = size.minDimension / 2f
-        return GlassForm(Rect(Offset.Zero, size), radius, radius, radius, radius, frame.sourceWedge)
-    }
-}
-
-/** The rounded shape the panel's glass takes at this frame. */
-private class BodyShape(private val frame: MorphFrame) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(
-            RoundRect(Rect(Offset.Zero, size), CornerRadius(frame.bodyRadius.coerceAtMost(size.minDimension / 2f))),
-        )
-}
-
-/**
- * The two surfaces of a morph's glass at one frame: the control's own glass and the panel's, which the glass draws
- * joined.
- *
- * @property source The control's glass, a circle that shrinks into the panel's glass as it comes to rest.
- * @property body The panel's glass.
- * @property bodyRadius The radius of the panel's glass's corners, in pixels.
- * @property sourceWedge How far the control's glass has turned into a point, signed as [GlassForm.wedge].
- */
-internal class MorphGeometry(val source: Rect, val body: Rect, val bodyRadius: Float, val sourceWedge: Float = 0f) {
-    companion object {
-        /**
-         * Returns the geometry of a glass that stands open as [open], with [source] left of the control's glass.
-         *
-         * @param open The open panel's bounds.
-         * @param cornerRadius The open panel's corner radius, in pixels.
-         * @param source The control's glass kept beside the panel as its point, or `null` for none.
-         * @param pointBase The width of the point's base, in pixels.
-         * @return The geometry.
-         */
-        fun settled(open: Rect, cornerRadius: Float, source: Rect? = null, pointBase: Float = 0f): MorphGeometry {
-            val radius = cornerRadius.coerceAtMost(open.minDimension / 2f)
-            return if (source == null) MorphGeometry(Rect(open.center, Size.Zero), open, radius)
-            else pointOf(source, open, pointBase, 1f).let { (rect, wedge) -> MorphGeometry(rect, open, radius, wedge) }
-        }
-    }
-}
-
-/**
- * Returns where a morph's glass stands as it opens from [anchor] into [open], as a system menu drops out of its button:
- * the control's glass stays as a cap at its near end, and the panel's glass falls out of the control's middle, its
- * far edge travelling with [reach], its sides with [spread], and its near edge leaving the control only as the glass
- * finishes spreading, when the cap shrinks into it.
- *
- * @param anchor The control's bounds.
- * @param open The open panel's bounds.
- * @param spread How far the glass has spread across, from 0 to 1, past 1 while its spring overshoots.
- * @param reach How far the glass has dropped along the way it opens, from 0 to 1, past 1 while its spring overshoots.
- * @param cornerRadius The open panel's corner radius, in pixels.
- * @param keepsSource Whether the control's glass stays as the open panel's point.
- * @param pointBase The width of that point's base, in pixels.
- * @return The geometry.
- */
-internal fun morphGeometry(
-    anchor: Rect,
-    open: Rect,
-    spread: Float,
-    reach: Float,
-    cornerRadius: Float,
-    keepsSource: Boolean = false,
-    pointBase: Float = 0f,
-): MorphGeometry {
-    val settle = smoothstep(NearEdgeStart, 1f, spread)
-    val hangs = abs(open.top - anchor.top) <= abs(open.bottom - anchor.bottom)
-    val top: Float
-    val bottom: Float
-    if (hangs) {
-        bottom = lerp(anchor.bottom, open.bottom, reach)
-        top = lerp(anchor.center.y, open.top, settle).coerceAtMost(bottom)
-    } else {
-        top = lerp(anchor.top, open.top, reach)
-        bottom = lerp(anchor.center.y, open.bottom, settle).coerceAtLeast(top)
-    }
-    // The drop is born narrower than the control, in its middle, so the cap and the drop join inside its outline,
-    // and swells to the control's width as soon as it falls.
-    val seed = anchor.width * lerp(BodySeedShare, 1f, smoothstep(0f, BodySwellEnd, spread)) / 2f
-    val body = Rect(
-        lerp(anchor.center.x - seed, open.left, spread),
-        top,
-        lerp(anchor.center.x + seed, open.right, spread),
-        bottom,
-    )
-    // A cap kept turns, as the panel settles, into a wedge joining the panel to the control.
-    if (keepsSource) {
-        val (point, wedge) = pointOf(anchor, body, pointBase, smoothstep(PointTurnStart, 1f, spread))
-        return MorphGeometry(point, body, morphRadius(body.size, cornerRadius, spread), wedge)
-    }
-    // The cap keeps the control's near edge, then sinks into the panel's glass, away from its edge, as it fades.
-    val fade = smoothstep(SourceFadeStart, SourceFadeEnd, spread)
-    val kept = lerp(SourceRelease, SourceCap, smoothstep(0f, SourceSqueezeEnd, spread)) * (1f - fade)
-    val capSize = Size(anchor.width * kept, anchor.height * kept)
-    val pinnedTop = if (hangs) anchor.top else anchor.bottom - capSize.height
-    val capTop = lerp(pinnedTop, anchor.center.y - capSize.height / 2f, fade)
-    val source = Rect(Offset(anchor.center.x - capSize.width / 2f, capTop), capSize)
-    return MorphGeometry(source, body, morphRadius(body.size, cornerRadius, spread))
-}
-
-/**
- * Returns this material as the morph's glass draws it: as clear as a control's while [frost] is 0, the thick tone, the
- * blur, the tint and the dimmed backdrop of the material once it reaches 1.
- *
- * @param frost How far the glass has frosted over, from 0 to 1.
- * @return The material.
- */
-private fun QuvenGlassStyle.frosted(frost: Float): QuvenGlassStyle = if (frost >= 1f) this else copy(
-    thickTone = lerpTone(thinTone, thickTone, frost),
-    largeTone = lerpTone(thinTone, largeTone, frost),
-    thickFrost = lerpFrost(thinFrost, thickFrost, frost),
-    largeFrost = lerpFrost(thinFrost, largeFrost, frost),
-    tint = tint.copy(alpha = tint.alpha * frost),
-    backdropDim = backdropDim * frost,
-)
-
-private fun morphSpec(expanded: Boolean, reduceMotion: Boolean, damping: Float, stiffness: Float): AnimationSpec<Float> =
-    when {
-        reduceMotion -> tween(ReducedMotionFadeMillis)
-        expanded -> spring(damping, stiffness)
-        else -> tween(CloseMillis, easing = CloseEasing)
-    }
 
 /**
  * Returns whether glass placed beside an anchor stands above it: where there is more room above the anchor than below.
@@ -699,79 +430,7 @@ private fun alignedStart(size: IntSize, anchor: IntRect, space: IntSize): Int =
 // Moves a start along one axis so the extent it begins stands inside the space, or at the inset where it cannot.
 private fun Int.keptInside(extent: Int, space: Int, inset: Int): Int = coerceIn(inset, maxOf(inset, space - inset - extent))
 
-private fun Rect.toIntRectRounded(): IntRect = IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
+internal fun Rect.toIntRectRounded(): IntRect = IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
 
-private fun faceAlpha(progress: Float): Float = (1f - progress * FaceFadeRate).coerceIn(0f, 1f)
-
-private fun carriedPress(progress: Float): Float = (1f - progress * PressFadeRate).coerceIn(0f, 1f)
-
-private fun contentAlpha(progress: Float): Float = ((progress - ContentFadeStart) / (1f - ContentFadeStart)).coerceIn(0f, 1f)
-
-// The panel's content comes into focus as it fades in; blurring needs Android 12.
-private fun contentBlur(radius: Float): RenderEffect? =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > MinContentBlur) BlurEffect(radius, radius, TileMode.Decal) else null
-
-/**
- * Returns the corner radius of the morph's glass at [progress]: a capsule while it grows, as liquid does, settling to
- * [cornerRadius] only as it comes to rest.
- *
- * @param glass The glass's size at this frame.
- * @param cornerRadius The open panel's corner radius, in pixels.
- * @param progress How far the morph has opened, from 0 to 1, past 1 while the spring overshoots.
- * @return The radius, in pixels.
- */
-internal fun morphRadius(glass: Size, cornerRadius: Float, progress: Float): Float {
-    val capsule = glass.minDimension / 2f
-    return lerp(capsule, cornerRadius.coerceAtMost(capsule), smoothstep(CornerSettleStart, 1f, progress))
-}
-
-private const val SpreadDamping = 0.72f
-private const val SpreadStiffness = 300f
-private const val DropDamping = 0.68f
-private const val DropStiffness = 380f
-private val MorphJoin = 48.dp
-
-// A kept cap joins the panel over a short reach, so it reads as a point rather than a swell.
-private val PointJoin = 8.dp
-
-// The width of a popover's point where it meets the panel, and the share of the opening from which the drop turns
-// into it, as measured on an iPad.
-private val PointBase = 26.dp
-private const val PointTurnStart = 0.5f
-private const val NearEdgeStart = 0.7f
-private const val BodySeedShare = 0.6f
-private const val BodySwellEnd = 0.15f
-private const val SourceRelease = 0.85f
-private const val SourceCap = 0.8f
-private const val SourceSqueezeEnd = 0.5f
-private const val SourceFadeStart = 0.6f
-private const val SourceFadeEnd = 0.85f
-private const val FrostStart = 0.75f
-private const val CloseMillis = 165
-private val CloseEasing = CubicBezierEasing(0.1f, 0f, 1f, 1f)
-private const val CornerSettleStart = 0.6f
+/** How far the panel's words are blurred as the glass leaves its control. */
 private val ContentBlur = 10.dp
-private const val MinContentBlur = 0.5f
-private const val FaceFadeRate = 5f
-private const val PressFadeRate = 2f
-private const val ContentFadeStart = 0.4f
-
-/**
- * Returns the bounds and the wedge of a control's glass [turn] of the way from [drop], the circle it stands as, to the
- * point it keeps beside [panel]: a wedge [base] wide reaching from inside the panel's edge to the drop's far edge.
- *
- * @param drop The control's glass as a circle beyond the control's edge.
- * @param panel The panel's glass.
- * @param base The width of the point's base, in pixels.
- * @param turn How far the drop has turned into the point, from 0 to 1.
- * @return The bounds and the wedge, signed as [GlassForm.wedge].
- */
-internal fun pointOf(drop: Rect, panel: Rect, base: Float, turn: Float): Pair<Rect, Float> {
-    val down = panel.center.y < drop.center.y
-    val point = if (down) {
-        Rect(drop.center.x - base / 2f, panel.bottom - drop.height / 2f, drop.center.x + base / 2f, drop.bottom)
-    } else {
-        Rect(drop.center.x - base / 2f, drop.top, drop.center.x + base / 2f, panel.top + drop.height / 2f)
-    }
-    return lerp(drop, point, turn) to (if (down) turn else -turn)
-}

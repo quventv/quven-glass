@@ -110,6 +110,7 @@ public data class QuvenGlassMenuMetrics(
             labelSize = 17.sp,
             titleSize = 13.sp,
             highlightInset = 14.dp,
+            previewLift = 1.133f,
         )
 
         // Measured on the system's context menus: an iPhone and an iPad lift the card a tenth larger.

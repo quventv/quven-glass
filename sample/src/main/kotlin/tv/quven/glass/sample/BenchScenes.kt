@@ -52,9 +52,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.LocalDate
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import tv.quven.glass.LocalQuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassActivityIndicator
 import tv.quven.glass.QuvenGlassActivityIndicatorSize
@@ -95,8 +92,12 @@ import tv.quven.glass.QuvenGlassToolbarGroup
 import tv.quven.glass.QuvenGlassToolbarItem
 import tv.quven.glass.QuvenGlassWheelPicker
 import tv.quven.glass.quvenGlassAnchor
+import tv.quven.glass.quvenGlassInk
 import tv.quven.glass.quvenLiquidGlass
 import tv.quven.glass.rememberQuvenGlassMorphState
+import java.time.LocalDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Draws the scene of the bench named [scene], each control where the iOS reference's bench places the system's. */
 @Composable
@@ -322,8 +323,9 @@ private fun BenchDialogs() {
     var sheet by remember { mutableStateOf(false) }
     var popover by remember { mutableStateOf(false) }
     val point = rememberQuvenGlassMorphState()
+    val asking = rememberQuvenGlassMorphState()
     Opener("Alert", Modifier.at(24, 90)) { alert = true }
-    Opener("Confirm", Modifier.at(150, 90)) { confirmation = true }
+    Opener("Confirm", Modifier.at(150, 90).quvenGlassAnchor(asking)) { confirmation = true }
     Opener("Sheet", Modifier.at(280, 90)) { sheet = true }
     Opener("Popover", Modifier.at(150, 440).quvenGlassAnchor(point)) { popover = true }
     if (alert) {
@@ -337,14 +339,15 @@ private fun BenchDialogs() {
             onDismissRequest = { alert = false },
         )
     }
-    if (confirmation) {
-        QuvenGlassConfirmationDialog(
-            title = "Remove this collection?",
-            message = "Its titles stay in the library.",
-            actions = listOf(QuvenGlassAlertAction("Remove", { confirmation = false }, QuvenGlassAlertRole.Destructive)),
-            onDismissRequest = { confirmation = false },
-        )
-    }
+    QuvenGlassConfirmationDialog(
+        state = asking,
+        expanded = confirmation,
+        title = "Remove this collection?",
+        actions = listOf(QuvenGlassAlertAction("Remove", { confirmation = false }, QuvenGlassAlertRole.Destructive)),
+        onDismissRequest = { confirmation = false },
+        message = "Its titles stay in the library.",
+        textStyle = BenchText,
+    )
     if (sheet) {
         QuvenGlassSheet(onDismissRequest = { sheet = false }) {
             Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -355,7 +358,8 @@ private fun BenchDialogs() {
     }
     QuvenGlassPopover(point, popover, { popover = false }, Modifier.width(280.dp)) {
         Column(Modifier.padding(20.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // As wide as its longest line, which is how wide SwiftUI draws a text that wraps.
+            Column(Modifier.width(174.dp), Arrangement.spacedBy(10.dp)) {
                 BasicText("Popover", style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
                 BasicText("A panel that points at its control.", style = BenchText.copy(color = Secondary, fontSize = 17.sp))
             }
@@ -394,8 +398,8 @@ private fun BoxScope.BenchTabs() {
         gap = (-12.8).dp,
         onDraggedTo = { held = tabs.indexOf(it) },
     ) { (name, glyph), chosen ->
-        val ink = if (chosen) TabBlue else Color.White
-        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        val ink = if (chosen) SystemBlue else Color.White
+        Column(Modifier.fillMaxSize().then(if (chosen) Modifier.quvenGlassInk() else Modifier), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             BenchGlyph(glyph, 25.dp, ink)
             BasicText(name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = FontWeight.Medium))
         }
@@ -473,7 +477,6 @@ private fun readGlyph(context: Context, name: String, room: Float = 0f): ImageVe
 
 private val Accent = Color(0xFFE8540E)
 private val SystemBlue = Color(0xFF0091FF)
-private val TabBlue = Color(0xFF21B3FF)
 private val SystemRed = Color(0xFFFF4245)
 private val Secondary = Color.White.copy(alpha = 0.6f)
 

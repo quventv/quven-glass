@@ -12,9 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -155,13 +157,24 @@ public val LocalQuvenGlassBackdrop: ProvidableCompositionLocal<QuvenGlassBackdro
  * @param backdrop The backdrop to record into.
  * @return The decorated modifier.
  */
-public fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop): Modifier = graphicsLayer() then GlassSourceElement(backdrop)
+public fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop): Modifier = quvenGlassSource(backdrop, beneath = null)
 
-private data class GlassSourceElement(val backdrop: QuvenGlassBackdrop) : ModifierNodeElement<GlassSourceNode>() {
-    override fun create(): GlassSourceNode = GlassSourceNode(backdrop)
+/**
+ * Records this node's content into [backdrop], over what [beneath] holds, so glass drawn after both stands over the two of them
+ * together, as a menu stands over the card it lifted off the page. What lies beneath is recorded and not drawn again.
+ *
+ * @param backdrop The backdrop to record into.
+ * @param beneath The backdrop this node is drawn over, or `null` for none.
+ * @return The decorated modifier.
+ */
+internal fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop, beneath: QuvenGlassBackdrop?): Modifier =
+    graphicsLayer() then GlassSourceElement(backdrop, beneath)
+
+private data class GlassSourceElement(val backdrop: QuvenGlassBackdrop, val beneath: QuvenGlassBackdrop?) : ModifierNodeElement<GlassSourceNode>() {
+    override fun create(): GlassSourceNode = GlassSourceNode(backdrop, beneath)
 
     override fun update(node: GlassSourceNode) {
-        node.update(backdrop)
+        node.update(backdrop, beneath)
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -185,7 +198,7 @@ internal fun DelegatableNode.isInsideSourceOf(backdrop: QuvenGlassBackdrop): Boo
     return inside
 }
 
-private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop) :
+private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private var beneath: QuvenGlassBackdrop?) :
     Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode, TraversableNode, PointerInputModifierNode {
 
     override val traverseKey: Any = Key
@@ -195,7 +208,8 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop) :
     private var layer: GraphicsLayer? = null
     private var aura: BackdropAura? = null
 
-    fun update(backdrop: QuvenGlassBackdrop) {
+    fun update(backdrop: QuvenGlassBackdrop, beneath: QuvenGlassBackdrop?) {
+        this.beneath = beneath
         if (this.backdrop === backdrop) return
         layer?.let(this.backdrop::detach)
         this.backdrop = backdrop
@@ -224,8 +238,18 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop) :
 
     override fun ContentDrawScope.draw() {
         val recording = layer ?: return drawContent()
-        recording.record { this@draw.drawContent() }
-        drawLayer(recording)
+        val under = beneath
+        recording.record {
+            under?.let { drawBeneath(it) }
+            this@draw.drawContent()
+        }
+        if (under == null) drawLayer(recording) else drawContent()
+    }
+
+    private fun DrawScope.drawBeneath(other: QuvenGlassBackdrop) {
+        val page = other.layer ?: return
+        val offset = other.origin - backdrop.origin
+        if (offset.isSpecified) translate(offset.x, offset.y) { drawLayer(page) }
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,12 +14,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -63,18 +66,13 @@ class QuvenGlassPopoverTest {
     }
 
     @Test
-    fun belowTheMiddleOfTheWindow_thePanelAndItsPoint_openToTheSameSide_whateverTheBarsTake() {
+    fun justBelowTheMiddleOfTheWindow_thePopover_opensAboveItsControl_whateverTheBarsTake() {
         // An iPhone Air's window, its bars taking twice as much at the top as at the foot, and a control just below its middle.
-        val window = IntSize(420, 912)
-        val control = IntRect(150, 440, 260, 490)
         val placed = QuvenGlassMorphPlacement.aboveOrBelowCentred(gap = PopoverGap, edge = MenuEdge)
             .heldBetween(68f, 878f)
-            .place(IntSize(280, 111), control, window, Density(1f))
+            .place(IntSize(280, 111), IntRect(150, 440, 260, 490), IntSize(420, 912), Density(1f))
 
-        val point = popoverPoint(Rect(150f, 440f, 260f, 490f), spaceHeight = 912f, density = Density(1f))
-
-        assertEquals(IntOffset(65, 440 - 14 - 111), placed)
-        assertTrue(point.bottom <= control.top)
+        assertEquals(IntOffset(65, 440 - 13 - 111), placed)
     }
 
     @Test
@@ -87,44 +85,68 @@ class QuvenGlassPopoverTest {
     }
 
     @Test
-    fun thePoint_standsBeyondTheControlsEdge_onTheSideThePopoverOpensTo_andStaysWhole() {
-        val control = Rect(100f, 100f, 200f, 140f)
-        val below = popoverPoint(control, spaceHeight = 600f, density = Density(1f))
-        val above = popoverPoint(control.translate(0f, 400f), spaceHeight = 600f, density = Density(1f))
+    fun aConfirmation_standsBesideTheControlThatAsked_andAPressElsewhereClosesIt() {
+        render(top = 60f) { state ->
+            QuvenGlassConfirmationDialog(
+                state = state,
+                expanded = open,
+                title = "Remove this collection?",
+                actions = listOf(QuvenGlassAlertAction("Remove", {})),
+                onDismissRequest = { open = false },
+                message = "Its titles stay in the library.",
+            )
+        }
 
-        assertEquals(Rect(Offset(150f, 149f), 9f), below)
-        assertEquals(Rect(Offset(150f, 491f), 9f), above)
+        val control = compose.onNodeWithTag(ControlTag).getUnclippedBoundsInRoot()
+        assertTrue(compose.onNodeWithText("Remove this collection?").getUnclippedBoundsInRoot().top > control.bottom)
+        compose.onNodeWithText("Its titles stay in the library.").assertExists()
+
+        compose.onRoot().performTouchInput { click(Offset(10f, 590f)) }
+
+        compose.runOnIdle { assertTrue(!open) }
     }
 
     @Test
-    fun theDrop_turnsIntoAWedge_fromInsideThePanelToTheControlsEdge_pointingAtTheControl() {
-        val control = Rect(100f, 100f, 200f, 140f)
-        val below = popoverPoint(control, spaceHeight = 600f, density = Density(1f))
-        val opening = morphGeometry(below, Rect(0f, 154f, 300f, 254f), 0.2f, 0.2f, 25f, keepsSource = true, pointBase = 30f)
-        val open = morphGeometry(below, Rect(0f, 154f, 300f, 254f), 1f, 1f, 25f, keepsSource = true, pointBase = 30f)
+    fun thePoint_reachesFromInsideThePanelToTheControlsEdge_onWhicheverSideThePanelStands() {
+        val origin = PointedOrigin(x = 150f, whenAbove = 100f, whenBelow = 140f, density = Density(1f))
 
-        assertEquals(below, opening.source)
-        assertEquals(0f, opening.sourceWedge, 0f)
-        // Below its control the panel's point turns up, its apex on the control's edge.
-        assertEquals(Rect(135f, 140f, 165f, 163f), open.source)
-        assertEquals(-1f, open.sourceWedge, 0f)
+        val below = origin.point(Rect(0f, 153f, 300f, 253f))
+        val above = origin.point(Rect(0f, -13f, 300f, 87f))
+
+        assertEquals(Rect(137f, 140f, 163f, 162f), below.bounds)
+        assertEquals(-1f, below.wedge, 0f)
+        assertEquals(Rect(137f, 78f, 163f, 100f), above.bounds)
+        assertEquals(1f, above.wedge, 0f)
     }
 
-    private fun render(top: Float) {
+    @Test
+    fun thePanel_growsWholeOutOfTheTipOfItsPoint() {
+        val open = Rect(0f, 153f, 300f, 253f)
+        val origin = PointedOrigin(x = 150f, whenAbove = 100f, whenBelow = 140f, density = Density(1f))
+
+        assertEquals(Rect(Offset(150f, 140f), Size.Zero), origin.seed(open))
+    }
+
+    private fun render(top: Float, opened: @Composable (QuvenGlassMorphState) -> Unit = { Popover(it) }) {
         val host = QuvenGlassMenuHostState()
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f), LocalQuvenGlassMenuHost provides host) {
                 val state = rememberQuvenGlassMorphState()
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.offset(300.dp, top.dp).size(150.dp, 50.dp).quvenGlassAnchor(state).testTag(ControlTag))
-                    QuvenGlassPopover(state, expanded = open, onDismissRequest = { open = false }) {
-                        BasicText("A panel that points at its control.", Modifier.size(280.dp, 80.dp).testTag(PanelTag))
-                    }
+                    opened(state)
                 }
                 QuvenGlassMenuHost(host, backdrop = null)
             }
         }
         compose.waitForIdle()
+    }
+
+    @Composable
+    private fun Popover(state: QuvenGlassMorphState) {
+        QuvenGlassPopover(state, expanded = open, onDismissRequest = { open = false }) {
+            BasicText("A panel that points at its control.", Modifier.size(280.dp, 80.dp).testTag(PanelTag))
+        }
     }
 
     private companion object {

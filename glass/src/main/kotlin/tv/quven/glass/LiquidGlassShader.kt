@@ -132,7 +132,8 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         val count = minOf(surfaces.size, MaxGlassSurfaces)
         pillLooks.fill(0f)
         wedges.fill(0f)
-        for (index in 0 until count) bind(index * 4, index, surfaces[index], style, density)
+        val largest = surfaces.maxOf { it.form.rect.minDimension }
+        for (index in 0 until count) bind(index * 4, index, surfaces[index], largest, style, density)
         val radians = Math.toRadians(style.lightAngle.toDouble())
         val dp = density.density
         with(shader) {
@@ -182,9 +183,10 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
     }
 
     // Writes a surface's own values from [at] in the arrays of four floats and at [index] in the others.
-    private fun bind(at: Int, index: Int, surface: GlassSurface, style: QuvenGlassStyle, density: Density) {
+    private fun bind(at: Int, index: Int, surface: GlassSurface, largest: Float, style: QuvenGlassStyle, density: Density) {
         val form = surface.form
-        val constants = GlassConstants(style, form.rect.minDimension, surface.light, density)
+        // A wedge is the point of the panel it is joined to, and wears that panel's glass.
+        val constants = GlassConstants(style, if (form.wedge == 0f) form.rect.minDimension else largest, surface.light, density)
         rects.put(at, form.rect.left, form.rect.top, form.rect.right, form.rect.bottom)
         radii.put(at, form.topLeft, form.topRight, form.bottomRight, form.bottomLeft)
         constants.bevel.writeTo(bevels, index * 2)
