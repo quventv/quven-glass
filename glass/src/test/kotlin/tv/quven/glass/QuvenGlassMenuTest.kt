@@ -135,6 +135,21 @@ class QuvenGlassMenuTest {
     }
 
     @Test
+    fun aPhonesMenu_keepsItsWidth_andRunsALongNameOnToASecondLine() {
+        val metrics = QuvenGlassMenuMetrics.Phone
+        show(metrics) {
+            QuvenGlassMenuItem("Play", {}, Modifier.testTag("short"), icon = ColorPainter(Color.White))
+            QuvenGlassMenuItem("Add this film to the collection of the household", {}, Modifier.testTag("long"), icon = ColorPainter(Color.White))
+        }
+
+        val short = tagged("short")
+        val long = tagged("long")
+        assertEquals(metrics.width.value, long.right.value - long.left.value, 0.5f)
+        assertEquals(metrics.rowHeight.value, short.bottom.value - short.top.value, 0.5f)
+        assertEquals(metrics.rowHeight.value + 20.3f, long.bottom.value - long.top.value, 1.5f)
+    }
+
+    @Test
     fun aMenuWithoutAChoice_keepsItsRowsAtTheirPlaces() {
         show(QuvenGlassMenuMetrics.Tablet) {
             QuvenGlassMenuItem("Download", {}, Modifier.testTag("item"), icon = ColorPainter(Color.White))

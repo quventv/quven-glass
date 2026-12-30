@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.sp
  * column for its check before every row, which moves the other rows by [choiceShift].
  *
  * @property width The least width of a menu; a longer row widens it up to [maxWidth].
- * @property maxWidth The greatest width of a menu, past which a row's name is cut short.
+ * @property maxWidth The greatest width of a menu, past which a row's name runs on to a second line.
  * @property cornerRadius The radius of the open menu's corners.
  * @property verticalInset The room above the menu's first entry and below its last.
  * @property rowHeight The height of a row.
@@ -91,7 +91,7 @@ public data class QuvenGlassMenuMetrics(
         /** Gets the layout of a menu on a phone, as iOS lays out its system menus. */
         public val Phone: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics(
             width = 250.dp,
-            maxWidth = 340.dp,
+            maxWidth = 250.dp,
             cornerRadius = 33.dp,
             verticalInset = 10.dp,
             rowHeight = 42.dp,
@@ -128,6 +128,8 @@ public data class QuvenGlassMenuMetrics(
  * @property disabled The colour of a row that cannot be chosen now.
  * @property highlight The colour of a held row's highlight.
  * @property pressWash The colour laid over the whole menu while a row is pressed.
+ * @property glyph The colour of the rows' glyphs, as an application's accent colours those of a system menu, or [Color.Unspecified] for
+ * that of their names; a destructive or disabled row's keeps its name's.
  */
 @Immutable
 public data class QuvenGlassMenuColors(
@@ -138,6 +140,7 @@ public data class QuvenGlassMenuColors(
     val disabled: Color = Color(0x4DEBEBF5),
     val highlight: Color = Color(0x29FFFFFF),
     val pressWash: Color = Color(0x26FFFFFF),
+    val glyph: Color = Color.Unspecified,
 ) {
     public companion object {
         /** Gets the colours of Apple's system menus on dark glass. */

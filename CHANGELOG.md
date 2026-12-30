@@ -2,6 +2,14 @@
 
 Versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+- `glyph` of `QuvenGlassMenuColors` colours the glyphs of a menu's rows, as an application's accent does on an iPhone.
+
+### Fixed
+- A phone's menu keeps its 250 dp whatever its names, and a long one runs on to a second line.
+
 ## [4.1.4] - 2026-12-30
 
 ### Fixed

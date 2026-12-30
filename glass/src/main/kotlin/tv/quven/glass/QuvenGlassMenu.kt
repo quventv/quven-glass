@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
@@ -188,7 +190,8 @@ public fun QuvenGlassMenuItem(
 ) {
     val menu = LocalOpenMenu.current
     val ink = menu.inkOf(enabled, color.takeOrElse { if (destructive) menu.colors.destructive else menu.colors.label })
-    MenuItemRow(label, onClick, modifier, icon, enabled, ink, trailing = trailingIcon?.let { { tint -> MenuGlyph(it, tint, Modifier) } })
+    val glyph = if (enabled && !destructive && color.isUnspecified) menu.colors.glyph.takeOrElse { ink } else ink
+    MenuItemRow(label, onClick, modifier, icon, enabled, ink, glyph, trailing = trailingIcon?.let { { tint -> MenuGlyph(it, tint, Modifier) } })
 }
 
 /**
@@ -265,6 +268,7 @@ internal fun SubmenuHead(request: SubmenuRequest, onClose: () -> Unit) {
  * @param icon The row's glyph, or `null` for none.
  * @param enabled Whether the row can be chosen.
  * @param ink The colour of the row's name and glyphs.
+ * @param glyph The colour of its glyph.
  * @param closes Whether choosing the row closes the menu.
  * @param bold Whether the name is drawn in bold, as a submenu's head is.
  * @param trailing Draws the mark at the row's end in the given colour, or `null` for none.
@@ -277,6 +281,7 @@ private fun MenuItemRow(
     icon: Painter?,
     enabled: Boolean,
     ink: Color,
+    glyph: Color = ink,
     closes: Boolean = true,
     bold: Boolean = false,
     trailing: (@Composable (Color) -> Unit)? = null,
@@ -285,7 +290,7 @@ private fun MenuItemRow(
     val metrics = menu.metrics
     if (icon != null) menu.counts(menu.contents::glyphs)
     MenuRowBody(onClick, enabled, Role.Button, modifier, closes) {
-        if (icon != null) MenuGlyph(icon, ink, Modifier.padding(start = metrics.iconCentre + menu.choiceShift - metrics.iconSize / 2))
+        if (icon != null) MenuGlyph(icon, glyph, Modifier.padding(start = metrics.iconCentre + menu.choiceShift - metrics.iconSize / 2))
         val trailingRoom = if (trailing != null) metrics.iconSize + TrailingGap else 0.dp
         MenuLabel(label, ink, start = menu.labelStart, end = metrics.sideInset + trailingRoom, bold = bold)
         if (trailing != null) {
@@ -551,7 +556,10 @@ private fun MenuGlyph(painter: Painter, ink: Color, modifier: Modifier) {
 @Composable
 private fun MenuLabel(text: String, color: Color, start: Dp, end: Dp, bold: Boolean = false, detail: String? = null) {
     val menu = LocalOpenMenu.current
-    Column(Modifier.padding(start = start, end = end, top = LabelBreathing, bottom = LabelBreathing)) {
+    // One line leaves the row its height; a second makes it taller by a line and nothing more.
+    val line = with(LocalDensity.current) { menu.metrics.labelSize.toDp() } * LabelLineHeight
+    val breathing = ((menu.metrics.rowHeight - line) / 2).coerceAtLeast(LabelBreathing)
+    Column(Modifier.padding(start = start, end = end, top = breathing, bottom = breathing)) {
         MenuText(text, color, menu.metrics.labelSize, menu, if (bold) FontWeight.SemiBold else null, maxLines = LabelLines)
         if (detail != null) MenuText(detail, menu.colors.title, menu.metrics.titleSize, menu)
     }
@@ -571,7 +579,7 @@ private fun MenuLabel(text: String, color: Color, start: Dp, end: Dp, bold: Bool
 private fun MenuText(text: String, color: Color, size: TextUnit, menu: OpenMenu, weight: FontWeight? = null, maxLines: Int = 1) {
     BasicText(
         text = text,
-        style = menu.textStyle.merge(TextStyle(color = color, fontSize = size, fontWeight = weight)),
+        style = menu.textStyle.merge(TextStyle(color = color, fontSize = size, fontWeight = weight, lineHeight = LabelSpacing.em)),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
@@ -690,6 +698,10 @@ private val ChevronBox = 13.dp
 private val ChevronSize = DpSize(5.dp, 9.9.dp)
 
 private const val LabelLines = 2
+
+/** The height of a name's line, and the distance between two of them, as shares of its size. */
+private const val LabelLineHeight = 1.22f
+private const val LabelSpacing = 1.194f
 private val LabelBreathing = 4.dp
 private val ChevronStroke = 2.2.dp
 
