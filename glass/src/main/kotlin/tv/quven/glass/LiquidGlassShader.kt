@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The most surfaces one glass layer joins; a container holding more draws the first of them. */
+/** The most surfaces one glass layer joins; a container holding more leaves the rest to draw themselves. */
 internal const val MaxGlassSurfaces = 4
 
 /**

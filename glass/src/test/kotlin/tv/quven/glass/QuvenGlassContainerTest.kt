@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Rule
@@ -47,5 +48,19 @@ class QuvenGlassContainerTest {
         assertSame(search, state?.backdrop)
         assertSame("The surfaces inside stand over the container's backdrop", search, inner)
         assertNotNull("No node draws the new backdrop's surfaces", state?.node)
+    }
+
+    @Test
+    fun aContainerHoldingMoreThanItJoins_leavesTheRestToDrawThemselves() {
+        var state: GlassContainerState? = null
+        compose.setContent {
+            QuvenGlassContainer(backdrop = page) {
+                state = LocalGlassContainer.current
+                repeat(MaxGlassSurfaces + 1) { Box(Modifier.size(20.dp).quvenLiquidGlass(page, shape = CircleShape)) }
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(MaxGlassSurfaces, state?.joined)
     }
 }

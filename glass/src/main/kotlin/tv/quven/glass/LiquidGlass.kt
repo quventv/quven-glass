@@ -408,8 +408,8 @@ internal class LiquidGlassNode(
     private fun register() {
         painter.attach(backdrop)
         if (painter.isInsideSource) return
-        container = currentValueOf(LocalGlassContainer)?.takeIf { it.backdrop === backdrop }
-        container?.add(this) ?: backdrop.addReader(this)
+        container = currentValueOf(LocalGlassContainer)?.takeIf { it.backdrop === backdrop && it.add(this) }
+        if (container == null) backdrop.addReader(this)
     }
 
     private fun unregister() {

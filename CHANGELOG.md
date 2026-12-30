@@ -2,6 +2,11 @@
 
 Versions follow Semantic Versioning.
 
+## [3.1.2] - 2026-12-30
+
+### Fixed
+- A `QuvenGlassContainer` with more than four surfaces no longer leaves the fifth and later ones undrawn: each of them draws on its own.
+
 ## [3.1.1] - 2026-12-30
 
 ### Fixed

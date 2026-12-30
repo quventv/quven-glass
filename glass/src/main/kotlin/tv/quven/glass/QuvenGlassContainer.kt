@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.dp
 /**
  * Lays out [content] in a box whose Liquid Glass surfaces are drawn together in the container's [style]: surfaces
  * closer than [spacing] flow into one another along their facing edges, and touch where they swell into each other,
- * as one piece of glass would. Below Android 13, or without a backdrop, every surface draws the static material on
- * its own.
+ * as one piece of glass would. A container joins up to four surfaces; any further one draws on its own, in its own
+ * material. Below Android 13, or without a backdrop, every surface draws the static material on its own.
  *
  * @param modifier Modifier applied to the container.
  * @param style The material every surface in the container is drawn in.
@@ -59,17 +59,24 @@ internal class GlassContainerState(val backdrop: QuvenGlassBackdrop) {
 
     private val surfaces = mutableListOf<LiquidGlassNode>()
 
+    /** Gets how many surfaces the container draws. */
+    val joined: Int
+        get() = surfaces.size
+
     /** Gets or sets the node that draws the surfaces. */
     var node: GlassContainerNode? = null
 
     /**
-     * Adds a surface the container draws.
+     * Adds a surface the container draws, while it draws fewer than [MaxGlassSurfaces].
      *
      * @param surface The surface.
+     * @return `true` if the container draws it; `false` for a surface left to draw itself.
      */
-    fun add(surface: LiquidGlassNode) {
+    fun add(surface: LiquidGlassNode): Boolean {
+        if (surfaces.size >= MaxGlassSurfaces) return false
         surfaces += surface
         invalidate()
+        return true
     }
 
     /**
@@ -91,11 +98,11 @@ internal class GlassContainerState(val backdrop: QuvenGlassBackdrop) {
      * Returns the surfaces in the coordinates of [target].
      *
      * @param target The container's coordinates.
-     * @return The placed surfaces, at most [MaxGlassSurfaces], in the order they were added.
+     * @return The placed surfaces, in the order they were added.
      */
     @RequiresApi(33)
     fun surfacesIn(target: LayoutCoordinates): List<GlassSurface> =
-        surfaces.asSequence().mapNotNull { it.surfaceIn(target) }.take(MaxGlassSurfaces).toList()
+        surfaces.mapNotNull { it.surfaceIn(target) }
 }
 
 /** Provides the container whose surfaces a [quvenLiquidGlass] node hands its drawing to. */
