@@ -3,20 +3,17 @@ package tv.quven.glass
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.Layout
@@ -24,8 +21,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.unit.constrainHeight
-import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.max
@@ -83,60 +78,45 @@ public fun QuvenGlassMinimizingBar(
         val inset = with(density) { BarSinkInset.toPx() }
         return@remember { minimizingBarFold(progress.value, minimizing = minimized, width, tall, inset) }
     }
+    // Derived, so the bar composes as it leaves its rest and as it comes back to it, and never on the way.
+    val atRest by remember(minimized) { derivedStateOf { progress.value == 0f && !minimized } }
     val item = remember(style) { style.forBarItems() }
     val bar = remember(style) { style.forTabBarContainers() }
-    val gaps = with(density) { AccessoryGaps(AccessoryGap.toPx(), AccessoryInlineGap.toPx()) }
-    Layout(
-        {
-            QuvenGlassContainer(style = bar, backdrop = backdrop) {
-                Layout({
-                    FoldingTabs(
-                        atRest = progress.value == 0f && !minimized,
-                        onPress = onExpand,
-                        material = item,
-                        backdrop = backdrop,
-                        reduceMotion = reduceMotion,
-                        fold = fold,
-                        progress = { progress.value },
-                        heldCentre = heldCentre,
-                        tabs = tabs,
-                        tabsFace = tabsFace,
-                        heldGlyph = heldGlyph,
-                    )
-                }) { measurables, _ ->
-                    val shown = fold()
-                    val tabsRect = shown.tabs
-                    val folding = measurables[0].measure(fixed(tabsRect.width, tabsRect.height))
-                    layout(shown.facesSize.width.roundToInt(), shown.facesSize.height.roundToInt()) {
-                        folding.placeRelative(tabsRect.left.roundToInt(), tabsRect.top.roundToInt())
-                    }
-                }
-            }
-            if (accessory != null) {
-                Row(
-                    Modifier.liquidGlass(backdrop, style, CircleShape, reduceMotion = reduceMotion),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = accessory,
+    BarWithAccessory(
+        BarAccessory(style, backdrop, reduceMotion, content = accessory),
+        height,
+        minimized = { progress.value },
+        modifier,
+        startIn = { room, own -> minimizedBarStart(progress.value, room, own) },
+    ) {
+        QuvenGlassContainer(style = bar, backdrop = backdrop) {
+            FoldingBar(fold) {
+                FoldingTabs(
+                    atRest = atRest,
+                    onPress = onExpand,
+                    material = item,
+                    backdrop = backdrop,
+                    reduceMotion = reduceMotion,
+                    fold = fold,
+                    progress = { progress.value },
+                    heldCentre = heldCentre,
+                    tabs = tabs,
+                    tabsFace = tabsFace,
+                    heldGlyph = heldGlyph,
                 )
             }
-        },
-        modifier,
-    ) { measurables, constraints ->
-        val shown = fold()
-        val barWidth = shown.facesSize.width
-        val barHeight = shown.facesSize.height
-        val inset = BarSinkInset.toPx()
-        val above = if (measurables.size > 1) barHeight - inset * 2f + gaps.above else 0f
-        val bar = measurables[0].measure(fixed(barWidth, barHeight))
-        val strip = measurables.getOrNull(1)?.let { child ->
-            val rect = accessoryRect(progress.value, barWidth, barHeight, inset, gaps)
-            child.measure(fixed(rect.width, rect.height)) to rect
         }
-        val width = if (constraints.hasBoundedWidth) max(constraints.maxWidth.toFloat(), barWidth) else barWidth
-        val start = minimizedBarStart(progress.value, width, barWidth).roundToInt()
-        layout(constraints.constrainWidth(width.roundToInt()), constraints.constrainHeight((above + barHeight).roundToInt())) {
-            bar.placeRelative(start, above.roundToInt())
-            strip?.let { (placeable, rect) -> placeable.placeRelative(start + rect.left.roundToInt(), rect.top.roundToInt()) }
+    }
+}
+
+/** Lays the folding tabs out where [fold] places them, in a box as large as the resting bar. */
+@Composable
+private fun FoldingBar(fold: () -> TabsFold, tabs: @Composable () -> Unit) {
+    Layout(tabs) { measurables, _ ->
+        val shown = fold()
+        val folding = measurables[0].measure(fixed(shown.tabs.width, shown.tabs.height))
+        layout(shown.facesSize.width.roundToInt(), shown.facesSize.height.roundToInt()) {
+            folding.placeRelative(shown.tabs.left.roundToInt(), shown.tabs.top.roundToInt())
         }
     }
 }
@@ -168,39 +148,6 @@ internal fun minimizingBarFold(progress: Float, minimizing: Boolean, tabsWidth: 
  */
 internal fun minimizedBarStart(progress: Float, width: Float, barWidth: Float): Float =
     lerp(max(0f, (width - barWidth) / 2f), 0f, progress.coerceIn(0f, 1f))
-
-/**
- * The room about a [QuvenGlassMinimizingBar]'s accessory, in pixels.
- *
- * @property above The room between the accessory and the resting bar under it.
- * @property inline The room between the minimized circle and the accessory beside it.
- */
-internal class AccessoryGaps(val above: Float, val inline: Float)
-
-/**
- * Returns the accessory's capsule [progress] of the way from above the resting bar to beside the minimized circle, as
- * Apple's tab bar moves its bottom accessory: as tall as the minimized circle throughout, its start drawing in to the
- * circle before it falls into the bar's line, so that growing back it rises before it widens. The top of the accessory
- * standing above the bar is 0.
- *
- * @param progress How far the bar has minimized, from 0 to 1, past either while its spring overshoots.
- * @param tabsWidth The width of the resting bar.
- * @param height The bar's height.
- * @param inset How far the minimized circle sinks into the bar from every side.
- * @param gaps The room about the accessory.
- * @param endReserve The room the minimized bar keeps at its end past the accessory, such as a sunken Search circle and
- * the room beside it; none for a bar of tabs alone.
- * @return The accessory's capsule.
- */
-internal fun accessoryRect(progress: Float, tabsWidth: Float, height: Float, inset: Float, gaps: AccessoryGaps, endReserve: Float = 0f): Rect {
-    val tall = height - inset * 2f
-    val down = smoothstep(AccessoryDropStart, 1f, progress)
-    val along = smoothstep(AccessoryShiftStart, AccessoryShiftEnd, progress)
-    val top = lerp(0f, tall + gaps.above + inset, down)
-    val start = lerp(0f, inset + tall + gaps.inline, along)
-    val end = lerp(tabsWidth, tabsWidth - inset - endReserve, along)
-    return Rect(start, top, end, top + tall)
-}
 
 /**
  * Decides when a [QuvenGlassMinimizingBar] minimizes from the scrolling of the content under it, as Apple's tab bar does
@@ -269,11 +216,6 @@ public fun rememberQuvenGlassBarMinimizer(): QuvenGlassBarMinimizer {
 
 // Measured on the system's tab bar on an iPhone.
 private val MinimizeTravel = 20.dp
-internal val AccessoryGap = 9.5.dp
-internal val AccessoryInlineGap = 8.dp
-private const val AccessoryDropStart = 0.55f
-private const val AccessoryShiftStart = 0.1f
-private const val AccessoryShiftEnd = 0.7f
 private const val FaceHideEnd = 0.6f
 private const val FaceShowStart = 0.2f
 private const val FaceShowEnd = 0.85f

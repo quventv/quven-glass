@@ -56,6 +56,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.path
@@ -94,11 +96,12 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import tv.quven.glass.LocalQuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassAlert
 import tv.quven.glass.QuvenGlassAlertAction
 import tv.quven.glass.QuvenGlassAlertRole
+import tv.quven.glass.QuvenGlassBackdrop
+import tv.quven.glass.QuvenGlassBarMinimizer
 import tv.quven.glass.QuvenGlassButton
 import tv.quven.glass.QuvenGlassButtonSize
 import tv.quven.glass.QuvenGlassContainer
@@ -118,7 +121,6 @@ import tv.quven.glass.QuvenGlassScrollEdgeStyle
 import tv.quven.glass.QuvenGlassSearchMorph
 import tv.quven.glass.QuvenGlassSegmentedControl
 import tv.quven.glass.QuvenGlassSegmentedTrack
-import tv.quven.glass.QuvenGlassTrackFeel
 import tv.quven.glass.QuvenGlassSheet
 import tv.quven.glass.QuvenGlassSlider
 import tv.quven.glass.QuvenGlassSplitView
@@ -129,6 +131,7 @@ import tv.quven.glass.QuvenGlassToolbarGap
 import tv.quven.glass.QuvenGlassToolbarGroup
 import tv.quven.glass.QuvenGlassToolbarItem
 import tv.quven.glass.QuvenGlassToolbarJoin
+import tv.quven.glass.QuvenGlassTrackFeel
 import tv.quven.glass.quvenGlassAnchor
 import tv.quven.glass.quvenGlassScrollEdge
 import tv.quven.glass.quvenGlassSource
@@ -137,6 +140,7 @@ import tv.quven.glass.rememberQuvenGlassAppearance
 import tv.quven.glass.rememberQuvenGlassBackdrop
 import tv.quven.glass.rememberQuvenGlassBarMinimizer
 import tv.quven.glass.rememberQuvenGlassMorphState
+import kotlinx.coroutines.delay
 
 /**
  * Draws still glass of several sizes, thin and thick, round and a capsule.
@@ -339,28 +343,9 @@ internal fun BoxScope.AdaptiveSidebarExhibit(tuning: SampleTuning) {
         reduceMotion = tuning.reduceMotion,
         sidebar = {
             Column {
-                Box(Modifier.fillMaxWidth().height(SidebarHeadHeight), contentAlignment = Alignment.Center) {
-                    Text("Library", color = SampleColors.TextHigh, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Icon(
-                        toggle,
-                        contentDescription = "Hide sidebar",
-                        tint = SampleColors.TextHigh,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 12.dp)
-                            .size(24.dp)
-                            .clickable(interactionSource = null, indication = null) { shown = false },
-                    )
-                }
+                SidebarHead(toggle) { shown = false }
                 Spacer(Modifier.height(SidebarHeadGap))
-                SidebarEntries.forEach { (label, icon) ->
-                    Row(Modifier.fillMaxWidth().height(SidebarRowHeight), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(SidebarLabelStart), contentAlignment = Alignment.CenterEnd) {
-                            Icon(icon, contentDescription = null, tint = SampleColors.TextHigh, modifier = Modifier.padding(end = 13.dp).size(24.dp))
-                        }
-                        Text(label, color = SampleColors.TextHigh, fontSize = 17.sp)
-                    }
-                }
+                SidebarEntries.forEach { (label, icon) -> SidebarRow(label, icon) }
             }
         },
     ) {
@@ -379,6 +364,35 @@ internal fun BoxScope.AdaptiveSidebarExhibit(tuning: SampleTuning) {
                 reduceMotion = tuning.reduceMotion,
             )
         }
+    }
+}
+
+/** Draws the sidebar's title and the button that hides it. */
+@Composable
+private fun SidebarHead(toggle: Painter, onHide: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(SidebarHeadHeight), contentAlignment = Alignment.Center) {
+        Text("Library", color = SampleColors.TextHigh, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Icon(
+            toggle,
+            contentDescription = "Hide sidebar",
+            tint = SampleColors.TextHigh,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 12.dp)
+                .size(24.dp)
+                .clickable(interactionSource = null, indication = null, onClick = onHide),
+        )
+    }
+}
+
+/** Draws an entry of the sidebar. */
+@Composable
+private fun SidebarRow(label: String, icon: ImageVector) {
+    Row(Modifier.fillMaxWidth().height(SidebarRowHeight), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(SidebarLabelStart), contentAlignment = Alignment.CenterEnd) {
+            Icon(icon, contentDescription = null, tint = SampleColors.TextHigh, modifier = Modifier.padding(end = 13.dp).size(24.dp))
+        }
+        Text(label, color = SampleColors.TextHigh, fontSize = 17.sp)
     }
 }
 
@@ -512,6 +526,56 @@ internal fun BoxScope.SearchExhibit(tuning: SampleTuning) {
 }
 
 /**
+ * What a search asks of its bar: on a phone Search lights, then its circle opens into a field along the bar; on a tablet it
+ * is a tab of its own, which shows its page with the field at its top, as the reference's tab bar does on an iPad.
+ *
+ * @param tablet Whether the bar stands on a tablet.
+ */
+@Stable
+private class SampleSearch(private val tablet: Boolean) {
+
+    /** Gets a value indicating whether the field stands open along the bar. */
+    var isField: Boolean by mutableStateOf(false)
+        private set
+
+    /** Gets a value indicating whether Search's own page stands. */
+    var isPage: Boolean by mutableStateOf(false)
+        private set
+
+    /** Gets a value indicating whether Search is lit by the press that opens it. */
+    var isLit: Boolean by mutableStateOf(false)
+        private set
+
+    /** Gets a value indicating whether the bar's tabs, rather than Search, hold the choice. */
+    val leavesTabsChosen: Boolean
+        get() = !isField && !isPage
+
+    /** Answers a press on Search. */
+    fun press() {
+        if (tablet) isPage = true else if (!isField) isLit = true
+    }
+
+    /** Closes the field. */
+    fun endField() {
+        isField = false
+    }
+
+    /** Leaves Search's page. */
+    fun leavePage() {
+        isPage = false
+    }
+
+    /** Opens the field once Search has been lit for a moment. */
+    suspend fun openLit() {
+        if (!isLit) return
+        delay(SearchOpenDelayMillis)
+        isField = true
+        delay(SearchLitMillis)
+        isLit = false
+    }
+}
+
+/**
  * Draws a phone's bar of [count] entries with Search beside them, minimizing as the stage scrolls where it [minimizes],
  * with [accessory] above it.
  *
@@ -522,13 +586,9 @@ internal fun BoxScope.SearchExhibit(tuning: SampleTuning) {
  */
 @Composable
 private fun BoxScope.SearchBarStage(tuning: SampleTuning, count: Int, minimizes: Boolean, accessory: (@Composable RowScope.() -> Unit)?) {
-    var held by remember { mutableIntStateOf(0) }
-    var searching by remember { mutableStateOf(false) }
-    var searchLit by remember { mutableStateOf(false) }
-    var text by remember { mutableStateOf("") }
-    // On a tablet Search is a tab of its own, which shows its page with the field at its top, as the reference's tab
-    // bar does on an iPad; on a phone it opens into a field along the bar.
-    var searchPage by remember { mutableStateOf(false) }
+    val tablet = isTabletWindow()
+    val search = remember(tablet) { SampleSearch(tablet) }
+    LaunchedEffect(search, search.isLit) { search.openLit() }
     // The stage's scrolling minimizes the bar, as Search beside the reference's tabs minimizes with them.
     val minimizer = rememberQuvenGlassBarMinimizer()
     val stage = LocalStageScroll.current
@@ -536,77 +596,92 @@ private fun BoxScope.SearchBarStage(tuning: SampleTuning, count: Int, minimizes:
         if (minimizes) stage.follower = minimizer.nestedScrollConnection
         onDispose { stage.follower = null }
     }
-    LaunchedEffect(searchLit) {
-        if (searchLit) {
-            delay(SearchOpenDelayMillis)
-            searching = true
-            delay(SearchLitMillis)
-            searchLit = false
-        }
-    }
-    // On a tablet the tabs stand at the stage's start and Search at its end, as the reference's compact tab bar lays them
-    // out on an iPad; on a phone the two fill the bar.
-    val tablet = isTabletWindow()
-    val bar = PhoneBarLayout(count, tablet, search = true)
     val page = rememberQuvenGlassBackdrop()
     CompositionLocalProvider(LocalBarLook provides systemBarLook(tablet)) {
         BoxWithConstraints(Modifier.matchParentSize().bleed(StageInset)) {
-            if (searchPage) SearchPage(Modifier.fillMaxSize().quvenGlassSource(page).quvenGlassScrollEdge(bottom = SystemBarEdge))
-            QuvenGlassSearchMorph(
-                searching = searching,
-                onSearch = { if (tablet) searchPage = true else if (!searching) searchLit = true },
-                onEndSearch = { searching = false },
-                minimized = minimizer.minimized,
-                onExpand = minimizer::expand,
-                tabsWidth = bar.tabsWidth,
-                height = PhoneBarHeight,
+            if (search.isPage) SearchPage(Modifier.fillMaxSize().quvenGlassSource(page).quvenGlassScrollEdge(bottom = SystemBarEdge))
+            val backdrop = if (search.isPage) page else LocalQuvenGlassBackdrop.current
+            // On a tablet the tabs stand at the stage's start and Search at its end, as the reference's compact tab bar lays them
+            // out on an iPad; on a phone the two fill the bar.
+            val bar = PhoneBarLayout(count, tablet, search = true)
+            SampleSearchBar(
+                search,
+                minimizer,
+                tuning,
+                bar,
+                count,
                 gap = if (tablet) maxWidth - PhoneBarMargin * 2 - bar.tabsWidth - PhoneBarHeight else tuning.barGap.dp,
-                heldCentre = bar.glyphCentre(held),
                 modifier = if (tablet) {
                     Modifier.align(Alignment.BottomStart).padding(start = PhoneBarMargin, bottom = PhoneBarBottom)
                 } else {
                     Modifier.align(Alignment.BottomCenter).padding(bottom = StageInset)
                 },
-                style = tuning.style,
-                backdrop = (if (searchPage) page else LocalQuvenGlassBackdrop.current).takeIf { tuning.liquid },
-                reduceMotion = tuning.reduceMotion,
-                tabs = {
-                    SampleTabs(
-                        if (searchPage) -1 else held,
-                        onHold = {
-                            held = it
-                            searchPage = false
-                        },
-                        tuning = tuning,
-                        count = count,
-                        entrySize = bar.entrySize,
-                    )
-                },
-                // While Search's page stands, Search is the tab chosen and no other tab takes the held colour.
-                tabsFace = { SampleTabsFace(count = count, held = held, selected = !searching && !searchPage, tuning = tuning) },
-                heldGlyph = { SampleHeldGlyph(held, selected = !searching && !searchPage) },
-                searchGlyph = { SampleSearchGlyph(selected = searchLit || searchPage) },
-                field = {
-                    // The field takes the keyboard as it opens, as the reference's search field does.
-                    val focus = remember { FocusRequester() }
-                    LaunchedEffect(searching) { if (searching) focus.requestFocus() }
-                    BasicTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        modifier = Modifier.focusRequester(focus),
-                        singleLine = true,
-                        textStyle = TextStyle(color = SampleColors.TextHigh, fontSize = 17.sp),
-                        cursorBrush = SolidColor(SystemBlue),
-                        decorationBox = { inner ->
-                            if (text.isEmpty()) Text("Search", color = SampleColors.TextMedium, fontSize = 17.sp)
-                            inner()
-                        },
-                    )
-                },
+                backdrop = backdrop.takeIf { tuning.liquid },
                 accessory = accessory,
             )
         }
     }
+}
+
+/** Draws the library's bar with Search on the sample's entries. */
+@Composable
+private fun SampleSearchBar(
+    search: SampleSearch,
+    minimizer: QuvenGlassBarMinimizer,
+    tuning: SampleTuning,
+    bar: PhoneBarLayout,
+    count: Int,
+    gap: Dp,
+    modifier: Modifier,
+    backdrop: QuvenGlassBackdrop?,
+    accessory: (@Composable RowScope.() -> Unit)?,
+) {
+    var held by remember { mutableIntStateOf(0) }
+    val hold: (Int) -> Unit = { index ->
+        held = index
+        search.leavePage()
+    }
+    QuvenGlassSearchMorph(
+        searching = search.isField,
+        onSearch = search::press,
+        onEndSearch = search::endField,
+        minimized = minimizer.minimized,
+        onExpand = minimizer::expand,
+        tabsWidth = bar.tabsWidth,
+        height = PhoneBarHeight,
+        gap = gap,
+        heldCentre = bar.glyphCentre(held),
+        modifier = modifier,
+        style = tuning.style,
+        backdrop = backdrop,
+        reduceMotion = tuning.reduceMotion,
+        tabs = { SampleTabs(if (search.isPage) -1 else held, hold, tuning, count, bar.entrySize) },
+        tabsFace = { SampleTabsFace(count, held, selected = search.leavesTabsChosen, tuning) },
+        heldGlyph = { SampleHeldGlyph(held, selected = search.leavesTabsChosen) },
+        searchGlyph = { SampleSearchGlyph(selected = search.isLit || search.isPage) },
+        field = { SampleSearchField(focused = search.isField) },
+        accessory = accessory,
+    )
+}
+
+/** Draws the field a search is typed in, which takes the keyboard once it is [focused], as the reference's does. */
+@Composable
+private fun SampleSearchField(focused: Boolean) {
+    var text by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focused) { if (focused) focus.requestFocus() }
+    BasicTextField(
+        value = text,
+        onValueChange = { text = it },
+        modifier = Modifier.focusRequester(focus),
+        singleLine = true,
+        textStyle = TextStyle(color = SampleColors.TextHigh, fontSize = 17.sp),
+        cursorBrush = SolidColor(SystemBlue),
+        decorationBox = { inner ->
+            if (text.isEmpty()) Text("Search", color = SampleColors.TextMedium, fontSize = 17.sp)
+            inner()
+        },
+    )
 }
 
 /**

@@ -1,15 +1,12 @@
 package tv.quven.glass
 
 import android.app.Application
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import org.junit.Assert.assertEquals
@@ -32,16 +29,14 @@ class MenuPaletteTest {
     fun aPalette_drawsEachActionsGlyphOverItsName_andRunsTheOneChosen_closingTheMenu() {
         val chosen = mutableListOf<String>()
         var closed = 0
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                QuvenGlassMenu(metrics = QuvenGlassMenuMetrics.Tablet, onChosen = { closed++ }) {
-                    MenuPalette(
-                        listOf(
-                            PaletteAction("Cut", rememberVectorPainter(EditGlyphs.Cut)) { chosen += "Cut" },
-                            PaletteAction("Copy", rememberVectorPainter(EditGlyphs.Copy)) { chosen += "Copy" },
-                        ),
-                    )
-                }
+        compose.setGlassContent {
+            QuvenGlassMenu(metrics = QuvenGlassMenuMetrics.Tablet, onChosen = { closed++ }) {
+                MenuPalette(
+                    listOf(
+                        PaletteAction("Cut", rememberVectorPainter(EditGlyphs.Cut)) { chosen += "Cut" },
+                        PaletteAction("Copy", rememberVectorPainter(EditGlyphs.Copy)) { chosen += "Copy" },
+                    ),
+                )
             }
         }
 

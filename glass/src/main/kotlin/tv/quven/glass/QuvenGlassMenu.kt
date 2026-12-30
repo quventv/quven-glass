@@ -35,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isUnspecified
@@ -81,7 +83,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
 import kotlin.reflect.KMutableProperty0
-import kotlinx.coroutines.awaitCancellation
 
 /**
  * Lays out the entries of a glass menu, the content a [QuvenGlassMorph] opens into: [QuvenGlassMenuTitle],
@@ -467,7 +468,6 @@ private fun MenuRowBody(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val menu = LocalOpenMenu.current
-    val metrics = menu.metrics
     val touch = menu.touch
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -481,54 +481,43 @@ private fun MenuRowBody(
     }
     val row = remember(touch, choose) { MenuRow(choose) }
     row.enabled = enabled
-    val scrubbed = touch.scrubbed === row
-    // A press lights its row only once it has lasted, as a touch that goes on to slide never lights the first row.
-    val lit by animateFloatAsState(
-        if (pressed || scrubbed || focused) 1f else 0f,
-        when {
-            scrubbed -> snap()
-            pressed -> tween(HighlightFadeMillis, delayMillis = HighlightDelayMillis)
-            focused -> tween(HighlightFadeMillis)
-            else -> snap()
-        },
-        label = "highlight",
-    )
+    val lit = rowLight(pressed, scrubbed = touch.scrubbed === row, focused)
     DisposableEffect(touch, row) {
         touch.rows += row
         onDispose { touch.rows -= row }
     }
-    LaunchedEffect(pressed) {
-        if (!pressed) return@LaunchedEffect
-        touch.pressedRows++
-        try {
-            awaitCancellation()
-        } finally {
-            touch.pressedRows--
-        }
-    }
+    LaunchedEffect(pressed) { if (pressed) touch.holdRow() }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = metrics.rowHeight)
+            .heightIn(min = menu.metrics.rowHeight)
             .onPlaced { row.coordinates = it }
-            .drawBehind {
-                if (lit > 0f) {
-                    val inset = metrics.highlightInset.toPx()
-                    val sliver = HighlightSliver.toPx()
-                    val height = size.height - 2f * sliver
-                    drawRoundRect(
-                        color = menu.colors.highlight,
-                        topLeft = Offset(inset, sliver),
-                        size = Size(size.width - 2f * inset, height),
-                        cornerRadius = CornerRadius(height / 2f),
-                        alpha = lit,
-                    )
-                }
-            }
+            .drawBehind { drawRowLight(menu, lit.value) }
             .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, role = role, onClick = choose),
         contentAlignment = Alignment.CenterStart,
         content = content,
     )
+}
+
+/** Returns how brightly a row lights: a press only once it has lasted, as a touch that goes on to slide never lights the first row. */
+@Composable
+private fun rowLight(pressed: Boolean, scrubbed: Boolean, focused: Boolean): State<Float> = animateFloatAsState(
+    if (pressed || scrubbed || focused) 1f else 0f,
+    when {
+        scrubbed -> snap()
+        pressed -> tween(HighlightFadeMillis, delayMillis = HighlightDelayMillis)
+        focused -> tween(HighlightFadeMillis)
+        else -> snap()
+    },
+    label = "highlight",
+)
+
+private fun DrawScope.drawRowLight(menu: OpenMenu, lit: Float) {
+    if (lit <= 0f) return
+    val inset = menu.metrics.highlightInset.toPx()
+    val sliver = HighlightSliver.toPx()
+    val capsule = Size(size.width - 2f * inset, size.height - 2f * sliver)
+    drawRoundRect(menu.colors.highlight, Offset(inset, sliver), capsule, CornerRadius(capsule.height / 2f), alpha = lit)
 }
 
 /**

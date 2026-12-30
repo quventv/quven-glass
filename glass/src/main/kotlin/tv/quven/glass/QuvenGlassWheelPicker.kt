@@ -2,9 +2,6 @@ package tv.quven.glass
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.rememberScrollableState
-import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
@@ -25,8 +22,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collectionInfo
@@ -37,9 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.asin
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -74,63 +69,59 @@ public fun <T> QuvenGlassWheelPicker(
     val select by rememberUpdatedState(onSelect)
     val values by rememberUpdatedState(options)
     val held by rememberUpdatedState(selected)
-    LaunchedEffect(state) {
-        snapshotFlow { state.isScrollInProgress }
-            .distinctUntilChanged()
-            // Only a turn that ends is a choice: a wheel at rest says nothing, whatever it was handed.
-            .drop(1)
-            .filter { scrolling -> !scrolling }
-            .collect { values.getOrNull(state.centredOption())?.takeIf { it != held }?.let(select) }
-    }
+    LaunchedEffect(state) { state.onTurned { row -> values.getOrNull(row)?.takeIf { it != held }?.let(select) } }
     LaunchedEffect(chosen) {
         if (!state.isScrollInProgress && state.centredOption() != chosen) state.scrollToItem(chosen)
     }
     val words = TextStyle(color = Color.White, fontSize = 23.sp).merge(textStyle)
-    val rowPixels = with(LocalDensity.current) { RowHeight.toPx() }
-    val radius = with(LocalDensity.current) { CylinderRadius.toPx() }
-    val snap = rememberSnapFlingBehavior(SnapLayoutInfoProvider(state))
-    val scope = rememberCoroutineScope()
     Box(modifier.fillMaxWidth().height(PickerHeight), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxWidth().height(BandHeight).background(BandColor, CircleShape))
         LazyColumn(
             state = state,
-            flingBehavior = snap,
+            flingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(state)),
             modifier = Modifier.fillMaxWidth().height(PickerHeight).semantics { collectionInfo = CollectionInfo(options.size, 1) },
             contentPadding = PaddingValues(vertical = (PickerHeight - RowHeight) / 2),
         ) {
-            items(options.size) { index ->
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(RowHeight)
-                        .graphicsLayer {
-                            // Lays each row on a cylinder: its offset from the middle turns it, squashes it and fades it.
-                            val info = state.layoutInfo
-                            val item = info.visibleItemsInfo.firstOrNull { it.index == index }
-                            if (item == null) {
-                                alpha = 0f
-                                return@graphicsLayer
-                            }
-                            val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2f
-                            val flat = item.offset + item.size / 2f - middle
-                            val angle = wheelAngle(flat, rowPixels)
-                            if (abs(angle) >= PI / 2) {
-                                alpha = 0f
-                                return@graphicsLayer
-                            }
-                            translationY = (radius * sin(angle) - flat).toFloat()
-                            scaleY = cos(angle).toFloat()
-                            alpha = wheelFade(angle)
-                        }
-                        .clickable(interactionSource = null, indication = null, role = Role.RadioButton) {
-                            scope.launch { state.animateScrollToItem(index) }
-                        }
-                        .semantics { this.selected = index == chosen },
-                    contentAlignment = Alignment.Center,
-                ) { BasicText(label(options[index]), style = words, maxLines = 1) }
-            }
+            items(options.size) { index -> WheelRow(state, index, chosen = index == chosen) { BasicText(label(options[index]), style = words, maxLines = 1) } }
         }
     }
+}
+
+/** Calls [choose] with the row a turn of the wheel ends on. Only a turn is a choice: a wheel at rest says nothing, whatever it was handed. */
+private suspend fun LazyListState.onTurned(choose: (row: Int) -> Unit) = snapshotFlow { isScrollInProgress }
+    .distinctUntilChanged()
+    .drop(1)
+    .filter { scrolling -> !scrolling }
+    .collect { choose(centredOption()) }
+
+/** Draws a row of the wheel where its cylinder has turned it; a press brings it to the middle. */
+@Composable
+private fun WheelRow(state: LazyListState, index: Int, chosen: Boolean, words: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(RowHeight)
+            .graphicsLayer { turnOnWheel(state, index) }
+            .clickable(interactionSource = null, indication = null, role = Role.RadioButton) { scope.launch { state.animateScrollToItem(index) } }
+            .semantics { selected = chosen },
+        contentAlignment = Alignment.Center,
+    ) { words() }
+}
+
+// Lays a row on the cylinder: its offset from the middle turns it, squashes it and fades it.
+private fun GraphicsLayerScope.turnOnWheel(state: LazyListState, index: Int) {
+    val info = state.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+    val flat = if (item == null) Float.POSITIVE_INFINITY else item.offset + item.size / 2f - (info.viewportStartOffset + info.viewportEndOffset) / 2f
+    val angle = wheelAngle(flat, RowHeight.toPx())
+    if (item == null || abs(angle) >= PI / 2) {
+        alpha = 0f
+        return
+    }
+    translationY = (CylinderRadius.toPx() * sin(angle) - flat).toFloat()
+    scaleY = cos(angle).toFloat()
+    alpha = wheelFade(angle)
 }
 
 // The option nearest the middle of the list, or -1 while none is laid out.

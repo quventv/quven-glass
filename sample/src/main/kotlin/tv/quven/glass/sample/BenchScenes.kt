@@ -100,30 +100,30 @@ import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Draws the scene of the bench named [scene], each control where the iOS reference's bench places the system's. */
+/** The scenes of the bench by name, each control where the iOS reference's bench places the system's. */
+private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
+    "bare" to {},
+    "glass" to { BenchGlass(QuvenGlassStyle.Standard) },
+    "clear" to { BenchGlass(QuvenGlassStyle.Clear) },
+    "tinted" to { BenchGlass(QuvenGlassStyle.Standard.tinted(Accent)) },
+    "buttons" to { BenchButtons() },
+    "values" to { BenchValues() },
+    "fields" to { BenchFields() },
+    "wheel" to { BenchWheel() },
+    "calendar" to { BenchCalendar() },
+    "menus" to { BenchMenus() },
+    "context" to { BenchContext() },
+    "dialogs" to { BenchDialogs() },
+    "presses" to { BenchPresses() },
+    "tabs" to { BenchTabs() },
+    "bars" to { BenchBars() },
+    "list" to { BenchList() },
+)
+
+/** Draws the scene of the bench named [scene]. */
 @Composable
 internal fun BenchScene(scene: String) {
-    Box(Modifier.fillMaxSize()) {
-        when (scene) {
-            "bare" -> Unit
-            "glass" -> BenchGlass(QuvenGlassStyle.Standard)
-            "clear" -> BenchGlass(QuvenGlassStyle.Clear)
-            "tinted" -> BenchGlass(QuvenGlassStyle.Standard.tinted(Accent))
-            "buttons" -> BenchButtons()
-            "values" -> BenchValues()
-            "fields" -> BenchFields()
-            "wheel" -> BenchWheel()
-            "calendar" -> BenchCalendar()
-            "menus" -> BenchMenus()
-            "context" -> BenchContext()
-            "dialogs" -> BenchDialogs()
-            "presses" -> BenchPresses()
-            "tabs" -> BenchTabs()
-            "bars" -> BenchBars()
-            "list" -> BenchList()
-            else -> error("No scene is named $scene.")
-        }
-    }
+    Box(Modifier.fillMaxSize(), content = checkNotNull(Scenes[scene]) { "No scene is named $scene." })
 }
 
 private fun Modifier.at(x: Float, y: Float): Modifier = offset(x.dp, y.dp).wrapContentSize(Alignment.TopStart, unbounded = true)

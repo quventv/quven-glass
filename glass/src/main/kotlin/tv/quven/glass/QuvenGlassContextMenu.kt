@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,24 +83,14 @@ public fun QuvenGlassContextMenuBox(
 ) {
     val state = rememberQuvenGlassMorphState()
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
-    val pressed by interactions.collectIsPressedAsState()
     val card = rememberGraphicsLayer()
     val own = rememberGraphicsLayer()
     var ownSize by remember { mutableStateOf(IntSize.Zero) }
-    val growth = remember { Animatable(1f) }
-    var open by remember { mutableStateOf(false) }
-    var liftedFrom by remember { mutableFloatStateOf(1f) }
+    val held = remember { HeldCard() }
     val system = LocalViewConfiguration.current
     val configuration = remember(system) { ContextMenuViewConfiguration(system) }
-    val holdMillis = configuration.longPressTimeoutMillis.toInt()
-    LaunchedEffect(pressed, open, reduceMotion) {
-        when {
-            // Hidden while its preview stands lifted, the card waits at its own size for the menu to close.
-            open -> growth.snapTo(1f)
-            pressed && !reduceMotion -> growth.animateTo(HeldGrowth, tween(holdMillis - GrowthDelayMillis, GrowthDelayMillis, GrowthEasing))
-            else -> growth.animateTo(1f, spring())
-        }
-    }
+    val pressed by interactions.collectIsPressedAsState()
+    LaunchedEffect(pressed, held.isOpen, reduceMotion) { held.answer(pressed && !reduceMotion, configuration.longPressTimeoutMillis.toInt()) }
     // The card's long press holds as long as iOS's; what the card holds keeps the system's.
     CompositionLocalProvider(LocalViewConfiguration provides configuration) {
         Box(
@@ -107,8 +98,8 @@ public fun QuvenGlassContextMenuBox(
                 .quvenGlassAnchor(state)
                 .graphicsLayer {
                     alpha = if (state.isShown) 0f else 1f
-                    scaleX = growth.value
-                    scaleY = growth.value
+                    scaleX = held.growth
+                    scaleY = held.growth
                 }
                 .drawWithContent {
                     card.record { this@drawWithContent.drawContent() }
@@ -121,10 +112,7 @@ public fun QuvenGlassContextMenuBox(
                     role = Role.Button,
                     onClickLabel = onClickLabel,
                     onLongClickLabel = menuLabel,
-                    onLongClick = {
-                        liftedFrom = growth.value
-                        open = true
-                    },
+                    onLongClick = held::open,
                     onClick = onClick,
                 ),
         ) {
@@ -135,23 +123,57 @@ public fun QuvenGlassContextMenuBox(
         }
     }
     val lifted = remember(preview != null) {
-        if (preview != null) GlassMenuPreview(own, { liftedFrom }, ContextMenuGap) { ownSize } else GlassMenuPreview(card, { liftedFrom }, ContextMenuGap)
+        if (preview != null) GlassMenuPreview(own, held::liftedFrom, ContextMenuGap) { ownSize } else GlassMenuPreview(card, held::liftedFrom, ContextMenuGap)
     }
     val opening = remember(state) { ContextMenuOpening(state, lifted) }
     SideEffect { opening.preview = lifted }
-    PresentOpening(
-        opening,
-        expanded = open,
-        onDismissRequest = {
-            // The preview lifts from the size the card was held at, and settles back to the card's own.
-            liftedFrom = 1f
-            open = false
-        },
-        modifier = Modifier,
-        outsideModifier = Modifier,
-        placement = ContextMenuPlacement,
-        content = menu,
-    )
+    PresentOpening(opening, held.isOpen, held::close, Modifier, Modifier, ContextMenuPlacement, menu)
+}
+
+/** A card under a finger, which grows while it is held, and the size it lifts from once its menu opens. */
+@Stable
+private class HeldCard {
+
+    private val grown = Animatable(1f)
+
+    /** Gets a value indicating whether the card's menu is open. */
+    var isOpen: Boolean by mutableStateOf(false)
+        private set
+
+    /** Gets how large the card's preview stands as it starts to lift, as a share of the card's own size. */
+    var liftedFrom: Float by mutableFloatStateOf(1f)
+        private set
+
+    /** Gets how large the card stands, as a share of its own size. */
+    val growth: Float
+        get() = grown.value
+
+    /** Opens the menu, its preview lifting from the size the card was held at. */
+    fun open() {
+        liftedFrom = grown.value
+        isOpen = true
+    }
+
+    /** Closes the menu, its preview settling back to the card's own size. */
+    fun close() {
+        liftedFrom = 1f
+        isOpen = false
+    }
+
+    /**
+     * Grows the card while a finger holds it, and brings it back once it is let go. Hidden while its preview stands lifted, the card
+     * waits at its own size for its menu to close.
+     *
+     * @param held Whether a finger holds it.
+     * @param millis How long it is held before its menu opens.
+     */
+    suspend fun answer(held: Boolean, millis: Int) {
+        when {
+            isOpen -> grown.snapTo(1f)
+            held -> grown.animateTo(HeldGrowth, tween(millis - GrowthDelayMillis, GrowthDelayMillis, GrowthEasing))
+            else -> grown.animateTo(1f, spring())
+        }
+    }
 }
 
 /**
@@ -182,10 +204,7 @@ internal class ContextMenuOpening(morph: QuvenGlassMorphState, preview: GlassMen
                 anchor = control,
                 placement = placement.within(stage.roomTop, stage.roomBottom).around(card.bounds),
                 modifier = Modifier.fillMaxSize(),
-                style = look.style,
-                cornerRadius = look.metrics.cornerRadius,
-                backdrop = look.backdrop?.let { together },
-                reduceMotion = look.reduceMotion,
+                glass = look.glass.over(look.backdrop?.let { together }),
                 content = entries,
             )
         }

@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -57,11 +58,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 
 /**
@@ -85,6 +86,7 @@ public fun ProvideQuvenGlassTextToolbar(
 ) {
     val toolbar = remember { GlassTextToolbar() }
     val menus = remember { GlassTextContextMenuProvider() }
+    val look = remember(style, backdrop, textStyle, reduceMotion) { EditMenuLook(style, backdrop, textStyle, reduceMotion) }
     ReadEditLabels(toolbar)
     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(Modifier.onPlaced { placed = it }) {
@@ -99,12 +101,12 @@ public fun ProvideQuvenGlassTextToolbar(
                     EditAction(item.label, editKindOf(item.key)) { item.onClick(session) }
                 }
                 if (actions.isNotEmpty()) {
-                    EditMenu(asked, asked.contentBounds(box), box.positionInRoot(), actions, style, backdrop, textStyle, reduceMotion, onDone = {})
+                    EditMenu(asked, asked.contentBounds(box), box.positionInRoot(), actions, look, onDone = {})
                 }
             }
             legacy != null -> {
                 val origin = box?.positionInRoot() ?: Offset.Zero
-                EditMenu(legacy, legacy.selection.translate(-origin), origin, legacy.actions, style, backdrop, textStyle, reduceMotion, toolbar::hide)
+                EditMenu(legacy, legacy.selection.translate(-origin), origin, legacy.actions, look, toolbar::hide)
             }
         }
     }
@@ -158,8 +160,21 @@ internal class EditMenuRequest(val selection: Rect, val actions: List<EditAction
  */
 internal class EditAction(val label: String, val kind: EditKind = EditKind.Other, val run: () -> Unit)
 
-/** The actions an edit menu knows by name, which it gives a glyph of its own and heads its expanded form with. */
-internal enum class EditKind { Cut, Copy, Paste, SelectAll, Autofill, Other }
+/**
+ * The actions an edit menu knows by name.
+ *
+ * @property key The key the platform's text context menu gives the action, or `null` for the actions it does not name.
+ * @property glyph The action's glyph, or `null` for none.
+ * @property isClipboard Whether the action is one of the clipboard's, which head the expanded menu.
+ */
+internal enum class EditKind(val key: Any?, val glyph: ImageVector?, val isClipboard: Boolean = false) {
+    Cut(TextContextMenuKeys.CutKey, EditGlyphs.Cut, isClipboard = true),
+    Copy(TextContextMenuKeys.CopyKey, EditGlyphs.Copy, isClipboard = true),
+    Paste(TextContextMenuKeys.PasteKey, EditGlyphs.Paste, isClipboard = true),
+    SelectAll(TextContextMenuKeys.SelectAllKey, EditGlyphs.SelectAll),
+    Autofill(TextContextMenuKeys.AutofillKey, EditGlyphs.Autofill),
+    Other(key = null, glyph = null),
+}
 
 /**
  * Returns which known action a text context menu item's [key] names.
@@ -167,14 +182,7 @@ internal enum class EditKind { Cut, Copy, Paste, SelectAll, Autofill, Other }
  * @param key The item's key.
  * @return The action, or [EditKind.Other] for one the menu does not know.
  */
-internal fun editKindOf(key: Any): EditKind = when (key) {
-    TextContextMenuKeys.CutKey -> EditKind.Cut
-    TextContextMenuKeys.CopyKey -> EditKind.Copy
-    TextContextMenuKeys.PasteKey -> EditKind.Paste
-    TextContextMenuKeys.SelectAllKey -> EditKind.SelectAll
-    TextContextMenuKeys.AutofillKey -> EditKind.Autofill
-    else -> EditKind.Other
-}
+internal fun editKindOf(key: Any): EditKind = EditKind.entries.firstOrNull { it.key == key } ?: EditKind.Other
 
 /** The text toolbar that asks for the edit menu on glass, which its provider draws. */
 @Stable
@@ -240,33 +248,27 @@ internal class EditLabels(val cut: String, val copy: String, val paste: String, 
 }
 
 /**
- * Draws [actions] on a capsule of glass over [selection], centred on it, above it where the room allows and otherwise
- * below. On a phone the actions that do not fit page behind arrows, as iOS pages its edit menu; on a tablet they stand
- * behind a chevron that expands the capsule into a menu of every action, its clipboard's actions heading it side by
- * side, as iPadOS expands its edit menu.
+ * What an edit menu is drawn with.
  *
- * @param request The menu, which restarts its appearance when it changes.
+ * @property style The material.
+ * @property backdrop The backdrop the glass stands over, or `null` to draw the static material.
+ * @property textStyle The typeface of the actions.
+ * @property reduceMotion Whether motion is reduced.
+ */
+private class EditMenuLook(val style: QuvenGlassStyle, val backdrop: QuvenGlassBackdrop?, val textStyle: TextStyle, val reduceMotion: Boolean)
+
+/**
+ * Draws the edit menu beside a selection: a capsule of the actions, which a chevron expands into a menu on a tablet.
+ *
+ * @param request What asked for the menu; another one starts it again.
  * @param selection The selection's bounds, in the provider's coordinates.
- * @param origin Where the provider stands in the root, which bounds the room above the selection.
- * @param actions The actions, in the order they stand.
- * @param style The material.
- * @param backdrop The backdrop the glass stands over.
- * @param textStyle The typeface of the names.
- * @param reduceMotion Whether motion is reduced.
- * @param onDone Invoked after an action runs.
+ * @param origin The provider's place in the window.
+ * @param actions The actions offered.
+ * @param look What the menu is drawn with.
+ * @param onDone Invoked once an action has run.
  */
 @Composable
-private fun EditMenu(
-    request: Any,
-    selection: Rect,
-    origin: Offset,
-    actions: List<EditAction>,
-    style: QuvenGlassStyle,
-    backdrop: QuvenGlassBackdrop?,
-    textStyle: TextStyle,
-    reduceMotion: Boolean,
-    onDone: () -> Unit,
-) {
+private fun EditMenu(request: Any, selection: Rect, origin: Offset, actions: List<EditAction>, look: EditMenuLook, onDone: () -> Unit) {
     var page by remember(request, actions.size) { mutableIntStateOf(0) }
     var expanded by remember(request) { mutableStateOf(false) }
     val appear = remember(request, expanded) { Animatable(0f) }
@@ -274,9 +276,8 @@ private fun EditMenu(
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
     val metrics = if (with(density) { isTabletWindow(window.width.toFloat(), window.height.toFloat()) }) EditMenuMetrics.Tablet else EditMenuMetrics.Phone
-    val gap = with(density) { MenuGap.toPx() }
-    val margin = with(density) { MenuMargin.roundToPx() }
-    val room = minOf(window.width - margin * 2, with(density) { metrics.maxWidth.roundToPx() })
+    val place = with(density) { EditMenuPlace(selection, origin, window, gap = MenuGap.toPx(), margin = MenuMargin.roundToPx()) }
+    val room = minOf(window.width - place.margin * 2, with(density) { metrics.maxWidth.roundToPx() })
     val hairlines = remember { LaidOut(emptyList<Float>()) }
     val bar = remember(request) { LaidOut(Rect.Zero) }
     val run: (EditAction) -> Unit = { action ->
@@ -289,127 +290,131 @@ private fun EditMenu(
                 Modifier.graphicsLayer {
                     val shown = appear.value
                     alpha = shown
-                    val grown = if (reduceMotion) 1f else AppearScale + (1f - AppearScale) * shown
+                    val grown = if (look.reduceMotion) 1f else AppearScale + (1f - AppearScale) * shown
                     scaleX = grown
                     scaleY = grown
                     // The expanded menu grows out of the chevron at the capsule's end.
                     transformOrigin = if (expanded) TransformOrigin(1f, 0f) else TransformOrigin.Center
                 },
             ) {
-                if (expanded) {
-                    ExpandedEditMenu(actions, style, backdrop, textStyle, reduceMotion, run)
-                } else {
-                    EditMenuBar(actions, metrics, room, page, { page = it }, { expanded = true }, hairlines, style, backdrop, textStyle, reduceMotion, run)
-                }
+                if (expanded) ExpandedEditMenu(actions, look, run) else EditMenuBar(EditMenuPage(actions, metrics, room, page), look, hairlines, { page = it }, { expanded = true }, run)
             }
         },
     ) { measurables, _ ->
-        if (!expanded) {
-            // The menu takes the width its actions need, up to its room, wherever the provider stands.
-            val menu = measurables.single().measure(Constraints(maxHeight = metrics.height.roundToPx()))
-            val above = selection.top - gap - menu.height
-            val top = if (origin.y + above >= 0f) above else selection.bottom + gap
-            val left = (selection.center.x - menu.width / 2f).coerceAtLeast(margin - origin.x)
-            bar.value = Rect(Offset(left, top), Size(menu.width.toFloat(), menu.height.toFloat()))
-            layout(0, 0) { menu.place(IntOffset(left.roundToInt(), top.roundToInt())) }
-        } else {
-            // The expanded menu keeps the capsule's top and end, within the window.
-            val menu = measurables.single().measure(Constraints(maxHeight = (window.height - margin * 2).coerceAtLeast(0)))
-            val from = bar.value
-            val left = (from.right - menu.width).coerceAtLeast(margin - origin.x)
-            val top = from.top.coerceIn(margin - origin.y, (window.height - margin - menu.height - origin.y).coerceAtLeast(margin - origin.y))
-            layout(0, 0) { menu.place(IntOffset(left.roundToInt(), top.roundToInt())) }
-        }
+        // The menu takes the width its actions need, up to its room, wherever the provider stands.
+        val tallest = if (expanded) (window.height - place.margin * 2).coerceAtLeast(0) else metrics.height.roundToPx()
+        val menu = measurables.single().measure(Constraints(maxHeight = tallest))
+        val size = Size(menu.width.toFloat(), menu.height.toFloat())
+        val at = if (expanded) place.expandedFrom(bar.value, size) else place.beside(size).also { bar.value = Rect(it, size) }
+        layout(0, 0) { menu.place(at.round()) }
     }
 }
 
 /**
- * Draws the edit menu's capsule: the actions that fit in [room], parted by hairlines, with arrows to the other pages on a
- * phone or a chevron that expands the menu on a tablet.
+ * Where an edit menu stands.
  *
- * @param actions The actions, in the order they stand.
- * @param metrics The capsule's layout.
- * @param room The widest the capsule may stand, in pixels.
- * @param page The page shown, on a phone.
- * @param onPage Invoked with the page to show.
- * @param onExpand Invoked when the chevron is pressed, on a tablet.
- * @param hairlines Where the hairlines stand, as the last layout placed them.
- * @param style The material.
- * @param backdrop The backdrop the glass stands over.
- * @param textStyle The typeface of the names.
- * @param reduceMotion Whether motion is reduced.
- * @param run Runs an action chosen.
+ * @property selection The selection's bounds, in the provider's coordinates.
+ * @property origin The provider's place in the window.
+ * @property window The window's size.
+ * @property gap The room between the menu and the selection, in pixels.
+ * @property margin The least room between the menu and the window's edges, in pixels.
+ */
+private class EditMenuPlace(val selection: Rect, val origin: Offset, val window: IntSize, val gap: Float, val margin: Int) {
+
+    /**
+     * Returns where the capsule stands: above the selection, or below it without room.
+     *
+     * @param size The capsule's size.
+     * @return Its top left corner, in the provider's coordinates.
+     */
+    fun beside(size: Size): Offset {
+        val above = selection.top - gap - size.height
+        return Offset((selection.center.x - size.width / 2f).coerceAtLeast(margin - origin.x), if (origin.y + above >= 0f) above else selection.bottom + gap)
+    }
+
+    /**
+     * Returns where the expanded menu stands: it keeps the capsule's top and end, within the window.
+     *
+     * @param bar The capsule's bounds.
+     * @param size The menu's size.
+     * @return Its top left corner, in the provider's coordinates.
+     */
+    fun expandedFrom(bar: Rect, size: Size): Offset {
+        val highest = margin - origin.y
+        return Offset((bar.right - size.width).coerceAtLeast(margin - origin.x), bar.top.coerceIn(highest, (window.height - margin - size.height - origin.y).coerceAtLeast(highest)))
+    }
+}
+
+/**
+ * The page of an edit menu's actions a capsule shows.
+ *
+ * @property actions The actions offered.
+ * @property metrics The capsule's layout.
+ * @property room The widest the capsule may stand, in pixels.
+ * @property index The page's number, from 0.
+ */
+private class EditMenuPage(val actions: List<EditAction>, val metrics: EditMenuMetrics, val room: Int, val index: Int) {
+
+    /**
+     * Returns the pieces of the capsule that show, in order, and how many of them a hairline parts from the next.
+     *
+     * @param pieces The actions, then the chevron that expands the menu or the arrows that turn its pages.
+     * @param hairline The width of a hairline, in pixels.
+     * @return The pieces and the number of hairlines.
+     */
+    fun shown(pieces: List<Placeable>, hairline: Int): Pair<List<Placeable>, Int> {
+        val items = pieces.take(actions.size)
+        if (metrics.expands) {
+            val more = pieces.last()
+            val fitting = editMenuFit(items.map { it.width }, room, more.width, hairline)
+            // No hairline parts the last action from the chevron.
+            return items.take(fitting) + listOfNotNull(more.takeIf { fitting < items.size }) to fitting - 1
+        }
+        val (back, next) = pieces.takeLast(2)
+        val pages = editMenuPages(items.map { it.width }, room, back.width, hairline)
+        val page = pages[index.coerceIn(pages.indices)]
+        val row = listOfNotNull(back.takeIf { page.first > 0 }) + items.slice(page) + listOfNotNull(next.takeIf { page.last < items.lastIndex })
+        return row to row.size - 1
+    }
+}
+
+/**
+ * Draws an edit menu's capsule: the actions of a page, parted by hairlines, and what leads to the others.
+ *
+ * @param page The page shown.
+ * @param look What the capsule is drawn with.
+ * @param hairlines Where its hairlines stand, from its layout to its drawing.
+ * @param onPage Turns to a page.
+ * @param onExpand Expands the menu.
+ * @param run Runs an action.
  */
 @Composable
-private fun EditMenuBar(
-    actions: List<EditAction>,
-    metrics: EditMenuMetrics,
-    room: Int,
-    page: Int,
-    onPage: (Int) -> Unit,
-    onExpand: () -> Unit,
-    hairlines: LaidOut<List<Float>>,
-    style: QuvenGlassStyle,
-    backdrop: QuvenGlassBackdrop?,
-    textStyle: TextStyle,
-    reduceMotion: Boolean,
-    run: (EditAction) -> Unit,
-) {
+private fun EditMenuBar(page: EditMenuPage, look: EditMenuLook, hairlines: LaidOut<List<Float>>, onPage: (Int) -> Unit, onExpand: () -> Unit, run: (EditAction) -> Unit) {
+    val metrics = page.metrics
     Layout(
         content = {
-            actions.forEach { action -> EditMenuAction(action.label, metrics, textStyle) { run(action) } }
+            page.actions.forEach { action -> EditMenuAction(action.label, metrics, look.textStyle) { run(action) } }
             if (metrics.expands) {
                 EditMenuMore(metrics, onExpand)
             } else {
-                EditMenuAction(PreviousPage, metrics, textStyle) { onPage(page - 1) }
-                EditMenuAction(NextPage, metrics, textStyle) { onPage(page + 1) }
+                EditMenuAction(PreviousPage, metrics, look.textStyle) { onPage(page.index - 1) }
+                EditMenuAction(NextPage, metrics, look.textStyle) { onPage(page.index + 1) }
             }
         },
         modifier = Modifier
             .height(metrics.height)
-            .liquidGlass(backdrop, style, CircleShape, reduceMotion = reduceMotion)
+            .liquidGlass(look.backdrop, look.style, CircleShape, reduceMotion = look.reduceMotion)
             .drawBehind {
                 val tall = metrics.hairlineHeight.toPx()
-                hairlines.value.forEach { x ->
-                    drawRect(metrics.hairlineColor, Offset(x, (size.height - tall) / 2f), Size(HairlineWidth.toPx(), tall))
-                }
+                hairlines.value.forEach { x -> drawRect(metrics.hairlineColor, Offset(x, (size.height - tall) / 2f), Size(HairlineWidth.toPx(), tall)) }
             },
     ) { measurables, constraints ->
         val tall = constraints.maxHeight
-        val placeables = measurables.map { it.measure(Constraints(minHeight = tall, maxHeight = tall)) }
         val hairline = HairlineWidth.roundToPx()
-        val row: List<Placeable>
-        val parted: Int
-        if (metrics.expands) {
-            val items = placeables.dropLast(1)
-            val more = placeables.last()
-            val shown = editMenuFit(items.map { it.width }, room, more.width, hairline)
-            row = items.take(shown) + if (shown < items.size) listOf(more) else emptyList()
-            // No hairline parts the last action from the chevron.
-            parted = shown - 1
-        } else {
-            val items = placeables.dropLast(2)
-            val back = placeables[placeables.size - 2]
-            val next = placeables.last()
-            val pages = editMenuPages(items.map { it.width }, room, back.width, hairline)
-            val shown = pages[page.coerceIn(pages.indices)]
-            row = buildList {
-                if (shown.first > 0) add(back)
-                shown.forEach { add(items[it]) }
-                if (shown.last < items.lastIndex) add(next)
-            }
-            parted = row.size - 1
-        }
-        val starts = row.runningFold(0) { x, piece -> x + piece.width + hairline }
+        val (row, parted) = page.shown(measurables.map { it.measure(Constraints(minHeight = tall, maxHeight = tall)) }, hairline)
+        val starts = row.indices.runningFold(0) { x, index -> x + row[index].width + if (index < parted) hairline else 0 }
         hairlines.value = (1..parted).map { (starts[it] - hairline).toFloat() }
-        val width = row.sumOf { it.width } + hairline * parted
-        layout(width, tall) {
-            var x = 0
-            row.forEachIndexed { index, piece ->
-                piece.place(x, 0)
-                x += piece.width + if (index < parted) hairline else 0
-            }
-        }
+        layout(starts.last(), tall) { row.forEachIndexed { index, piece -> piece.place(starts[index], 0) } }
     }
 }
 
@@ -418,27 +423,21 @@ private fun EditMenuBar(
  * others one under another, each with its glyph where it has one.
  *
  * @param actions The actions, in the order they stand.
- * @param style The material.
- * @param backdrop The backdrop the glass stands over.
- * @param textStyle The typeface of the names.
- * @param reduceMotion Whether motion is reduced.
+ * @param look What the menu is drawn with.
  * @param run Runs an action chosen.
  */
 @Composable
 private fun ExpandedEditMenu(
     actions: List<EditAction>,
-    style: QuvenGlassStyle,
-    backdrop: QuvenGlassBackdrop?,
-    textStyle: TextStyle,
-    reduceMotion: Boolean,
+    look: EditMenuLook,
     run: (EditAction) -> Unit,
 ) {
     val metrics = QuvenGlassMenuMetrics.Tablet
-    val clipboard = actions.filter { it.kind in ClipboardKinds }
+    val clipboard = actions.filter { it.kind.isClipboard }
     val others = actions - clipboard.toSet()
     val palette = clipboard.mapNotNull { action -> editGlyph(action)?.let { glyph -> PaletteAction(action.label, glyph) { run(action) } } }
-    Box(Modifier.liquidGlass(backdrop, remember(style) { style.forMenus() }, RoundedCornerShape(metrics.cornerRadius), reduceMotion = reduceMotion)) {
-        QuvenGlassMenu(metrics = metrics, textStyle = textStyle) {
+    Box(Modifier.liquidGlass(look.backdrop, remember(look) { look.style.forMenus() }, RoundedCornerShape(metrics.cornerRadius), reduceMotion = look.reduceMotion)) {
+        QuvenGlassMenu(metrics = metrics, textStyle = look.textStyle) {
             if (palette.isNotEmpty()) MenuPalette(palette)
             if (palette.isNotEmpty() && others.isNotEmpty()) QuvenGlassMenuDivider()
             others.forEach { action -> QuvenGlassMenuItem(action.label, onClick = { run(action) }, icon = editGlyph(action)) }
@@ -453,14 +452,7 @@ private fun ExpandedEditMenu(
  * @return The glyph, or `null` for an action the menu does not know.
  */
 @Composable
-private fun editGlyph(action: EditAction): Painter? = when (action.kind) {
-    EditKind.Cut -> rememberVectorPainter(EditGlyphs.Cut)
-    EditKind.Copy -> rememberVectorPainter(EditGlyphs.Copy)
-    EditKind.Paste -> rememberVectorPainter(EditGlyphs.Paste)
-    EditKind.SelectAll -> rememberVectorPainter(EditGlyphs.SelectAll)
-    EditKind.Autofill -> rememberVectorPainter(EditGlyphs.Autofill)
-    EditKind.Other -> null
-}
+private fun editGlyph(action: EditAction): Painter? = action.kind.glyph?.let { rememberVectorPainter(it) }
 
 /**
  * Draws the chevron at the end of a tablet's edit menu, in a circle within the capsule's end, that expands the menu.
@@ -630,4 +622,3 @@ private const val AppearScale = 0.9f
 // Measured on the system's edit menu on an iPad: the chevron's circle within the capsule's end, white at 6%.
 private val MoreDiameter: Dp = 36.dp
 private val MoreFill = Color(0x0FFFFFFF)
-private val ClipboardKinds = setOf(EditKind.Cut, EditKind.Copy, EditKind.Paste)

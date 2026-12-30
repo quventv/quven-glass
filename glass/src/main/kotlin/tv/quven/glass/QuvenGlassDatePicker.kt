@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -82,6 +81,7 @@ public fun QuvenGlassDatePicker(
     val first = WeekFields.of(locale).firstDayOfWeek
     val words = CalendarText.merge(textStyle)
     BoxWithConstraints(modifier.widthIn(max = CalendarMaxWidth).padding(top = CalendarTop, bottom = CalendarFoot)) {
+        val look = remember(accent, words, locale) { DayLook(accent, words, locale) }
         // A day stands in a square cell as wide as a seventh of the calendar, so it shrinks with the room it is given.
         val cell = (maxWidth - CalendarSide * 2) / DaysOfWeek
         Column {
@@ -115,7 +115,7 @@ public fun QuvenGlassDatePicker(
                 Row(Modifier.fillMaxWidth().padding(end = CalendarSide * 2)) {
                     week.forEach { day ->
                         Box(Modifier.weight(1f).height(cell), contentAlignment = Alignment.Center) {
-                            if (day != null) Day(day, day == selected, day == today, day in range, accent, words, locale, min(cell - 3.dp, DaySize)) { onSelect(day) }
+                            if (day != null) Day(day, DayStanding(chosen = day == selected, today = day == today, offered = day in range), look, Modifier.size(min(cell - 3.dp, DaySize))) { onSelect(day) }
                         }
                     }
                 }
@@ -148,34 +148,58 @@ private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, locale:
     }
 }
 
-@Composable
-private fun Day(day: LocalDate, chosen: Boolean, today: Boolean, enabled: Boolean, accent: Color, words: TextStyle, locale: Locale, diameter: Dp, onClick: () -> Unit) {
-    val spoken = remember(day, locale) { day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)) }
-    val fill = when {
-        chosen -> Color.White
-        today -> accent.copy(alpha = TodayShare)
+/**
+ * How a day stands in the calendar.
+ *
+ * @property chosen Whether it is the day chosen.
+ * @property today Whether it is today.
+ * @property offered Whether it can be chosen.
+ */
+private class DayStanding(val chosen: Boolean, val today: Boolean, val offered: Boolean)
+
+/**
+ * What a calendar's days are drawn with.
+ *
+ * @property accent The colour of today.
+ * @property words The typeface and colour of the numbers.
+ * @property locale The language the days are read out in.
+ */
+private class DayLook(val accent: Color, val words: TextStyle, val locale: Locale) {
+
+    /** Returns the colour of the circle under a day. */
+    fun fillOf(day: DayStanding): Color = when {
+        day.chosen -> Color.White
+        day.today -> accent.copy(alpha = TodayShare)
         else -> Color.Transparent
     }
-    val ink = when {
-        chosen -> Color.Black
-        !enabled -> words.color.copy(alpha = DisabledShare)
-        today -> accent
+
+    /** Returns the colour of a day's number. */
+    fun inkOf(day: DayStanding): Color = when {
+        day.chosen -> Color.Black
+        !day.offered -> words.color.copy(alpha = DisabledShare)
+        day.today -> accent
         else -> words.color
     }
+}
+
+/** Draws a day's number on its circle. */
+@Composable
+private fun Day(date: LocalDate, standing: DayStanding, look: DayLook, modifier: Modifier, onClick: () -> Unit) {
+    val spoken = remember(date, look) { date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(look.locale)) }
     Box(
-        Modifier
-            .size(diameter)
+        modifier
             .clip(CircleShape)
-            .background(fill)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(look.fillOf(standing))
+            .clickable(enabled = standing.offered, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = spoken
-                selected = chosen
-                if (!enabled) disabled()
+                selected = standing.chosen
+                if (!standing.offered) disabled()
             },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(day.dayOfMonth.toString(), style = words.copy(color = ink, fontSize = DayText, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal))
+        val weight = if (standing.chosen) FontWeight.SemiBold else FontWeight.Normal
+        BasicText(date.dayOfMonth.toString(), style = look.words.copy(color = look.inkOf(standing), fontSize = DayText, fontWeight = weight))
     }
 }
 

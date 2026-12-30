@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -114,92 +116,116 @@ internal fun GlassSlider(
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val currentValue by rememberUpdatedState(value)
-    val currentChange by rememberUpdatedState(onValueChange)
-    val currentFinished by rememberUpdatedState(onValueChangeFinished)
     val motion = remember { SliderThumbMotion() }
     val lifted = liquid && !reduceMotion && motion.isHeld
     LaunchedEffect(lifted) { motion.lens.follow(lifted) }
-    // A key press or an accessibility action moves the thumb at once, as a finished change.
-    val moveTo: (Float) -> Unit = { target ->
-        val next = scale.snap(target)
-        if (next != currentValue) {
-            currentChange(next)
-            currentFinished?.invoke()
-        }
-    }
-
+    val currentValue by rememberUpdatedState(value)
+    val currentChange by rememberUpdatedState(onValueChange)
+    val currentFinished by rememberUpdatedState(onValueChangeFinished)
+    val handle = remember(scale) { SliderHandle(scale, { currentValue }, { currentChange(it) }, { currentFinished?.invoke() }) }
     Box(
         modifier
             .fillMaxWidth()
             .height(SliderHeight)
-            .semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(value, scale.range, scale.steps)
-                if (!enabled) disabled()
-                setProgress { target ->
-                    moveTo(target)
-                    true
-                }
-            }
+            .sliderValue(value, handle, enabled)
             .focusable(enabled, interactions)
-            .onKeyEvent { event ->
-                val direction = when (event.key) {
-                    Key.DirectionRight -> if (rtl) -1 else 1
-                    Key.DirectionLeft -> if (rtl) 1 else -1
-                    else -> 0
-                }
-                if (!enabled || direction == 0) return@onKeyEvent false
-                if (event.type == KeyEventType.KeyDown) moveTo(currentValue + direction * scale.keyStep)
-                true
-            }
-            .pointerInput(enabled, rtl, scale) {
-                if (!enabled) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val travel = size.width - GlassLensThumb.Control.thumb.width.toPx()
-                    val centre = GlassLensThumb.Control.thumb.width.toPx() / 2f + travel * scale.shareOf(currentValue)
-                    val along = if (rtl) size.width - down.position.x else down.position.x
-                    if (abs(along - centre) > ThumbReach.toPx() / 2f) return@awaitEachGesture
-                    motion.hold(scale.shareOf(currentValue))
-                    try {
-                        // Past the slop the thumb catches up with the finger, which it follows from then on.
-                        val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
-                            change.consume()
-                            val moved = change.position.x - down.position.x
-                            currentChange(scale.valueAt(motion.dragBy((if (rtl) -moved else moved) / travel)))
-                        } ?: return@awaitEachGesture
-                        horizontalDrag(start.id) { change ->
-                            val dx = change.positionChange().x
-                            change.consume()
-                            currentChange(scale.valueAt(motion.dragBy((if (rtl) -dx else dx) / travel)))
-                        }
-                        currentFinished?.invoke()
-                    } finally {
-                        motion.release()
-                    }
-                }
-            }
+            .sliderKeys(handle, enabled, rtl)
+            .sliderDrag(handle, motion, enabled, rtl)
             .dimmedUnless(enabled),
     ) {
         LensTrack(
             thumb = GlassLensThumb.Control,
             lift = { motion.lens.value },
-            centre = { size ->
-                val width = GlassLensThumb.Control.thumb.width.toPx()
-                val along = width / 2f + (size.width - width) * scale.shareOf(value)
-                Offset(if (rtl) size.width - along else along, size.height / 2f)
-            },
+            centre = { size -> Offset(sliderThumbCentre(size.width.toFloat(), scale.shareOf(value), rtl), size.height / 2f) },
             liquid = liquid,
-        ) {
-            val height = SliderTrackHeight.toPx()
-            val top = (size.height - height) / 2f
-            val thumbWidth = GlassLensThumb.Control.thumb.width.toPx()
-            val filled = thumbWidth / 2f + (size.width - thumbWidth) * scale.shareOf(value)
-            val radius = CornerRadius(height / 2f)
-            drawRoundRect(inactiveColor, Offset(0f, top), Size(size.width, height), radius)
-            drawRoundRect(activeColor, Offset(if (rtl) size.width - filled else 0f, top), Size(filled, height), radius)
+        ) { drawSliderTrack(sliderThumbCentre(size.width, scale.shareOf(value), rtl), activeColor, inactiveColor, rtl) }
+    }
+}
+
+/**
+ * What moves a slider's value, whichever hand is on it.
+ *
+ * @property scale The values the slider spans.
+ * @property value Reads the value it stands at.
+ * @property change Changes it.
+ * @property finish Says that a change is over.
+ */
+private class SliderHandle(val scale: SliderScale, val value: () -> Float, val change: (Float) -> Unit, val finish: () -> Unit) {
+
+    /**
+     * Moves the thumb to [target] at once, as a finished change: a key press or an accessibility action.
+     *
+     * @param target The value asked for.
+     */
+    fun moveTo(target: Float) {
+        val next = scale.snap(target)
+        if (next == value()) return
+        change(next)
+        finish()
+    }
+}
+
+private fun Modifier.sliderValue(value: Float, handle: SliderHandle, enabled: Boolean): Modifier = semantics {
+    progressBarRangeInfo = ProgressBarRangeInfo(value, handle.scale.range, handle.scale.steps)
+    if (!enabled) disabled()
+    setProgress { target ->
+        handle.moveTo(target)
+        true
+    }
+}
+
+private fun Modifier.sliderKeys(handle: SliderHandle, enabled: Boolean, rtl: Boolean): Modifier = onKeyEvent { event ->
+    val direction = when (event.key) {
+        Key.DirectionRight -> if (rtl) -1 else 1
+        Key.DirectionLeft -> if (rtl) 1 else -1
+        else -> 0
+    }
+    if (!enabled || direction == 0) return@onKeyEvent false
+    if (event.type == KeyEventType.KeyDown) handle.moveTo(handle.value() + direction * handle.scale.keyStep)
+    true
+}
+
+// Only a drag that starts on the thumb moves it.
+private fun Modifier.sliderDrag(handle: SliderHandle, motion: SliderThumbMotion, enabled: Boolean, rtl: Boolean): Modifier = pointerInput(handle, enabled, rtl) {
+    if (!enabled) return@pointerInput
+    val scale = handle.scale
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val travel = size.width - GlassLensThumb.Control.thumb.width.toPx()
+        if (abs(down.position.x - sliderThumbCentre(size.width.toFloat(), scale.shareOf(handle.value()), rtl)) > ThumbReach.toPx() / 2f) return@awaitEachGesture
+        val carry: (Float) -> Unit = { by -> handle.change(scale.valueAt(motion.dragBy((if (rtl) -by else by) / travel))) }
+        motion.hold(scale.shareOf(handle.value()))
+        try {
+            // Past the slop the thumb catches up with the finger, which it follows from then on.
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                change.consume()
+                carry(change.position.x - down.position.x)
+            } ?: return@awaitEachGesture
+            horizontalDrag(start.id) { change ->
+                val by = change.positionChange().x
+                change.consume()
+                carry(by)
+            }
+            handle.finish()
+        } finally {
+            motion.release()
         }
     }
+}
+
+// Where the thumb's middle stands across a slider [width] pixels wide.
+private fun Density.sliderThumbCentre(width: Float, share: Float, rtl: Boolean): Float {
+    val thumb = GlassLensThumb.Control.thumb.width.toPx()
+    val along = thumb / 2f + (width - thumb) * share
+    return if (rtl) width - along else along
+}
+
+private fun DrawScope.drawSliderTrack(thumb: Float, activeColor: Color, inactiveColor: Color, rtl: Boolean) {
+    val height = SliderTrackHeight.toPx()
+    val top = (size.height - height) / 2f
+    val radius = CornerRadius(height / 2f)
+    drawRoundRect(inactiveColor, Offset(0f, top), Size(size.width, height), radius)
+    drawRoundRect(activeColor, Offset(if (rtl) thumb else 0f, top), Size(if (rtl) size.width - thumb else thumb, height), radius)
 }
 
 /**

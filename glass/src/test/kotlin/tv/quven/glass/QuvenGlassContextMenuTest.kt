@@ -2,13 +2,10 @@ package tv.quven.glass
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -159,19 +156,13 @@ class QuvenGlassContextMenuTest {
     }
 
     private fun render(top: Float, preview: Boolean = false) {
-        val host = QuvenGlassMenuHostState()
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f), LocalQuvenGlassMenuHost provides host) {
-                Box(Modifier.fillMaxSize()) {
-                    QuvenGlassContextMenuBox(
-                        menu = { QuvenGlassMenuItem("Play", { chosen++ }) },
-                        onClick = { presses++ },
-                        modifier = Modifier.offset(300.dp, top.dp).size(170.dp, 255.dp).testTag(CardTag),
-                        preview = if (preview) ({ Box(Modifier.size(272.dp, 408.dp)) { BasicText(PreviewText) } }) else null,
-                    ) {}
-                    QuvenGlassMenuHost(host, backdrop = null, metrics = QuvenGlassMenuMetrics.Tablet)
-                }
-            }
+        compose.setMenuContent {
+            QuvenGlassContextMenuBox(
+                menu = { QuvenGlassMenuItem("Play", { chosen++ }) },
+                onClick = { presses++ },
+                modifier = Modifier.offset(300.dp, top.dp).size(170.dp, 255.dp).testTag(CardTag),
+                preview = if (preview) ({ Box(Modifier.size(272.dp, 408.dp)) { BasicText(PreviewText) } }) else null,
+            ) {}
         }
         compose.waitForIdle()
     }

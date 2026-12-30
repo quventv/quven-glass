@@ -13,7 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,7 +28,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.constrainHeight
@@ -98,87 +102,128 @@ public fun QuvenGlassSearchMorph(
     accessory: (@Composable RowScope.() -> Unit)? = null,
     appearance: QuvenGlassAppearance? = null,
 ) {
-    val spec = if (reduceMotion) tween<Float>(ReducedMotionFadeMillis) else BarMorphSpring
-    val progress = remember { Animatable(if (searching) 1f else 0f) }
-    LaunchedEffect(searching, reduceMotion) { progress.animateTo(if (searching) 1f else 0f, spec) }
-    // A search opened from the minimized bar opens from its folded circle, and ends on the whole bar.
-    val shrinking = minimized && !searching
-    val shrink = remember { Animatable(if (shrinking) 1f else 0f) }
-    LaunchedEffect(shrinking, reduceMotion) {
-        if (searching) shrink.snapTo(0f) else shrink.animateTo(if (shrinking) 1f else 0f, spec)
-    }
+    val motion = rememberSearchBarMotion(searching, minimized && !searching, reduceMotion)
     val density = LocalDensity.current
-    val foldedAtStart = remember(searching) { searching && shrink.value > FoldedShare }
-    val frame = remember(searching, shrinking, foldedAtStart, tabsWidth, height, gap, density) {
-        val sizes = with(density) { SearchMorphSizes(tabsWidth.toPx(), height.toPx(), gap.toPx(), BarSinkInset.toPx(), NearGap.toPx()) }
-        return@remember {
-            if (searching || progress.value > 0f) {
-                searchMorphFrame(progress.value, opening = searching, sizes, foldedAtStart)
-            } else {
-                minimizedBarFrame(shrink.value, minimizing = shrinking, sizes)
-            }
-        }
+    val sizes = remember(tabsWidth, height, gap, density) {
+        with(density) { SearchMorphSizes(tabsWidth.toPx(), height.toPx(), gap.toPx(), BarSinkInset.toPx(), NearGap.toPx()) }
     }
+    val frame = { motion.frame(sizes) }
     val item = remember(style) { style.forBarItems() }
     val bar = remember(style) { style.forTabBarContainers() }
-    val gaps = with(density) { AccessoryGaps(AccessoryGap.toPx(), AccessoryInlineGap.toPx()) }
-    Layout(
-        {
-            QuvenGlassContainer(style = bar, spacing = JoinSpacing, backdrop = backdrop) {
-                SearchMorphLayout(frame) {
-                    FoldingTabs(
-                        atRest = progress.value == 0f && !searching && shrink.value == 0f && !shrinking,
-                        onPress = if (searching || progress.value > 0f) onEndSearch else onExpand,
-                        material = item,
-                        backdrop = backdrop,
-                        reduceMotion = reduceMotion,
-                        fold = { frame().fold },
-                        progress = { if (foldedAtStart) 1f else max(progress.value, shrink.value) },
-                        heldCentre = heldCentre,
-                        tabs = tabs,
-                        tabsFace = tabsFace,
-                        heldGlyph = heldGlyph,
-                        appearance = appearance,
-                    )
-                    BarItemButton(onSearch, item, backdrop, reduceMotion, searchModifier, appearance) {
-                        Row(Modifier.fillMaxSize().clip(CircleShape).startPaddingFromHeight(GlyphRoom), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(GlyphRoom), contentAlignment = Alignment.Center, content = searchGlyph)
-                            // At rest the field is not there to take the press, which opens the search instead.
-                            if (searching || progress.value > 0f) {
-                                Row(
-                                    Modifier.padding(start = GlyphGap).graphicsLayer { alpha = frame().fieldAlpha },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    content = field,
-                                )
-                            }
-                        }
-                    }
+    BarWithAccessory(
+        // The accessory comes down between the folded tabs and the sunken Search circle.
+        BarAccessory(style, backdrop, reduceMotion, endReserve = height - BarSinkInset * 2 + AccessoryInlineGap, content = accessory),
+        height,
+        // Only while the bar minimizes; a search keeps it above the bar.
+        minimized = { motion.shrink.value },
+        modifier,
+    ) {
+        QuvenGlassContainer(style = bar, spacing = JoinSpacing, backdrop = backdrop) {
+            SearchMorphLayout(frame) {
+                FoldingTabs(
+                    atRest = motion.isAtRest,
+                    onPress = if (motion.isSearch) onEndSearch else onExpand,
+                    material = item,
+                    backdrop = backdrop,
+                    reduceMotion = reduceMotion,
+                    fold = { frame().fold },
+                    progress = { motion.folded },
+                    heldCentre = heldCentre,
+                    tabs = tabs,
+                    tabsFace = tabsFace,
+                    heldGlyph = heldGlyph,
+                    appearance = appearance,
+                )
+                BarItemButton(onSearch, item, backdrop, reduceMotion, searchModifier, appearance) {
+                    // At rest the field is not there to take the press, which opens the search instead.
+                    SearchCapsule(searchGlyph, field.takeIf { motion.isSearch }) { frame().fieldAlpha }
                 }
             }
-            if (accessory != null) {
-                Row(
-                    Modifier.liquidGlass(backdrop, style, CircleShape, reduceMotion = reduceMotion),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = accessory,
-                )
-            }
-        },
-        modifier,
-    ) { measurables, constraints ->
-        val bar = measurables[0].measure(Constraints())
-        val inset = BarSinkInset.toPx()
-        val tall = height.toPx() - inset * 2f
-        val above = if (measurables.size > 1) tall + gaps.above else 0f
-        // The accessory comes down only while the bar minimizes; a search keeps it above the bar.
-        val strip = measurables.getOrNull(1)?.let { child ->
-            val rect = accessoryRect(shrink.value, bar.width.toFloat(), height.toPx(), inset, gaps, endReserve = tall + gaps.inline)
-            child.measure(fixed(rect.width, rect.height)) to rect
-        }
-        layout(constraints.constrainWidth(bar.width), constraints.constrainHeight((above + bar.height).roundToInt())) {
-            bar.placeRelative(0, above.roundToInt())
-            strip?.let { (placeable, rect) -> placeable.placeRelative(rect.left.roundToInt(), rect.top.roundToInt()) }
         }
     }
+}
+
+/** Draws the Search glyph where its circle's middle is, and after it the field the circle opens into, or nothing. */
+@Composable
+private fun SearchCapsule(glyph: @Composable BoxScope.() -> Unit, field: (@Composable RowScope.() -> Unit)?, fieldAlpha: () -> Float) {
+    Row(Modifier.fillMaxSize().clip(CircleShape).startPaddingFromHeight(GlyphRoom), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(GlyphRoom), contentAlignment = Alignment.Center, content = glyph)
+        if (field != null) {
+            Row(
+                Modifier.padding(start = GlyphGap).graphicsLayer { alpha = fieldAlpha() },
+                verticalAlignment = Alignment.CenterVertically,
+                content = field,
+            )
+        }
+    }
+}
+
+/**
+ * How far a bar has turned into a search field and how far it has minimized.
+ *
+ * @param searching Whether it starts as a field.
+ * @param shrinking Whether it starts minimized.
+ */
+@Stable
+private class SearchBarMotion(searching: Boolean, shrinking: Boolean) {
+
+    /** Gets how far the bar has turned into the field. */
+    val progress = Animatable(if (searching) 1f else 0f)
+
+    /** Gets how far the bar has minimized. */
+    val shrink = Animatable(if (shrinking) 1f else 0f)
+
+    private var searching by mutableStateOf(searching)
+    private var shrinking by mutableStateOf(shrinking)
+
+    // A search opened from the minimized bar opens from its folded circle, and ends on the whole bar.
+    private var foldedAtStart by mutableStateOf(false)
+
+    // Derived, so what reads them composes as they change and never on the way.
+
+    /** Gets a value indicating whether the bar is a search field, or on its way to or from one. */
+    val isSearch: Boolean by derivedStateOf { this.searching || progress.value > 0f }
+
+    /** Gets a value indicating whether the bar is its tabs and Search beside them, still. */
+    val isAtRest: Boolean by derivedStateOf { !isSearch && shrink.value == 0f && !this.shrinking }
+
+    /** Gets how far the tabs have folded. */
+    val folded: Float
+        get() = if (foldedAtStart) 1f else max(progress.value, shrink.value)
+
+    /**
+     * Turns the bar to what it is asked to be.
+     *
+     * @param searching Whether it is a search field.
+     * @param shrinking Whether it is minimized.
+     */
+    fun turn(searching: Boolean, shrinking: Boolean) {
+        if (searching != this.searching) foldedAtStart = searching && shrink.value > FoldedShare
+        this.searching = searching
+        this.shrinking = shrinking
+    }
+
+    /**
+     * Returns the bar at this frame.
+     *
+     * @param sizes The sizes it is laid out from.
+     * @return The frame.
+     */
+    fun frame(sizes: SearchMorphSizes): SearchMorphFrame =
+        if (isSearch) searchMorphFrame(progress.value, opening = searching, sizes, foldedAtStart)
+        else minimizedBarFrame(shrink.value, minimizing = shrinking, sizes)
+}
+
+@Composable
+private fun rememberSearchBarMotion(searching: Boolean, shrinking: Boolean, reduceMotion: Boolean): SearchBarMotion {
+    val motion = remember { SearchBarMotion(searching, shrinking) }
+    val spec = if (reduceMotion) tween<Float>(ReducedMotionFadeMillis) else BarMorphSpring
+    motion.turn(searching, shrinking)
+    LaunchedEffect(searching, reduceMotion) { motion.progress.animateTo(if (searching) 1f else 0f, spec) }
+    LaunchedEffect(shrinking, reduceMotion) {
+        if (searching) motion.shrink.snapTo(0f) else motion.shrink.animateTo(if (shrinking) 1f else 0f, spec)
+    }
+    return motion
 }
 
 /**

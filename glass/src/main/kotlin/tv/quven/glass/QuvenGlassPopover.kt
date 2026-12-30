@@ -45,7 +45,6 @@ private class PopoverOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) 
 
     @Composable
     override fun Draw(stage: OpeningStage) {
-        val look = stage.look
         val control = stage.controlOf(morph)
         ArrivingPanel(
             state = morph,
@@ -54,10 +53,7 @@ private class PopoverOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) 
             anchor = control,
             placement = placement.heldBetween(stage.roomTop, stage.roomBottom),
             modifier = Modifier.fillMaxSize(),
-            style = look.style,
-            cornerRadius = look.metrics.cornerRadius,
-            backdrop = look.backdrop,
-            reduceMotion = look.reduceMotion,
+            glass = stage.look.glass,
         ) {
             Column(stage.panel.heightIn(max = stage.panelHeight()), content = content)
         }

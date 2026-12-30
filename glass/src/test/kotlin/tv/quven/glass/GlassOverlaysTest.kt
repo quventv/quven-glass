@@ -6,17 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import org.junit.Assert.assertEquals
@@ -40,16 +37,14 @@ class GlassOverlaysTest {
     fun aSourceOverAnother_recordsBoth_andDrawsItselfAlone() {
         val page = QuvenGlassBackdrop()
         val together = QuvenGlassBackdrop()
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                Box(Modifier.size(100.dp)) {
-                    Box(Modifier.size(40.dp).quvenGlassSource(page).background(Color.Red))
-                    // Drawn over the page and no part of it, as a bar of glass is.
-                    Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green)) {
-                        Box(Modifier.size(40.dp).quvenGlassSource(together, beneath = listOf(page))) { Box(Modifier.size(20.dp).background(Color.Blue)) }
-                    }
-                    Box(Modifier.offset(x = 60.dp).testTag(Recorded).size(40.dp).drawBehind { together.layer?.let { drawLayer(it) } })
+        compose.setGlassContent {
+            Box(Modifier.size(100.dp)) {
+                Box(Modifier.size(40.dp).quvenGlassSource(page).background(Color.Red))
+                // Drawn over the page and no part of it, as a bar of glass is.
+                Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green)) {
+                    Box(Modifier.size(40.dp).quvenGlassSource(together, beneath = listOf(page))) { Box(Modifier.size(20.dp).background(Color.Blue)) }
                 }
+                Box(Modifier.offset(x = 60.dp).testTag(Recorded).size(40.dp).drawBehind { together.layer?.let { drawLayer(it) } })
             }
         }
 
@@ -59,13 +54,11 @@ class GlassOverlaysTest {
     @Test
     fun whatLiesBeneathASource_isNotDrawnAgain() {
         val page = QuvenGlassBackdrop()
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                Box {
-                    Box(Modifier.size(40.dp).quvenGlassSource(page).background(Color.Red))
-                    Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green).quvenGlassSource(QuvenGlassBackdrop(), beneath = listOf(page))) {
-                        Box(Modifier.size(20.dp).background(Color.Blue))
-                    }
+        compose.setGlassContent {
+            Box {
+                Box(Modifier.size(40.dp).quvenGlassSource(page).background(Color.Red))
+                Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green).quvenGlassSource(QuvenGlassBackdrop(), beneath = listOf(page))) {
+                    Box(Modifier.size(20.dp).background(Color.Blue))
                 }
             }
         }
@@ -75,11 +68,9 @@ class GlassOverlaysTest {
 
     @Test
     fun ink_isAddedToHalfOfWhatLiesUnderIt() {
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                Box(Modifier.testTag(Screen).size(40.dp).background(Color(0f, 0f, 0.8f))) {
-                    Box(Modifier.size(20.dp).quvenGlassInk().background(Color(0.6f, 0f, 0f)))
-                }
+        compose.setGlassContent {
+            Box(Modifier.testTag(Screen).size(40.dp).background(Color(0f, 0f, 0.8f))) {
+                Box(Modifier.size(20.dp).quvenGlassInk().background(Color(0.6f, 0f, 0f)))
             }
         }
 

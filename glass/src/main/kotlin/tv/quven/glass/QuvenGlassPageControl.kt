@@ -101,20 +101,15 @@ private val DotGap = 10.33.dp
 private val PageControlContainer = Color(red = 49, green = 49, blue = 49).copy(alpha = 0.63f)
 
 /** What the system draws under the dots: no glass but what lies within its own bounds, blurred and held low, without a rim, a lens or a shadow. */
-private val ContainerMaterial: QuvenGlassStyle = QuvenGlassTone(lift = 0.124f, depth = 0f, gain = 0.348f, saturation = 0.585f).let { tone ->
-    QuvenGlassStyle(
-        ground = PageControlContainer,
-        trackTop = Color.Transparent,
-        trackBottom = Color.Transparent,
-        rimTop = Color.Transparent,
-        rimBottom = Color.Transparent,
-        thinTone = tone,
-        thickTone = tone,
-        largeTone = tone,
-        lens = QuvenGlassLens(reach = 0.dp),
-        specular = 0f,
-        shadow = Color.Transparent,
-            blursWithin = true,
-    ).withBlur(32.dp)
-}
+private val ContainerMaterial: QuvenGlassStyle = QuvenGlassStyle(
+    ground = PageControlContainer,
+    trackTop = Color.Transparent,
+    trackBottom = Color.Transparent,
+    rimTop = Color.Transparent,
+    rimBottom = Color.Transparent,
+    lens = QuvenGlassLens(reach = 0.dp),
+    specular = 0f,
+    shadow = Color.Transparent,
+    blursWithin = true,
+).withTone(QuvenGlassTone(lift = 0.124f, depth = 0f, gain = 0.348f, saturation = 0.585f)).withBlur(32.dp)
 private val DotColor = Color.White.copy(alpha = 0.25f)

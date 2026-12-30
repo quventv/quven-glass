@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -19,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -79,13 +76,11 @@ class GlassPressThroughTest {
     fun aPressOnInteractiveGlass_reachesTheContentUnderIt_whoseSourceFollowsTheFinger() {
         var contentPresses = 0
         lateinit var backdrop: QuvenGlassBackdrop
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                backdrop = rememberQuvenGlassBackdrop()
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().clickable { contentPresses++ }.quvenGlassSource(backdrop))
-                    Box(Modifier.size(200.dp).quvenLiquidGlass(backdrop, QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(20.dp)))
-                }
+        compose.setGlassContent {
+            backdrop = rememberQuvenGlassBackdrop()
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().clickable { contentPresses++ }.quvenGlassSource(backdrop))
+                Box(Modifier.size(200.dp).quvenLiquidGlass(backdrop, QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(20.dp)))
             }
         }
 
@@ -100,15 +95,13 @@ class GlassPressThroughTest {
     }
 
     private fun render(style: QuvenGlassStyle) {
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                val backdrop = rememberQuvenGlassBackdrop()
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().background(Color.Red).quvenGlassSource(backdrop))
-                    Box(Modifier.fillMaxSize().clickable { scrimPresses++ })
-                    Box(Modifier.size(200.dp).quvenLiquidGlass(backdrop, style, RoundedCornerShape(20.dp))) {
-                        Box(Modifier.size(100.dp).testTag(RowTag).clickable { rowPresses++ })
-                    }
+        compose.setGlassContent {
+            val backdrop = rememberQuvenGlassBackdrop()
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(Color.Red).quvenGlassSource(backdrop))
+                Box(Modifier.fillMaxSize().clickable { scrimPresses++ })
+                Box(Modifier.size(200.dp).quvenLiquidGlass(backdrop, style, RoundedCornerShape(20.dp))) {
+                    Box(Modifier.size(100.dp).testTag(RowTag).clickable { rowPresses++ })
                 }
             }
         }

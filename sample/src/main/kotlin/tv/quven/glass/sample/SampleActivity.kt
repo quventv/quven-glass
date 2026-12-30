@@ -9,7 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tv.quven.glass.LocalQuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassMenu
@@ -116,8 +117,6 @@ private fun SampleScreen(launch: SampleLaunch) {
     val tuning = remember { SampleTuning().apply { barGap = launch.gap; style = launch.style; liquid = launch.liquid } }
     val backdrop = rememberQuvenGlassBackdrop()
     var tab by remember { mutableIntStateOf(launch.tab) }
-    var density by remember { mutableIntStateOf(1) }
-    var panelOpen by remember { mutableStateOf(launch.panelOpen) }
     Box(Modifier.fillMaxSize().background(SampleColors.Ground)) {
         SampleBackdropContent(
             Modifier
@@ -127,55 +126,69 @@ private fun SampleScreen(launch: SampleLaunch) {
             scroll = launch.scroll,
         )
         CompositionLocalProvider(LocalQuvenGlassBackdrop provides backdrop.takeIf { tuning.liquid }) {
-            val morph = rememberQuvenGlassMorphState()
-            var gear by remember { mutableStateOf(Rect.Zero) }
-            Row(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SampleGlassButton(
-                    onClick = { panelOpen = true },
-                    tuning = tuning,
-                    modifier = Modifier.onGloballyPositioned { gear = it.boundsInRoot() },
-                    diameter = ButtonSide,
-                    shown = !morph.isShown,
-                ) { ink -> GlyphFace(Icons.Filled.Settings, contentDescription = "Tune", tint = ink) }
-                SampleDensityTrack(held = density, onHold = { density = it }, tuning = tuning)
-            }
-            if (panelOpen) {
-                Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { panelOpen = false })
-            }
-            QuvenGlassMorph(
-                state = morph,
-                expanded = panelOpen,
-                anchor = gear,
-                width = if (launch.menu) QuvenGlassMenuMetrics.Tablet.width else PanelWidth,
-                placement = QuvenGlassMorphPlacement.hangingFromTopLeft(edge = 16.dp),
-                modifier = Modifier.fillMaxSize(),
-                style = if (launch.menu) tuning.style.forMenus() else tuning.style,
-                cornerRadius = if (launch.menu) QuvenGlassMenuMetrics.Tablet.cornerRadius else 28.dp,
-                reduceMotion = tuning.reduceMotion,
-                face = { GlyphFace(Icons.Filled.Settings, contentDescription = null) },
-            ) {
-                if (launch.menu) {
-                    QuvenGlassMenu(metrics = QuvenGlassMenuMetrics.Tablet, onChosen = { panelOpen = false }) { LibraryMenuEntries() }
-                } else {
-                    TuningPanel(tuning, Modifier.heightIn(max = PanelMaxHeight))
-                }
-            }
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 8.dp),
-            ) {
+            SampleControls(tuning, startsOpen = launch.panelOpen, panel = if (launch.menu) GearPanel.Menu else GearPanel.Tuning)
+            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp)) {
                 SampleBar(held = tab, onHold = { tab = it }, tuning = tuning)
             }
         }
     }
+}
+
+/**
+ * A panel the gear opens.
+ *
+ * @property width The panel's width.
+ * @property cornerRadius The radius of its corners.
+ * @property styleOf Returns its material from the live one.
+ * @property content Draws what it holds, given what closes it.
+ */
+private class GearPanel(
+    val width: Dp,
+    val cornerRadius: Dp,
+    val styleOf: (QuvenGlassStyle) -> QuvenGlassStyle,
+    val content: @Composable (tuning: SampleTuning, close: () -> Unit) -> Unit,
+) {
+    companion object {
+        /** Gets the panel of the live settings. */
+        val Tuning = GearPanel(PanelWidth, 28.dp, { it }) { tuning, _ -> TuningPanel(tuning, Modifier.heightIn(max = PanelMaxHeight)) }
+
+        /** Gets the reference's system menu. */
+        val Menu = GearPanel(QuvenGlassMenuMetrics.Tablet.width, QuvenGlassMenuMetrics.Tablet.cornerRadius, QuvenGlassStyle::forMenus) { _, close ->
+            QuvenGlassMenu(metrics = QuvenGlassMenuMetrics.Tablet, onChosen = close) { LibraryMenuEntries() }
+        }
+    }
+}
+
+/** Draws the gear and the density track at the screen's top, and the [panel] the gear turns into. */
+@Composable
+private fun BoxScope.SampleControls(tuning: SampleTuning, startsOpen: Boolean, panel: GearPanel) {
+    val morph = rememberQuvenGlassMorphState()
+    var gear by remember { mutableStateOf(Rect.Zero) }
+    var open by remember { mutableStateOf(startsOpen) }
+    var density by remember { mutableIntStateOf(1) }
+    Row(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SampleGlassButton(
+            onClick = { open = true },
+            tuning = tuning,
+            modifier = Modifier.onGloballyPositioned { gear = it.boundsInRoot() },
+            diameter = ButtonSide,
+            shown = !morph.isShown,
+        ) { ink -> GlyphFace(Icons.Filled.Settings, contentDescription = "Tune", tint = ink) }
+        SampleDensityTrack(held = density, onHold = { density = it }, tuning = tuning)
+    }
+    if (open) Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { open = false })
+    QuvenGlassMorph(
+        state = morph,
+        expanded = open,
+        anchor = gear,
+        width = panel.width,
+        placement = QuvenGlassMorphPlacement.hangingFromTopLeft(edge = 16.dp),
+        modifier = Modifier.fillMaxSize(),
+        style = panel.styleOf(tuning.style),
+        cornerRadius = panel.cornerRadius,
+        reduceMotion = tuning.reduceMotion,
+        face = { GlyphFace(Icons.Filled.Settings, contentDescription = null) },
+    ) { panel.content(tuning) { open = false } }
 }
 
 private val ButtonSide = 69.dp

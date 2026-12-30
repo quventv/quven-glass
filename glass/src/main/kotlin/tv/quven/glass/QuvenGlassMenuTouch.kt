@@ -13,6 +13,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.layout.LayoutCoordinates
+import kotlinx.coroutines.awaitCancellation
 
 /**
  * What a finger does on a glass menu: the rows it can reach, how many of them are pressed, the row a sliding finger
@@ -24,6 +25,17 @@ internal class MenuTouch(private val scroll: ScrollState) {
 
     /** Gets or sets the number of rows pressed now. */
     var pressedRows: Int by mutableIntStateOf(0)
+        private set
+
+    /** Counts a row as pressed for as long as the caller waits. */
+    suspend fun holdRow() {
+        pressedRows++
+        try {
+            awaitCancellation()
+        } finally {
+            pressedRows--
+        }
+    }
 
     /** Gets or sets the row a sliding finger lights, or `null` for none. */
     var scrubbed: MenuRow? by mutableStateOf(null)

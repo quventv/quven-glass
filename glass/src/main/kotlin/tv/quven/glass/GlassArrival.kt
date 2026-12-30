@@ -129,11 +129,8 @@ internal class GlassArrival(private val seed: Rect, private val open: Rect, priv
  * @param anchor The bounds the panel is placed by.
  * @param placement Where the open panel stands.
  * @param modifier Modifier applied to the space it opens in.
+ * @param glass The glass it is made of.
  * @param width The open panel's width, or [Dp.Unspecified] for its content's own.
- * @param style The material.
- * @param cornerRadius The radius of the open panel's corners.
- * @param backdrop The backdrop the glass stands over, or `null` to draw the static material.
- * @param reduceMotion Whether motion is reduced.
  * @param content Draws the panel.
  */
 @Composable
@@ -144,13 +141,11 @@ internal fun ArrivingPanel(
     anchor: Rect,
     placement: QuvenGlassMorphPlacement,
     modifier: Modifier,
+    glass: PanelGlass,
     width: Dp = Dp.Unspecified,
-    style: QuvenGlassStyle,
-    cornerRadius: Dp,
-    backdrop: QuvenGlassBackdrop?,
-    reduceMotion: Boolean,
     content: @Composable () -> Unit,
 ) {
+    val reduceMotion = glass.reduceMotion
     val from by rememberUpdatedState(origin)
     LaunchedEffect(expanded, reduceMotion) {
         state.player.settle(MorphPose.Closed)
@@ -162,7 +157,7 @@ internal fun ArrivingPanel(
     Layout(
         modifier = modifier,
         content = {
-            ArrivingGlass(frame, { from.point(it) }, style, backdrop, Modifier.graphicsLayer { alpha = shown() })
+            ArrivingGlass(frame, { from.point(it) }, glass, Modifier.graphicsLayer { alpha = shown() })
             Box(
                 Modifier
                     .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
@@ -188,11 +183,11 @@ internal fun ArrivingPanel(
         if (!expanded && !state.isShown) return@Layout layout(space.width, space.height) {}
         val open = state.open(IntSize(panel.width, panel.height), anchor, placement, space, this)
         val progress = if (reduceMotion) 1f else state.progress.value
-        val arrival = GlassArrival(from.seed(open), open, cornerRadius.toPx())
+        val arrival = GlassArrival(from.seed(open), open, glass.cornerRadius.toPx())
         frame.update(arrival.body(progress), arrival.radius(progress), open)
-        val glass = measurables[0].measure(Constraints.fixed(space.width, space.height))
+        val drawn = measurables[0].measure(Constraints.fixed(space.width, space.height))
         layout(space.width, space.height) {
-            glass.place(0, 0)
+            drawn.place(0, 0)
             panel.place(open.topLeft.round())
         }
     }
@@ -200,7 +195,9 @@ internal fun ArrivingPanel(
 
 /** Draws the body of glass at this frame, joined to the panel's point where it keeps one. */
 @Composable
-private fun ArrivingGlass(frame: MorphFrame, point: (Rect) -> PanelPoint?, style: QuvenGlassStyle, backdrop: QuvenGlassBackdrop?, modifier: Modifier) {
+private fun ArrivingGlass(frame: MorphFrame, point: (Rect) -> PanelPoint?, glass: PanelGlass, modifier: Modifier) {
+    val style = glass.style
+    val backdrop = glass.backdrop
     val body = remember(frame) { BodyShape(frame) }
     val tip = remember(frame) { PointShape { point(frame.open) } }
     QuvenGlassContainer(modifier, style = style, spacing = PointJoin, backdrop = backdrop) {

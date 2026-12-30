@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -249,9 +247,7 @@ class QuvenGlassSwitchTest {
     }
 
     private fun render(direction: LayoutDirection = LayoutDirection.Ltr, content: @Composable () -> Unit) {
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f), LocalLayoutDirection provides direction) { content() }
-        }
+        compose.setGlassContent(LocalLayoutDirection provides direction) { content() }
         compose.waitForIdle()
     }
 

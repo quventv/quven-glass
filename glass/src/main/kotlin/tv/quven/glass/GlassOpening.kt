@@ -81,7 +81,10 @@ internal class OpeningLook(
     val textStyle: TextStyle,
     val backdrop: QuvenGlassBackdrop?,
     val reduceMotion: Boolean,
-)
+) {
+    /** Gets the glass the openings are made of. */
+    val glass: PanelGlass = PanelGlass(style, metrics.cornerRadius, backdrop, reduceMotion)
+}
 
 /**
  * Where a host draws what it opens.

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -142,15 +140,11 @@ class QuvenGlassPopoverTest {
     }
 
     private fun render(top: Float, opened: @Composable (QuvenGlassMorphState) -> Unit = { Popover(it) }) {
-        val host = QuvenGlassMenuHostState()
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f), LocalQuvenGlassMenuHost provides host) {
-                val state = rememberQuvenGlassMorphState()
-                Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.offset(300.dp, top.dp).size(150.dp, 50.dp).quvenGlassAnchor(state).testTag(ControlTag))
-                    opened(state)
-                }
-                QuvenGlassMenuHost(host, backdrop = null)
+        compose.setMenuContent {
+            val state = rememberQuvenGlassMorphState()
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.offset(300.dp, top.dp).size(150.dp, 50.dp).quvenGlassAnchor(state).testTag(ControlTag))
+                opened(state)
             }
         }
         compose.waitForIdle()

@@ -7,13 +7,11 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -27,7 +25,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -160,24 +157,22 @@ class QuvenGlassAlertTest {
     private fun render(actions: List<String>) {
         actionNames = actions
         val host = QuvenGlassAlertHostState()
-        compose.setContent {
+        compose.setGlassContent(LocalQuvenGlassAlertHost provides host) {
             backs = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             BackHandler { backsBehind++ }
-            CompositionLocalProvider(LocalDensity provides Density(1f), LocalQuvenGlassAlertHost provides host) {
-                Box(Modifier.fillMaxSize().clickable { pressesBehind++ }) {
-                    if (shown) {
-                        QuvenGlassAlert(
-                            title = "Remove this collection?",
-                            message = message,
-                            actions = actionNames.map { name ->
-                                QuvenGlassAlertAction(name, { chosen += name }, modifier = Modifier.testTag("action-$name"))
-                            },
-                            onDismissRequest = { dismissals++; Unit }.takeIf { closes },
-                        )
-                    }
+            Box(Modifier.fillMaxSize().clickable { pressesBehind++ }) {
+                if (shown) {
+                    QuvenGlassAlert(
+                        title = "Remove this collection?",
+                        message = message,
+                        actions = actionNames.map { name ->
+                            QuvenGlassAlertAction(name, { chosen += name }, modifier = Modifier.testTag("action-$name"))
+                        },
+                        onDismissRequest = { dismissals++; Unit }.takeIf { closes },
+                    )
                 }
-                QuvenGlassAlertHost(host, backdrop = null)
             }
+            QuvenGlassAlertHost(host, backdrop = null)
         }
         compose.waitForIdle()
     }

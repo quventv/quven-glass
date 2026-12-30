@@ -164,8 +164,6 @@ public fun QuvenGlassSheetHost(
             if (target == null) request.onDismissRequest()
             motion.moveTo(target ?: rests.first(), velocity, reduceMotion)
         }
-        val drag = rememberDraggableState { delta -> motion.dragBy(delta, rests.min()) }
-        val nested = remember(motion, rests) { SheetScrollConnection(motion, rests.min(), release) }
         Box(
             Modifier
                 .fillMaxSize()
@@ -173,50 +171,53 @@ public fun QuvenGlassSheetHost(
                 .pointerInput(request) { keepPresses(request.onDismissRequest) },
         )
         SheetLayout(geometry = geometry, top = { motion.top }, maxWidth = constraints.maxWidth) {
-            Box(
+            SheetCard(
+                request,
                 Modifier
-                    .liquidGlass(
-                        backdrop = backdrop,
-                        style = remember(style) { style.forMenus().dimmed(ScreenDim) },
-                        shape = SheetShape,
-                        reduceMotion = reduceMotion,
-                        adapts = false,
-                    )
-                    .drawWithContent {
-                        drawOutline(SheetShape.createOutline(size, layoutDirection, this), OpaqueSheet, alpha = geometry.opacityAt(motion.top))
-                        drawContent()
-                    }
-                    .clip(SheetShape)
-                    .semantics {
-                        dismiss {
-                            request.onDismissRequest()
-                            true
-                        }
-                    }
-                    .nestedScroll(nested)
-                    .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> release(velocity) }),
-            ) {
-                // The system draws the grabber only on a sheet that rests at more than one height.
-                if (request.detents.size > 1) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = GrabberTop)
-                            .size(GrabberSize.first, GrabberSize.second)
-                            .background(GrabberColor, CircleShape)
-                            .testTag(GrabberTag),
-                    )
-                }
-                Column(
-                    request.modifier
-                        .fillMaxWidth()
-                        .padding(top = ContentTop)
-                        .navigationBarsPadding(),
-                    content = request.content,
-                )
-            }
+                    .liquidGlass(backdrop, remember(style) { style.forMenus().dimmed(ScreenDim) }, SheetShape, reduceMotion = reduceMotion, adapts = false)
+                    .sheetGround { geometry.opacityAt(motion.top) }
+                    .sheetDrag(motion, rests, release),
+            )
         }
     }
+}
+
+/** Draws a sheet's card: its grabber, where it rests at more than one height, and what it holds. */
+@Composable
+private fun SheetCard(request: SheetRequest, modifier: Modifier) {
+    Box(
+        modifier.semantics {
+            dismiss {
+                request.onDismissRequest()
+                true
+            }
+        },
+    ) {
+        if (request.detents.size > 1) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = GrabberTop)
+                    .size(GrabberSize.first, GrabberSize.second)
+                    .background(GrabberColor, CircleShape)
+                    .testTag(GrabberTag),
+            )
+        }
+        Column(request.modifier.fillMaxWidth().padding(top = ContentTop).navigationBarsPadding(), content = request.content)
+    }
+}
+
+// The opaque ground a sheet takes on as it reaches full height, inside its own corners.
+private fun Modifier.sheetGround(opacity: () -> Float): Modifier = drawWithContent {
+    drawOutline(SheetShape.createOutline(size, layoutDirection, this), OpaqueSheet, alpha = opacity())
+    drawContent()
+}.clip(SheetShape)
+
+@Composable
+private fun Modifier.sheetDrag(motion: SheetMotion, rests: List<Float>, release: (Float) -> Unit): Modifier {
+    val nested = remember(motion, rests) { SheetScrollConnection(motion, rests.min(), release) }
+    val drag = rememberDraggableState { delta -> motion.dragBy(delta, rests.min()) }
+    return nestedScroll(nested).draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> release(velocity) })
 }
 
 /** A sheet raised in a [QuvenGlassSheetHost]: what [QuvenGlassSheet] last drew, kept while it slides away. */

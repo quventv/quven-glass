@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -97,31 +98,31 @@ public fun <T> QuvenGlassSegmentedControl(
             content = {
                 Row {
                     options.forEachIndexed { index, item ->
-                        val waits by animateFloatAsState(
-                            if (presses.pressed == index && index != selected) 1f else 0f,
-                            if (presses.pressed == index) PressFade else PressReturn,
-                            label = "pressed option",
-                        )
-                        Box(
+                        val chosen = index == selected
+                        Segment(
+                            waits = presses.pressed == index && !chosen,
                             Modifier
                                 .size(optionWidth + PillInset * 2, TouchHeight)
                                 .then(optionModifier(item))
-                                .selectable(index == selected, interactionSource = null, indication = null, role = role) { onSelect(item) },
-                            contentAlignment = Alignment.Center,
-                        ) { Box(Modifier.graphicsLayer { alpha = lerp(1f, PressedInk, waits) }) { option(item, index == selected) } }
+                                .selectable(chosen, interactionSource = null, indication = null, role = role) { onSelect(item) },
+                        ) { option(item, chosen) }
                     }
                 }
             },
-        ) {
-            val track = Size(size.width, ControlHeight.toPx())
-            drawRoundRect(
-                TrackColour,
-                topLeft = Offset(0f, (size.height - track.height) / 2f),
-                size = track,
-                cornerRadius = CornerRadius(track.height / 2f),
-            )
-        }
+        ) { drawSegmentsTrack() }
     }
+}
+
+/** Draws an option in its room, its ink fading while a finger [waits] on it to be chosen. */
+@Composable
+private fun Segment(waits: Boolean, modifier: Modifier, option: @Composable () -> Unit) {
+    val faded by animateFloatAsState(if (waits) 1f else 0f, if (waits) PressFade else PressReturn, label = "pressed option")
+    Box(modifier, contentAlignment = Alignment.Center) { Box(Modifier.graphicsLayer { alpha = lerp(1f, PressedInk, faded) }) { option() } }
+}
+
+private fun DrawScope.drawSegmentsTrack() {
+    val track = Size(size.width, ControlHeight.toPx())
+    drawRoundRect(TrackColour, Offset(0f, (size.height - track.height) / 2f), track, CornerRadius(track.height / 2f))
 }
 
 /**

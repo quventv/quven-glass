@@ -170,14 +170,10 @@ private const val LensShown = 0.3f
 
 /** The glass of a tab bar's lens: it shows the entries a little larger, and at its rim, parted into colours, what lies beyond it. */
 private val LensMaterial: QuvenGlassStyle = GlassLensThumb.LensMaterial.copy(
-    thinTone = QuvenGlassTone.None,
-    thickTone = QuvenGlassTone.None,
-    largeTone = QuvenGlassTone.None,
-    lightTone = QuvenGlassTone.None,
     brighten = 0f,
     zoom = 0.93f,
     lens = QuvenGlassLens(bevelShare = 0.31f, reachShare = -0.14f),
     specular = 0.8f,
     dispersion = 0.15f,
     shadow = Color.Transparent,
-)
+).withTone(QuvenGlassTone.None)

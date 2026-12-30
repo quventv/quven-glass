@@ -54,7 +54,10 @@ public fun Modifier.quvenGlassScrollEdge(
     color: Color = HardEdgeColor,
 ): Modifier {
     // Soft edges are kept offscreen, so glass animating over them reads their blur instead of blurring again.
-    val kept = if (style == QuvenGlassScrollEdgeStyle.Soft) graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen) else this
+    val kept = when (style) {
+        QuvenGlassScrollEdgeStyle.Soft -> graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        QuvenGlassScrollEdgeStyle.Hard -> this
+    }
     return kept then ScrollEdgeElement(top, bottom, style, color)
 }
 
@@ -144,25 +147,29 @@ private class ScrollEdgeNode(
         recording.record { this@draw.drawContent() }
         drawLayer(recording)
         when (style) {
-            QuvenGlassScrollEdgeStyle.Soft -> {
-                val reaches = listOf(top.toPx() * SoftReach to true, bottom.toPx() * SoftReach to false).filter { it.first > 0f }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val sigma = EdgeBlur.toPx()
-                    reaches.forEach { (reach, atTop) ->
-                        (if (atTop) topBand else bottomBand)?.let { band -> softBlur(band, recording, sigma, reach, atTop) }
-                    }
-                }
-                reaches.forEach { (reach, atTop) -> drawRect(edgeBrush(reach, atTop, ::softEdgeDim), band(reach, atTop).topLeft, band(reach, atTop).size) }
+            QuvenGlassScrollEdgeStyle.Soft -> drawSoftEdges(recording)
+            QuvenGlassScrollEdgeStyle.Hard -> drawHardEdges()
+        }
+    }
+
+    private fun DrawScope.drawSoftEdges(recording: GraphicsLayer) {
+        val reaches = listOf(top.toPx() * SoftReach to true, bottom.toPx() * SoftReach to false).filter { it.first > 0f }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val sigma = EdgeBlur.toPx()
+            reaches.forEach { (reach, atTop) ->
+                (if (atTop) topBand else bottomBand)?.let { band -> softBlur(band, recording, sigma, reach, atTop) }
             }
-            QuvenGlassScrollEdgeStyle.Hard -> {
-                listOf(top.toPx() to true, bottom.toPx() to false).filter { it.first > 0f }.forEach { (height, atTop) ->
-                    val rect = band(height, atTop)
-                    drawRect(color, rect.topLeft, rect.size)
-                    val lip = minOf(height, HardLipReach.toPx())
-                    val lipRect = band(lip, atTop)
-                    drawRect(edgeBrush(lip, atTop, ::hardEdgeDim), lipRect.topLeft, lipRect.size)
-                }
-            }
+        }
+        reaches.forEach { (reach, atTop) -> drawRect(edgeBrush(reach, atTop, ::softEdgeDim), band(reach, atTop).topLeft, band(reach, atTop).size) }
+    }
+
+    private fun DrawScope.drawHardEdges() {
+        listOf(top.toPx() to true, bottom.toPx() to false).filter { it.first > 0f }.forEach { (height, atTop) ->
+            val rect = band(height, atTop)
+            drawRect(color, rect.topLeft, rect.size)
+            val lip = minOf(height, HardLipReach.toPx())
+            val lipRect = band(lip, atTop)
+            drawRect(edgeBrush(lip, atTop, ::hardEdgeDim), lipRect.topLeft, lipRect.size)
         }
     }
 

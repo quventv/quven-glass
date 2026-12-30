@@ -134,52 +134,60 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         wedges.fill(0f)
         val largest = surfaces.maxOf { it.form.rect.minDimension }
         for (index in 0 until count) bind(index * 4, index, surfaces[index], largest, style, density)
-        val radians = Math.toRadians(style.lightAngle.toDouble())
-        val dp = density.density
-        with(shader) {
-            setFloatUniform(LiquidGlassUniform.ShapeRect.uniform, rects)
-            setFloatUniform(LiquidGlassUniform.ShapeRadii.uniform, radii)
-            setFloatUniform(LiquidGlassUniform.ShapeBevel.uniform, bevels)
-            setFloatUniform(LiquidGlassUniform.ShapePicture.uniform, pictures)
-            setFloatUniform(LiquidGlassUniform.ShapeAura.uniform, auras)
-            setFloatUniform(LiquidGlassUniform.ShapeState.uniform, states)
-            setFloatUniform(LiquidGlassUniform.ShapeWedge.uniform, wedges)
-            setFloatUniform(LiquidGlassUniform.ShapeTouch.uniform, touches)
-            setFloatUniform(LiquidGlassUniform.PillRect.uniform, pillRects)
-            setFloatUniform(LiquidGlassUniform.PillLook.uniform, pillLooks)
-            setIntUniform(LiquidGlassUniform.ShapeCount.uniform, count)
-            setFloatUniform(LiquidGlassUniform.Blend.uniform, blend)
-            setFloatUniform(LiquidGlassUniform.Aura.uniform, aura.origin.x, aura.origin.y, aura.scale, aura.share)
-            // Read half a pixel inside its bounds, the aura never mixes with the picture beside it in the layer.
-            setFloatUniform(LiquidGlassUniform.AuraEdge.uniform, aura.bounds.left + 0.5f, aura.bounds.top + 0.5f, aura.bounds.right - 0.5f, aura.bounds.bottom - 0.5f)
-            setFloatUniform(LiquidGlassUniform.Light.uniform, style.specular, sin(radians).toFloat(), -cos(radians).toFloat())
-            setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp)
-            setColor(LiquidGlassUniform.Tint, style.tint)
-            setColor(LiquidGlassUniform.Platter, style.platter)
-            setColor(LiquidGlassUniform.LightPlatter, style.lightPlatter)
-            setFloatUniform(
-                LiquidGlassUniform.PlatterTone.uniform,
-                style.platterTone.lift,
-                style.platterTone.gain,
-                style.platterTone.saturation,
-                style.platterMist.value * dp,
-            )
-            setFloatUniform(LiquidGlassUniform.PressGlow.uniform, style.pressGlow)
-            setFloatUniform(LiquidGlassUniform.RimGlow.uniform, style.rimGlow)
-            setFloatUniform(LiquidGlassUniform.Veil.uniform, style.brighten * SeeThroughVeil)
-            setFloatUniform(LiquidGlassUniform.Zoom.uniform, style.zoom)
-            setFloatUniform(LiquidGlassUniform.SeeThrough.uniform, if (seeThrough) 1f else 0f)
-            setFloatUniform(LiquidGlassUniform.BackdropDim.uniform, style.backdropDim)
-            setFloatUniform(LiquidGlassUniform.PressTintGlow.uniform, style.pressTintGlow)
-            setFloatUniform(LiquidGlassUniform.RimLight.uniform, style.rimLight)
-            setFloatUniform(LiquidGlassUniform.PressLighten.uniform, style.pressLighten)
-            setFloatUniform(LiquidGlassUniform.PressSaturation.uniform, style.pressSaturation)
-            setFloatUniform(LiquidGlassUniform.PressZoom.uniform, style.pressZoom)
-            setFloatUniform(LiquidGlassUniform.PressBlur.uniform, style.pressBlur.value * dp)
-            setFloatUniform(LiquidGlassUniform.PressBrighten.uniform, style.pressBrighten)
-            setFloatUniform(LiquidGlassUniform.TouchLook.uniform, style.touchLight, style.touchGlow, style.touchSaturation)
-        }
+        bindSurfaces(count, blend)
+        bindBackdrop(aura, style, seeThrough)
+        bindMaterial(style, density.density)
+        bindPress(style, density.density)
         return RenderEffect.createRuntimeShaderEffect(shader, LiquidGlassContent)
+    }
+
+    private fun bindSurfaces(count: Int, blend: Float) = with(shader) {
+        setFloatUniform(LiquidGlassUniform.ShapeRect.uniform, rects)
+        setFloatUniform(LiquidGlassUniform.ShapeRadii.uniform, radii)
+        setFloatUniform(LiquidGlassUniform.ShapeBevel.uniform, bevels)
+        setFloatUniform(LiquidGlassUniform.ShapePicture.uniform, pictures)
+        setFloatUniform(LiquidGlassUniform.ShapeAura.uniform, auras)
+        setFloatUniform(LiquidGlassUniform.ShapeState.uniform, states)
+        setFloatUniform(LiquidGlassUniform.ShapeWedge.uniform, wedges)
+        setFloatUniform(LiquidGlassUniform.ShapeTouch.uniform, touches)
+        setFloatUniform(LiquidGlassUniform.PillRect.uniform, pillRects)
+        setFloatUniform(LiquidGlassUniform.PillLook.uniform, pillLooks)
+        setIntUniform(LiquidGlassUniform.ShapeCount.uniform, count)
+        setFloatUniform(LiquidGlassUniform.Blend.uniform, blend)
+    }
+
+    private fun bindBackdrop(aura: GlassAura, style: QuvenGlassStyle, seeThrough: Boolean) = with(shader) {
+        setFloatUniform(LiquidGlassUniform.Aura.uniform, aura.origin.x, aura.origin.y, aura.scale, aura.share)
+        // Read half a pixel inside its bounds, the aura never mixes with the picture beside it in the layer.
+        setFloatUniform(LiquidGlassUniform.AuraEdge.uniform, aura.bounds.left + 0.5f, aura.bounds.top + 0.5f, aura.bounds.right - 0.5f, aura.bounds.bottom - 0.5f)
+        setFloatUniform(LiquidGlassUniform.Zoom.uniform, style.zoom)
+        setFloatUniform(LiquidGlassUniform.SeeThrough.uniform, if (seeThrough) 1f else 0f)
+        setFloatUniform(LiquidGlassUniform.BackdropDim.uniform, style.backdropDim)
+    }
+
+    private fun bindMaterial(style: QuvenGlassStyle, dp: Float) = with(shader) {
+        val radians = Math.toRadians(style.lightAngle.toDouble())
+        setFloatUniform(LiquidGlassUniform.Light.uniform, style.specular, sin(radians).toFloat(), -cos(radians).toFloat())
+        setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp)
+        setColor(LiquidGlassUniform.Tint, style.tint)
+        setColor(LiquidGlassUniform.Platter, style.platter)
+        setColor(LiquidGlassUniform.LightPlatter, style.lightPlatter)
+        val pill = style.platterTone
+        setFloatUniform(LiquidGlassUniform.PlatterTone.uniform, pill.lift, pill.gain, pill.saturation, style.platterMist.value * dp)
+        setFloatUniform(LiquidGlassUniform.RimGlow.uniform, style.rimGlow)
+        setFloatUniform(LiquidGlassUniform.RimLight.uniform, style.rimLight)
+        setFloatUniform(LiquidGlassUniform.Veil.uniform, style.brighten * SeeThroughVeil)
+    }
+
+    private fun bindPress(style: QuvenGlassStyle, dp: Float) = with(shader) {
+        setFloatUniform(LiquidGlassUniform.PressGlow.uniform, style.pressGlow)
+        setFloatUniform(LiquidGlassUniform.PressTintGlow.uniform, style.pressTintGlow)
+        setFloatUniform(LiquidGlassUniform.PressLighten.uniform, style.pressLighten)
+        setFloatUniform(LiquidGlassUniform.PressSaturation.uniform, style.pressSaturation)
+        setFloatUniform(LiquidGlassUniform.PressZoom.uniform, style.pressZoom)
+        setFloatUniform(LiquidGlassUniform.PressBlur.uniform, style.pressBlur.value * dp)
+        setFloatUniform(LiquidGlassUniform.PressBrighten.uniform, style.pressBrighten)
+        setFloatUniform(LiquidGlassUniform.TouchLook.uniform, style.touchLight, style.touchGlow, style.touchSaturation)
     }
 
     // Writes a surface's own values from [at] in the arrays of four floats and at [index] in the others.

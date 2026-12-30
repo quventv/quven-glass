@@ -37,7 +37,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,8 +77,7 @@ class GalleryActivity : ComponentActivity() {
     private var shown by mutableStateOf<Int?>(null)
     private var backdropOffset by mutableStateOf(DpOffset.Zero)
     private var probe by mutableStateOf<String?>(null)
-    private var probeScale by mutableFloatStateOf(1f)
-    private var probeSizes by mutableStateOf(DefaultProbeSizes)
+    private var probeSettings by mutableStateOf(ProbeSettings(1f, DefaultProbeSizes))
     private var reducedMotion by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,20 +92,8 @@ class GalleryActivity : ComponentActivity() {
                 MaterialTheme(colorScheme = darkColorScheme()) {
                     // Text keeps its font's own line height and spacing, as the reference's system text does.
                     CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
-                        probe?.takeIf { it != ProbeFlat && it != ProbeEdge }?.let {
-                            BlurProbe(
-                                bare = it.endsWith(ProbeBare),
-                                palette = it.startsWith(ProbePalette),
-                                scale = probeScale,
-                                thin = it.contains(ProbeThin),
-                                menu = it.startsWith(ProbeMenu),
-                                sheet = it.startsWith(ProbeSheet),
-                            )
-                        } ?: when (probe) {
-                            ProbeFlat -> MaterialProbe(probeSizes)
-                            ProbeEdge -> EdgeProbe()
-                            else -> GalleryScreen(shown, reducedMotion)
-                        }
+                        val named = probe
+                        if (named == null) GalleryScreen(shown, reducedMotion) else checkNotNull(Probes[named]) { "No probe is named $named." }(probeSettings)
                     }
                 }
             }
@@ -135,9 +121,8 @@ class GalleryActivity : ComponentActivity() {
         val offset = intent.getStringExtra(ExtraBackdropOffset)?.split(',')?.mapNotNull(String::toFloatOrNull)
         backdropOffset = if (offset?.size == 2) DpOffset(offset[0].dp, offset[1].dp) else DpOffset.Zero
         probe = intent.getStringExtra(ExtraProbe)
-        probeScale = intent.getFloatExtra(ExtraProbeScale, 1f)
-        probeSizes = intent.getStringExtra(ExtraProbeSizes)?.split(',')?.mapNotNull(String::toFloatOrNull)?.map { it.dp }
-            ?: DefaultProbeSizes
+        val sizes = intent.getStringExtra(ExtraProbeSizes)?.split(',')?.mapNotNull(String::toFloatOrNull)?.map { it.dp }
+        probeSettings = ProbeSettings(intent.getFloatExtra(ExtraProbeScale, 1f), sizes ?: DefaultProbeSizes)
         reducedMotion = intent.getBooleanExtra(ExtraReduceMotion, false)
     }
 
@@ -156,18 +141,8 @@ class GalleryActivity : ComponentActivity() {
         const val ExtraScale = "scale"
         const val CapturePixelsPerDp = 2f
 
-        // The blur probe in place of the gallery: "blur" with its glass, "bare" without, "palette" and "palette-bare"
-        // with its cells in colours, "palette-thin" with capsules of thin glass along them, "menu" with a menu's panel, "sheet" with a sheet raised.
+        // The probe in place of the gallery, one of [Probes]' names; the material probe draws circles of the sizes named, in dp.
         const val ExtraProbe = "probe"
-        const val ProbeBare = "bare"
-        const val ProbePalette = "palette"
-        const val ProbeThin = "thin"
-        const val ProbeMenu = "menu"
-        const val ProbeSheet = "sheet"
-
-        // The material probe in place of the gallery: "flat", its circles of the sizes named, in dp.
-        const val ProbeFlat = "flat"
-        const val ProbeEdge = "edge"
         const val ExtraProbeSizes = "probeSizes"
         val DefaultProbeSizes = listOf(40.dp, 56.dp, 90.dp, 112.dp)
 

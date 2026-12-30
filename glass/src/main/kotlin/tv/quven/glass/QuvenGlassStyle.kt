@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 
 /**
  * Describes the glass material: the frosted look every API level draws, and the Liquid Glass optics drawn over a live
@@ -206,7 +205,15 @@ public data class QuvenGlassStyle(
     internal fun withBlur(sigma: Dp): QuvenGlassStyle = withFrost(QuvenGlassFrost.uniform(sigma))
 
     /**
-     * Returns this material blurring the backdrop by [frost] whatever its size.
+     * Returns this material making the same of the backdrop's colours at every size, turned light or not.
+     *
+     * @param tone What it makes of them.
+     * @return The material.
+     */
+    internal fun withTone(tone: QuvenGlassTone): QuvenGlassStyle = copy(thinTone = tone, thickTone = tone, largeTone = tone, lightTone = tone)
+
+    /**
+     * Returns this material blurring the backdrop alike at every size.
      *
      * @param frost The blur.
      * @return The material.
@@ -382,17 +389,10 @@ public data class QuvenGlassStyle(
          * nor its shadow, for glass standing over bright media.
          */
         public val Clear: QuvenGlassStyle = QuvenGlassStyle(
-            thinTone = QuvenGlassTone.Clear,
-            thickTone = QuvenGlassTone.Clear,
-            largeTone = QuvenGlassTone.Clear,
-            lightTone = QuvenGlassTone.Clear,
             tintStrength = 0.8f,
-            thinFrost = QuvenGlassFrost.uniform(1.35.dp),
-            thickFrost = QuvenGlassFrost.uniform(1.35.dp),
-            largeFrost = QuvenGlassFrost.uniform(1.35.dp),
             lens = QuvenGlassLens(bevelShare = 0.36f, reachShare = 0.65f),
             shadow = Color.Transparent,
-        )
+        ).withTone(QuvenGlassTone.Clear).withBlur(1.35.dp)
 
         private const val BarItemPressWhite = 0.41f
         // Measured on an iPad's interactive glass: its colours 1.45 times as bright and 1.2 times as saturated under the

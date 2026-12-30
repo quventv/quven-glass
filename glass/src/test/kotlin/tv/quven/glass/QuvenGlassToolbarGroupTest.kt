@@ -1,15 +1,12 @@
 package tv.quven.glass
 
 import android.app.Application
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -47,13 +44,11 @@ class QuvenGlassToolbarGroupTest {
     fun eachButton_answersItsOwnPress_andSharesTheCapsuleEvenly() {
         var pressed = ""
         val glyph = ColorPainter(Color.White)
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                QuvenGlassToolbarGroup(
-                    listOf(QuvenGlassToolbarItem(glyph, "Share") { pressed = "Share" }, QuvenGlassToolbarItem(glyph, "Favorite") { pressed = "Favorite" }),
-                    backdrop = null,
-                )
-            }
+        compose.setGlassContent {
+            QuvenGlassToolbarGroup(
+                listOf(QuvenGlassToolbarItem(glyph, "Share") { pressed = "Share" }, QuvenGlassToolbarItem(glyph, "Favorite") { pressed = "Favorite" }),
+                backdrop = null,
+            )
         }
 
         compose.onNodeWithContentDescription("Favorite").performClick()

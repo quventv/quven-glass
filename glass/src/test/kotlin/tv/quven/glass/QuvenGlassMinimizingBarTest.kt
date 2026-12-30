@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,17 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,6 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34], qualifiers = "w500dp-h300dp")
@@ -178,26 +175,24 @@ class QuvenGlassMinimizingBarTest {
     }
 
     private fun render(accessory: Boolean = false) {
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                Box(Modifier.fillMaxSize()) {
-                    QuvenGlassMinimizingBar(
-                        minimized = minimized,
-                        onExpand = { minimized = false },
-                        tabsWidth = TabsWidth.dp,
-                        height = 62.dp,
-                        heldCentre = DpOffset(46.dp, 23.dp),
-                        backdrop = null,
-                        tabs = { Box(Modifier.fillMaxSize().testTag(TabsTag)) },
-                        tabsFace = { BasicText("Tabs") },
-                        heldGlyph = { Box(Modifier.size(20.dp).testTag(HeldTag)) },
-                        accessory = if (accessory) {
-                            { Box(Modifier.fillMaxSize().testTag(AccessoryTag)) }
-                        } else {
-                            null
-                        },
-                    )
-                }
+        compose.setGlassContent {
+            Box(Modifier.fillMaxSize()) {
+                QuvenGlassMinimizingBar(
+                    minimized = minimized,
+                    onExpand = { minimized = false },
+                    tabsWidth = TabsWidth.dp,
+                    height = 62.dp,
+                    heldCentre = DpOffset(46.dp, 23.dp),
+                    backdrop = null,
+                    tabs = { Box(Modifier.fillMaxSize().testTag(TabsTag)) },
+                    tabsFace = { BasicText("Tabs") },
+                    heldGlyph = { Box(Modifier.size(20.dp).testTag(HeldTag)) },
+                    accessory = if (accessory) {
+                        { Box(Modifier.fillMaxSize().testTag(AccessoryTag)) }
+                    } else {
+                        null
+                    },
+                )
             }
         }
         compose.waitForIdle()

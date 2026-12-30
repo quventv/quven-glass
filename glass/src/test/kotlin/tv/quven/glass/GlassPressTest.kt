@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -26,22 +25,7 @@ class GlassPressTest {
 
     @Test
     fun aTapLiftingBeforeThePressHasRisen_stillRisesAllTheWay_thenFalls() {
-        val source = MutableInteractionSource()
-        lateinit var press: GlassPress
-        compose.mainClock.autoAdvance = false
-        compose.setContent {
-            press = remember { GlassPress() }
-            val scope = rememberCoroutineScope()
-            LaunchedEffect(Unit) { press.follow(scope, source) { held -> tween(if (held) Rise else Fall) } }
-        }
-        compose.mainClock.advanceTimeByFrame()
-
-        val tap = PressInteraction.Press(Offset.Zero)
-        compose.runOnIdle {
-            source.tryEmit(tap)
-            source.tryEmit(PressInteraction.Release(tap))
-        }
-        compose.mainClock.advanceTimeBy(Rise.toLong() + 16)
+        val press = tapped(completesRise = true)
 
         assertTrue("The tap lit the surface only ${press.value} of the way", press.value > 0.95f)
 
@@ -52,24 +36,28 @@ class GlassPressTest {
 
     @Test
     fun aTapLiftingBeforeThePressHasRisen_turnsBackAtOnce_whereTheRiseNeedNotComplete() {
+        val press = tapped(completesRise = false)
+
+        assertTrue("The tap still rose ${press.value} of the way", press.value < 0.5f)
+    }
+
+    // A surface tapped for less than its press takes to rise, read once it would have risen.
+    private fun tapped(completesRise: Boolean): GlassPress {
         val source = MutableInteractionSource()
-        lateinit var press: GlassPress
+        val press = GlassPress()
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            press = remember { GlassPress() }
             val scope = rememberCoroutineScope()
-            LaunchedEffect(Unit) { press.follow(scope, source, completesRise = false) { held -> tween(if (held) Rise else Fall) } }
+            LaunchedEffect(Unit) { press.follow(scope, source, completesRise = completesRise) { held -> tween(if (held) Rise else Fall) } }
         }
         compose.mainClock.advanceTimeByFrame()
-
         val tap = PressInteraction.Press(Offset.Zero)
         compose.runOnIdle {
             source.tryEmit(tap)
             source.tryEmit(PressInteraction.Release(tap))
         }
         compose.mainClock.advanceTimeBy(Rise.toLong() + 16)
-
-        assertTrue("The tap still rose ${press.value} of the way", press.value < 0.5f)
+        return press
     }
 
     private companion object {

@@ -126,13 +126,6 @@ internal class GlassLensThumb(
 
         /** The clear glass of the lens, read on an iPhone with iOS 27: it spreads, its rim showing what lies beyond it at its own size. */
         val LensMaterial: QuvenGlassStyle = QuvenGlassStyle.Clear.copy(
-            thinTone = LensTone,
-            thickTone = LensTone,
-            largeTone = LensTone,
-            lightTone = LensTone,
-            thinFrost = QuvenGlassFrost.None,
-            thickFrost = QuvenGlassFrost.None,
-            largeFrost = QuvenGlassFrost.None,
             backdropScale = 1f,
             brighten = 0.01f,
             lens = QuvenGlassLens(bevelShare = 0.5f, reachShare = -0.55f),
@@ -142,7 +135,7 @@ internal class GlassLensThumb(
             // However small, the lens floats over its control and casts the whole of its shadow.
             thinSize = 0.dp,
             largeFrostSize = 0.dp,
-        )
+        ).withTone(LensTone).withFrost(QuvenGlassFrost.None)
 
         /** Gets the thumb of a switch and of a slider, and the lens it lifts into, as measured on Apple's. */
         val Control: GlassLensThumb = GlassLensThumb(thumb = DpSize(37.dp, 24.dp), lens = DpSize(58.5.dp, 38.5.dp))

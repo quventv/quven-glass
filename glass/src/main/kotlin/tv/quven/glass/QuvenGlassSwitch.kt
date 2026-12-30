@@ -124,24 +124,7 @@ internal fun GlassSwitch(
                 onDragStarted = { motion.startDrag() },
                 onDragStopped = { motion.release { side -> if (side != currentChecked) currentChange?.invoke(side) } },
             )
-            .then(
-                if (onCheckedChange != null) {
-                    Modifier.toggleable(
-                        value = checked,
-                        interactionSource = interactions,
-                        indication = null,
-                        enabled = enabled,
-                        role = Role.Switch,
-                        onValueChange = { currentChange?.invoke(it) },
-                    )
-                } else {
-                    // A passive switch offers no action of its own, so its state merges into the parent that changes it.
-                    Modifier.semantics {
-                        toggleableState = ToggleableState(checked)
-                        role = Role.Switch
-                    }
-                },
-            )
+            .switchState(checked, enabled, interactions, onCheckedChange)
             .dimmedUnless(enabled),
     ) {
         LensTrack(
@@ -155,6 +138,17 @@ internal fun GlassSwitch(
         ) { drawRoundRect(lerp(offColor, onColor, motion.onShare), cornerRadius = CornerRadius(size.height / 2f)) }
     }
 }
+
+// A passive switch offers no action of its own, so its state merges into the parent that changes it.
+private fun Modifier.switchState(checked: Boolean, enabled: Boolean, interactions: MutableInteractionSource, onChange: ((Boolean) -> Unit)?): Modifier =
+    if (onChange != null) {
+        toggleable(checked, interactions, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+    } else {
+        semantics {
+            toggleableState = ToggleableState(checked)
+            role = Role.Switch
+        }
+    }
 
 /**
  * Where a switch's thumb stands and how it moves: it slides to the side the switch is turned to, follows a drag, and is

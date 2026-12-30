@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -51,75 +53,103 @@ public fun QuvenGlassPullToRefresh(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val density = LocalDensity.current
-    val threshold = with(density) { PullThreshold.toPx() }
-    val rest = with(density) { PullRest.toPx() }
     val refresh by rememberUpdatedState(onRefresh)
     val reading by rememberUpdatedState(refreshing)
-    val pulled = remember { Animatable(0f) }
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    var dragged by remember { mutableFloatStateOf(0f) }
-    var height by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(refreshing) {
-        dragged = 0f
-        pulled.animateTo(if (refreshing) rest else 0f)
-    }
-    val connection = remember(threshold) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput || available.y >= 0f || dragged <= 0f || reading) return Offset.Zero
-                val consumed = available.y.coerceAtLeast(-dragged)
-                dragged += consumed
-                scope.launch { pulled.snapTo(pullDistance(dragged, height)) }
-                return Offset(0f, consumed)
-            }
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput || available.y <= 0f || reading) return Offset.Zero
-                dragged += available.y
-                scope.launch { pulled.snapTo(pullDistance(dragged, height)) }
-                return Offset(0f, available.y)
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (dragged <= 0f || reading) return Velocity.Zero
-                val passed = pullDistance(dragged, height) >= threshold
-                dragged = 0f
-                if (passed) {
-                    refresh()
-                    pulled.animateTo(rest)
-                }
-                // A reading that never began, or ended while the page settled, leaves nothing to rest under.
-                if (!reading) pulled.animateTo(0f)
-                return available
-            }
-        }
-    }
+    val pull = remember(density) { with(density) { PagePull(PullThreshold.toPx(), PullRest.toPx(), scope, { reading }, { refresh() }) } }
+    LaunchedEffect(refreshing) { pull.settle(refreshing) }
     Box(
         modifier
-            .onSizeChanged { height = it.height.toFloat() }
-            .nestedScroll(connection)
+            .onSizeChanged { pull.height = it.height.toFloat() }
+            .nestedScroll(pull)
             .semantics { if (refreshing) stateDescription = refreshingLabel },
     ) {
-        Box(Modifier.offset { IntOffset(0, pulled.value.roundToInt()) }, content = content)
-        if (refreshing || pulled.value > 0f) {
-            val scale = WaitSize / QuvenGlassActivityIndicatorSize.Medium.diameter
-            val spoken = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = WaitTop)
-                .graphicsLayer {
-                    alpha = if (refreshing) 1f else spokesOpacity(pulled.value / threshold)
-                    scaleX = scale
-                    scaleY = scale
-                }
-            if (refreshing) {
-                QuvenGlassActivityIndicator(spoken)
-            } else {
-                Canvas(spoken.size(QuvenGlassActivityIndicatorSize.Medium.diameter)) {
-                    drawSpokes(QuvenGlassActivityIndicatorSize.Medium, ActivityIndicatorColor, lead = 0f, shown = spokesShown(pulled.value / threshold))
-                }
-            }
+        Box(Modifier.offset { IntOffset(0, pull.distance.roundToInt()) }, content = content)
+        PullWait(refreshing, share = { pull.distance / pull.threshold }, Modifier.align(Alignment.TopCenter).padding(top = WaitTop))
+    }
+}
+
+/** Draws the wait over a pulled page: its spokes as far as the page has been pulled, turning while the reading runs. */
+@Composable
+private fun PullWait(refreshing: Boolean, share: () -> Float, modifier: Modifier) {
+    val size = QuvenGlassActivityIndicatorSize.Medium
+    val shown by remember(share) { derivedStateOf { share() > 0f } }
+    if (!refreshing && !shown) return
+    val drawn = modifier.graphicsLayer {
+        alpha = if (refreshing) 1f else spokesOpacity(share())
+        scaleX = WaitSize / size.diameter
+        scaleY = scaleX
+    }
+    if (refreshing) {
+        QuvenGlassActivityIndicator(drawn)
+    } else {
+        Canvas(drawn.size(size.diameter)) { drawSpokes(size, ActivityIndicatorColor, lead = 0f, shown = spokesShown(share())) }
+    }
+}
+
+/**
+ * How far a page has been pulled down, which it follows from the scrolling its content leaves over.
+ *
+ * @property threshold The distance that asks for a reading, in pixels.
+ * @property rest The distance the page rests at while it is read, in pixels.
+ * @property scope Runs the page's movement.
+ * @property reading Reads whether the reading runs.
+ * @property refresh Asks for a reading.
+ */
+@Stable
+private class PagePull(
+    val threshold: Float,
+    private val rest: Float,
+    private val scope: CoroutineScope,
+    private val reading: () -> Boolean,
+    private val refresh: () -> Unit,
+) : NestedScrollConnection {
+
+    private val pulled = Animatable(0f)
+    private var dragged = 0f
+
+    /** Gets or sets the page's height, in pixels, which its travel never reaches. */
+    var height: Float = 0f
+
+    /** Gets how far the page stands below its place, in pixels. */
+    val distance: Float
+        get() = pulled.value
+
+    /**
+     * Brings the page to where it stands while it is read, or back to its place.
+     *
+     * @param reading Whether the reading runs.
+     */
+    suspend fun settle(reading: Boolean) {
+        dragged = 0f
+        pulled.animateTo(if (reading) rest else 0f)
+    }
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+        if (dragged > 0f && available.y < 0f) follow(available.y.coerceAtLeast(-dragged), source) else Offset.Zero
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+        if (available.y > 0f) follow(available.y, source) else Offset.Zero
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (dragged <= 0f || reading()) return Velocity.Zero
+        val passed = pullDistance(dragged, height) >= threshold
+        dragged = 0f
+        if (passed) {
+            refresh()
+            pulled.animateTo(rest)
         }
+        // A reading that never began, or ended while the page settled, leaves nothing to rest under.
+        if (!reading()) pulled.animateTo(0f)
+        return available
+    }
+
+    private fun follow(delta: Float, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || reading()) return Offset.Zero
+        dragged += delta
+        scope.launch { pulled.snapTo(pullDistance(dragged, height)) }
+        return Offset(0f, delta)
     }
 }
 

@@ -54,7 +54,7 @@ internal class PresentationSlot<T : GlassPresentation> {
  * @param presentation The surface.
  */
 @Composable
-internal fun <T : GlassPresentation> PresentWhileComposed(slot: PresentationSlot<T>, presentation: T) {
+internal fun <T : GlassPresentation> PresentWhileComposed(slot: PresentationSlot<in T>, presentation: T) {
     DisposableEffect(slot, presentation) {
         slot.show(presentation)
         onDispose { presentation.standing = false }

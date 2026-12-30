@@ -13,9 +13,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tv.quven.glass.LocalQuvenGlassSheetHost
+import tv.quven.glass.QuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassSheet
 import tv.quven.glass.QuvenGlassSheetDetent
 import tv.quven.glass.QuvenGlassSheetHost
@@ -71,57 +73,78 @@ private val ProbePalette = listOf(
 )
 
 /**
- * Draws glass of several sizes and shapes over a checkerboard of 40 dp cells, as the iOS reference's blur probe does,
- * so the blur under each is read against the checkerboard captured bare.
+ * What a capture asks of a probe.
  *
- * @param bare Whether to leave the glass out.
- * @param palette Whether to draw the cells in [ProbePalette], each piece centred on a cell, so the tone the glass gives
- * every colour is read at the cells' centres.
- * @param scale The factor the palette's colours are scaled by, so the tone is read over a darker backdrop as well.
- * @param thin Whether to draw capsules of thin glass along the palette's rows in place of pieces of every size.
- * @param menu Whether to draw a menu's panel in its material in place of pieces of every size.
- * @param sheet Whether to raise an empty sheet at its medium height in place of pieces of every size.
+ * @property scale The factor the palette's colours are scaled by, so the tone is read over a darker backdrop as well.
+ * @property sizes The diameters of the material probe's circles.
+ */
+internal class ProbeSettings(val scale: Float, val sizes: List<Dp>)
+
+/** The probes a capture opens in place of the gallery, by the name it gives. */
+internal val Probes: Map<String, @Composable (ProbeSettings) -> Unit> = mapOf(
+    "blur" to { BlurProbe({ drawCheckers() }) { ProbeGlass(it, ProbePieces) } },
+    "bare" to { BlurProbe({ drawCheckers() }) },
+    "palette" to { settings -> BlurProbe({ drawPalette(settings.scale) }) { ProbeGlass(it, ProbePieces) } },
+    "palette-thin" to { settings -> BlurProbe({ drawPalette(settings.scale) }) { ProbeGlass(it, ThinProbePieces) } },
+    "palette-bare" to { settings -> BlurProbe({ drawPalette(settings.scale) }) },
+    "menu" to { BlurProbe({ drawCheckers() }) { ProbeGlass(it, listOf(MenuProbePiece), QuvenGlassStyle.Standard.forMenus()) } },
+    "sheet" to { BlurProbe({ drawCheckers() }) { ProbeSheet(it) } },
+    "flat" to { settings -> MaterialProbe(settings.sizes) },
+    "edge" to { EdgeProbe() },
+)
+
+/**
+ * Draws glass over a pattern of 40 dp cells, as the iOS reference's blur probe does, so what the glass does is read
+ * against the pattern captured bare.
+ *
+ * @param cells Draws the cells.
+ * @param glass Draws the glass over the backdrop it is given, or nothing for the pattern bare.
  */
 @Composable
-internal fun BlurProbe(bare: Boolean, palette: Boolean, scale: Float, thin: Boolean, menu: Boolean, sheet: Boolean) {
+private fun BlurProbe(cells: DrawScope.() -> Unit, glass: @Composable (QuvenGlassBackdrop) -> Unit = {}) {
     val backdrop = rememberQuvenGlassBackdrop()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Canvas(Modifier.fillMaxSize().quvenGlassSource(backdrop)) {
-            val cell = ProbeCell.toPx()
-            for (row in 0..(size.height / cell).toInt() + 1) {
-                for (column in 0..(size.width / cell).toInt() + 1) {
-                    if (palette) {
-                        // Along a row the colour steps by one, down a column by three.
-                        val base = ProbePalette[(row * 3 + column) % ProbePalette.size]
-                        val colour = Color(base.red * scale, base.green * scale, base.blue * scale)
-                        drawRect(colour, Offset(column * cell - cell / 2, row * cell - cell / 2), Size(cell, cell))
-                    } else if ((row + column) % 2 == 0) {
-                        drawRect(Color.White, Offset(column * cell, row * cell), Size(cell, cell))
-                    }
-                }
-            }
-        }
-        if (sheet && !bare) {
-            val sheets = rememberQuvenGlassSheetHostState()
-            CompositionLocalProvider(LocalQuvenGlassSheetHost provides sheets) {
-                QuvenGlassSheet(onDismissRequest = {}, detents = listOf(QuvenGlassSheetDetent.Medium)) {}
-            }
-            QuvenGlassSheetHost(sheets, backdrop = backdrop)
-        } else if (!bare) {
-            val style = if (menu) QuvenGlassStyle.Standard.forMenus() else QuvenGlassStyle.Standard
-            val pieces = when {
-                menu -> listOf(MenuProbePiece)
-                thin -> ThinProbePieces
-                else -> ProbePieces
-            }
-            pieces.forEach { piece ->
-                Box(
-                    Modifier
-                        .offset(piece.x, piece.y)
-                        .size(piece.width, piece.height)
-                        .quvenLiquidGlass(backdrop, style, RoundedCornerShape(piece.radius)),
-                )
-            }
-        }
+        Canvas(Modifier.fillMaxSize().quvenGlassSource(backdrop), cells)
+        glass(backdrop)
+    }
+}
+
+/** Draws a piece of glass at each of [pieces]. */
+@Composable
+private fun ProbeGlass(backdrop: QuvenGlassBackdrop, pieces: List<ProbePiece>, style: QuvenGlassStyle = QuvenGlassStyle.Standard) {
+    pieces.forEach { piece ->
+        Box(
+            Modifier
+                .offset(piece.x, piece.y)
+                .size(piece.width, piece.height)
+                .quvenLiquidGlass(backdrop, style, RoundedCornerShape(piece.radius)),
+        )
+    }
+}
+
+/** Raises an empty sheet at its medium height. */
+@Composable
+private fun ProbeSheet(backdrop: QuvenGlassBackdrop) {
+    val sheets = rememberQuvenGlassSheetHostState()
+    CompositionLocalProvider(LocalQuvenGlassSheetHost provides sheets) {
+        QuvenGlassSheet(onDismissRequest = {}, detents = listOf(QuvenGlassSheetDetent.Medium)) {}
+    }
+    QuvenGlassSheetHost(sheets, backdrop = backdrop)
+}
+
+private fun DrawScope.drawCheckers() = forEachCell { row, column, at, cell ->
+    if ((row + column) % 2 == 0) drawRect(Color.White, at, cell)
+}
+
+// Along a row the colour steps by one, down a column by three; a piece of glass is centred on a cell.
+private fun DrawScope.drawPalette(scale: Float) = forEachCell { row, column, at, cell ->
+    val base = ProbePalette[(row * 3 + column) % ProbePalette.size]
+    drawRect(Color(base.red * scale, base.green * scale, base.blue * scale), at - Offset(cell.width / 2, cell.height / 2), cell)
+}
+
+private inline fun DrawScope.forEachCell(draw: (row: Int, column: Int, at: Offset, cell: Size) -> Unit) {
+    val side = ProbeCell.toPx()
+    for (row in 0..(size.height / side).toInt() + 1) {
+        for (column in 0..(size.width / side).toInt() + 1) draw(row, column, Offset(column * side, row * side), Size(side, side))
     }
 }

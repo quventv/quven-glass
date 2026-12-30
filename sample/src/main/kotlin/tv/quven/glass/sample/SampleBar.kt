@@ -141,28 +141,24 @@ internal fun SampleTabs(held: Int, onHold: (Int) -> Unit, tuning: SampleTuning, 
         reduceMotion = tuning.reduceMotion,
         onDraggedTo = { entry -> onHold(entries.indexOf(entry)) },
     ) { entry, isHeld ->
-        EntryFace(entry, isHeld, showsLabel = true) { onHold(entries.indexOf(entry)) }
+        EntryFace(
+            entry,
+            isHeld,
+            Modifier.selectable(selected = isHeld, role = Role.Tab, interactionSource = null, indication = null) { onHold(entries.indexOf(entry)) },
+        )
     }
 }
 
 @Composable
-private fun EntryFace(entry: BarEntry, held: Boolean, showsLabel: Boolean, showsIcon: Boolean = true, onClick: (() -> Unit)? = null) {
+private fun EntryFace(entry: BarEntry, held: Boolean, modifier: Modifier = Modifier, glyph: Modifier = Modifier, showsLabel: Boolean = true) {
     val colour by animateColorAsState(if (held) LocalBarLook.current.accent else SampleColors.TextHigh, label = "entryColour")
     Column(
-        Modifier
-            .fillMaxSize()
-            .then(
-                if (onClick == null) {
-                    Modifier
-                } else {
-                    Modifier.selectable(selected = held, role = Role.Tab, interactionSource = null, indication = null, onClick = onClick)
-                },
-            ),
+        modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.size(GlyphSize), contentAlignment = Alignment.Center) {
-            Icon(entry.icon, contentDescription = entry.label, tint = colour, modifier = Modifier.requiredSize(LocalBarLook.current.glyph).alpha(if (showsIcon) 1f else 0f))
+            Icon(entry.icon, contentDescription = entry.label, tint = colour, modifier = glyph.requiredSize(LocalBarLook.current.glyph))
         }
         if (showsLabel) {
             Text(
@@ -314,7 +310,7 @@ internal fun RowScope.SampleTabsFace(count: Int, held: Int, selected: Boolean, t
                     .fillMaxHeight()
                     .background(if (chosen) tuning.style.platter else Color.Transparent, CircleShape),
             ) {
-                EntryFace(entry, held = chosen, showsLabel = true, showsIcon = index != held)
+                EntryFace(entry, held = chosen, glyph = Modifier.alpha(if (index == held) 0f else 1f))
             }
         }
     }
