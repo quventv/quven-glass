@@ -36,14 +36,15 @@ import androidx.compose.ui.util.lerp
 
 /**
  * The thumb of a control that lifts into a lens of glass while it is held, as the thumbs of Apple's switches and sliders
- * do: a white capsule that blurs away into clear glass, larger than itself, which shows the control's track a fifth
- * smaller through its body and folds it at its rim.
+ * do: a white capsule that blurs away into clear glass, larger than itself, which spreads: towards its rim it shows
+ * what lies further and further beyond it.
  *
  * @property thumb The size of the thumb at rest.
  * @property lens The size of the lens it lifts into.
  * @property colour The colour of the thumb at rest.
  * @property shadow The soft shadow the thumb casts at rest, which fades with it.
  * @property glass The clear glass of the lens once lifted.
+ * @property frost How far the lens blurs what it shows while the thumb turns into it.
  * @property underContent Whether the resting thumb lies under the control's content, as an opaque fill must, rather than
  * over it as a see-through one may.
  */
@@ -53,12 +54,12 @@ internal class GlassLensThumb(
     val colour: Color = Color.White,
     val shadow: Shadow = RestingShadow,
     val glass: QuvenGlassStyle = LensMaterial,
+    val frost: Dp = LensFrost,
     val underContent: Boolean = false,
 ) {
 
     /**
-     * Returns the thumb's frame, centred on [centre], [lift] of the way into the lens: the thumb grows only once it has
-     * begun to blur away, and shrinks back before it shows white again, as Apple's does.
+     * Returns the thumb's frame, centred on [centre], [lift] of the way into the lens: it grows as it blurs away.
      *
      * @param density The density the frame is measured in.
      * @param centre The thumb's centre, in pixels.
@@ -66,7 +67,7 @@ internal class GlassLensThumb(
      * @return The frame, in pixels.
      */
     fun frame(density: Density, centre: Offset, lift: Float): Rect = with(density) {
-        val size = lerp(thumb, lens, smoothstep(GrowthStart, 1f, lift))
+        val size = lerp(thumb, lens, lift)
         val width = size.width.toPx()
         val height = size.height.toPx()
         Rect(centre.x - width / 2f, centre.y - height / 2f, centre.x + width / 2f, centre.y + height / 2f)
@@ -82,14 +83,14 @@ internal class GlassLensThumb(
      */
     fun material(lift: Float): QuvenGlassStyle {
         val shown = smoothstep(0f, ThumbGone, lift)
-        return glass.withBlur(lerp(LensFrost, 0.dp, smoothstep(FrostClearStart, 1f, lift))).copy(
+        return glass.withBlur(lerp(frost, 0.dp, smoothstep(FrostClearStart, 1f, lift))).copy(
             shadow = glass.shadow.copy(alpha = glass.shadow.alpha * shown),
             specular = glass.specular * shown,
         )
     }
 
     /**
-     * Returns how much of the thumb shows [lift] of the way into the lens: all of it at rest, none past halfway.
+     * Returns how much of the thumb shows [lift] of the way into the lens: all of it at rest, none once it has all but lifted.
      *
      * @param lift How far the thumb has lifted into the lens, from 0 to 1.
      * @return The thumb's opacity, from 0 to 1.
@@ -115,38 +116,36 @@ internal class GlassLensThumb(
         val ThumbFrost: Dp = 5.dp
 
         /** The share of the lift by which the thumb has gone. */
-        const val ThumbGone: Float = 0.55f
-
-        /** The share of the lift from which the thumb grows into the lens. */
-        const val GrowthStart: Float = 0.35f
+        const val ThumbGone: Float = 0.9f
 
         /** The share of the lift from which the lens begins to clear. */
         const val FrostClearStart: Float = 0.3f
 
-        /** How much smaller the lens shows the track: Apple's shows it a fifth smaller. */
-        const val LensZoom: Float = 1.25f
+        /** What the lens makes of the colours under it: a little brighter. */
+        private val LensTone: QuvenGlassTone = QuvenGlassTone(lift = 0f, depth = 0f, gain = 1.09f, saturation = 1.09f)
 
-        /** The clear glass of the lens, measured on Apple's switch. */
+        /** The clear glass of the lens, read on an iPhone with iOS 27: it spreads, its rim showing what lies beyond it at its own size. */
         val LensMaterial: QuvenGlassStyle = QuvenGlassStyle.Clear.copy(
-            thinTone = QuvenGlassTone.None,
-            thickTone = QuvenGlassTone.None,
-            largeTone = QuvenGlassTone.None,
-            lightTone = QuvenGlassTone.None,
+            thinTone = LensTone,
+            thickTone = LensTone,
+            largeTone = LensTone,
+            lightTone = LensTone,
             thinFrost = QuvenGlassFrost.None,
             thickFrost = QuvenGlassFrost.None,
             largeFrost = QuvenGlassFrost.None,
             backdropScale = 1f,
-            zoom = LensZoom,
-            brighten = 0.03f,
-            lens = QuvenGlassLens(bevelShare = 0.32f, reachShare = 0.4f),
-            specular = 0.8f,
-            dispersion = 0.04f,
-            shadow = Color(0x1F000000),
-            shadowRadius = 8.dp,
+            brighten = 0.01f,
+            lens = QuvenGlassLens(bevelShare = 0.5f, reachShare = -0.55f),
+            specular = 1.6f,
+            shadow = Color(0x4D000000),
+            shadowRadius = 9.dp,
+            // However small, the lens floats over its control and casts the whole of its shadow.
+            thinSize = 0.dp,
+            largeFrostSize = 0.dp,
         )
 
         /** Gets the thumb of a switch and of a slider, and the lens it lifts into, as measured on Apple's. */
-        val Control: GlassLensThumb = GlassLensThumb(thumb = DpSize(37.dp, 24.dp), lens = DpSize(57.dp, 37.5.dp))
+        val Control: GlassLensThumb = GlassLensThumb(thumb = DpSize(37.dp, 24.dp), lens = DpSize(58.5.dp, 38.5.dp))
     }
 }
 

@@ -1,12 +1,8 @@
 package tv.quven.glass
 
 import android.app.Application
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -14,6 +10,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -21,27 +20,6 @@ class GlassPillMotionTest {
 
     @get:Rule
     val compose = createComposeRule()
-
-    @Test
-    fun thePlatter_goesAtOnceAsThePillLifts_andComesBackOnlyAMomentAfterItSettles() {
-        val motion = GlassPillMotion()
-        compose.mainClock.autoAdvance = false
-        compose.setContent {
-            LaunchedEffect(Unit) {
-                motion.showPlatter(shown = false)
-                motion.showPlatter(shown = true)
-            }
-        }
-
-        compose.mainClock.advanceTimeBy(80)
-        assertEquals(0f, motion.platter.value, 0.001f)
-
-        compose.mainClock.advanceTimeBy(16)
-        assertEquals("The platter came back before the lens had gone", 0f, motion.platter.value, 0.001f)
-
-        compose.mainClock.advanceTimeBy(250)
-        assertEquals(1f, motion.platter.value, 0.001f)
-    }
 
     @Test
     fun stretchingEdges_widenThePillOnItsWay_whileEdgesTogetherKeepItsWidth() {

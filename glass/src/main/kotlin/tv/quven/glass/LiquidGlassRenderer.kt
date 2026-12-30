@@ -104,13 +104,13 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         // One blur serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
         val frost = style.frostFor(forms.maxOf { it.rect.minDimension }, this)
         val sigma = if (frost.glowsAlone) 0f else frost.sharp.toPx()
-        val region = glassRegion(forms, if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom), LeastMargin.toPx()))
+        val region = glassRegion(forms, if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom) + forms.maxOf { style.lens.outreach(it.rect.minDimension) }, LeastMargin.toPx()))
         val regionOrigin = Offset(region.left.toFloat(), region.top.toFloat())
         val origin = sourceOffset + regionOrigin
         val blurs = blurRadius(sigma) >= MinBlur
         // A blur of a pixel or two is lost at half the size, so nearly clear glass is blurred at the screen's own.
         val share = if (sigma * style.backdropScale < FineSigma) 1f else style.backdropScale.coerceIn(MinBackdropScale, 1f)
-        if (blurs) recordSoftened(source, origin, region.size, share, sigma)
+        if (blurs) recordSoftened(source, origin, region.size, share, sigma, if (style.blursWithin) TileMode.Mirror else TileMode.Clamp)
         val shared = aura.takeIf { frost.glows && !style.blursWithin }
         val glowing = shared?.run { blurredBy(frost.wide.toPx()) }
         val hazy = if (frost.haze > 0f && glowing != null) shared.run { widened(glowing, frost.wide.toPx(), HazeSigma.toPx()) } else null
@@ -156,6 +156,9 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         drawLayer(layer)
     }
 
+    /** Draws the glass again as [drawGlass] last drew it, without its shadows. */
+    fun DrawScope.drawAgain() = drawLayer(layer)
+
     /** Releases the layers; the renderer draws nothing afterwards. */
     fun release() {
         graphics.releaseGraphicsLayer(layer)
@@ -170,13 +173,14 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         canvas.restore()
     }
 
-    // Records what the source shows from [origin], at [share] of its size, blurred by [sigma] pixels of the screen.
-    private fun DrawScope.recordSoftened(source: GraphicsLayer, origin: Offset, size: IntSize, share: Float, sigma: Float) {
+    // Records what the source shows from [origin], at [share] of its size, blurred by [sigma] pixels of the screen, and continued
+    // past its bounds as [edge] says.
+    private fun DrawScope.recordSoftened(source: GraphicsLayer, origin: Offset, size: IntSize, share: Float, sigma: Float, edge: TileMode) {
         softened.record(IntSize(ceil(size.width * share).toInt(), ceil(size.height * share).toInt())) {
             scale(share, share, pivot = Offset.Zero) { translate(-origin.x, -origin.y) { drawLayer(source) } }
         }
         val radius = blurRadius(sigma * share)
-        softened.renderEffect = if (radius < MinBlur) null else BlurEffect(radius, radius, TileMode.Clamp)
+        softened.renderEffect = if (radius < MinBlur) null else BlurEffect(radius, radius, edge)
         softened.clip = true
     }
 

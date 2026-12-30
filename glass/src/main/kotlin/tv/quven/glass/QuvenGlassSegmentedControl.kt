@@ -1,5 +1,6 @@
 package tv.quven.glass
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -9,7 +10,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,11 +20,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -67,9 +72,10 @@ public fun <T> QuvenGlassSegmentedControl(
     val motion = rememberTrackedPillMotion(presses, selected, options.size, optionSize, PillInset * 2, SegmentDynamics, reduceMotion)
     val answer = rememberDragAnswer(options, onSelect)
     val lens = remember { LensLift() }
+    val current by rememberUpdatedState(selected)
     LaunchedEffect(presses, motion) {
-        // The lens stays lifted all the way across, as the system's does, and settles once the pill rests.
-        snapshotFlow { presses.pressed >= 0 || presses.dragging || motion.start.isRunning || motion.end.isRunning }
+        // The selected option lifts under a finger; the lens stays lifted all the way across to another and settles as it arrives.
+        snapshotFlow { presses.pressed == current || presses.dragging || motion.isCrossing }
             .distinctUntilChanged()
             .collectLatest { lens.follow(it) }
     }
@@ -91,13 +97,18 @@ public fun <T> QuvenGlassSegmentedControl(
             content = {
                 Row {
                     options.forEachIndexed { index, item ->
+                        val waits by animateFloatAsState(
+                            if (presses.pressed == index && index != selected) 1f else 0f,
+                            if (presses.pressed == index) PressFade else PressReturn,
+                            label = "pressed option",
+                        )
                         Box(
                             Modifier
                                 .size(optionWidth + PillInset * 2, TouchHeight)
                                 .then(optionModifier(item))
                                 .selectable(index == selected, interactionSource = null, indication = null, role = role) { onSelect(item) },
                             contentAlignment = Alignment.Center,
-                        ) { option(item, index == selected) }
+                        ) { Box(Modifier.graphicsLayer { alpha = lerp(1f, PressedInk, waits) }) { option(item, index == selected) } }
                     }
                 }
             },
@@ -126,7 +137,8 @@ internal fun segmentThumb(optionSize: DpSize, colour: Color = PillColour): Glass
     lens = DpSize(optionSize.width + LensGrowth.width, optionSize.height + LensGrowth.height),
     colour = colour,
     underContent = colour != PillColour,
-    glass = GlassLensThumb.LensMaterial.copy(zoom = 1f),
+    // The words under the pill stay sharp as it turns into its lens.
+    frost = 0.dp,
 )
 
 // Measured on the system's segmented control on an iPad, in the dark appearance: the track is the system's tertiary
@@ -142,14 +154,20 @@ private val LensGrowth = DpSize(18.dp, 12.dp)
 private val TrackColour = SystemFills.Track
 private val PillColour = Color(red = 240, green = 240, blue = 250, alpha = 75)
 
-/** The damping and stiffness of the spring the pill crosses on, measured on Apple's. */
-private const val SegmentDamping = 0.85f
-private const val SegmentStiffness = 230f
+/** The damping and stiffness of the spring the pill crosses on, read on an iPhone with iOS 27. */
+private const val SegmentDamping = 1f
+private const val SegmentStiffness = 390f
 
-/** How the system's pill moves: on a calmer spring than a tab bar's, across in about 240 ms, stretching on its way. */
+/** How much of an option's ink stays while a finger is on it and it is not the selected one, and how it goes and comes back. */
+private const val PressedInk = 0.42f
+private val PressFade = spring<Float>(dampingRatio = 1f, stiffness = 190f)
+private val PressReturn = spring<Float>(dampingRatio = 1f, stiffness = 900f)
+
+/** How the system's pill moves: once an option is chosen, its leading edge a little ahead of the other. */
 private val SegmentDynamics = PillDynamics(
     SegmentDamping,
     SegmentStiffness,
     PillEdges.Stretching,
     PressSprings(spring(dampingRatio = SegmentDamping, stiffness = SegmentStiffness)),
+    followsPress = false,
 )

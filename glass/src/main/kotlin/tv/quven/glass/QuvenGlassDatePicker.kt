@@ -91,7 +91,7 @@ public fun QuvenGlassDatePicker(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicText(monthTitle(month, locale), style = words.copy(fontWeight = FontWeight.SemiBold))
-                    Spacer(Modifier.width(6.8.dp))
+                    Spacer(Modifier.width(7.3.dp))
                     GlassChevron(TitleChevron, ChevronStroke, accent, turn = { if (choosingMonth) 1f else 0f })
                 }
                 Spacer(Modifier.weight(1f))
@@ -103,7 +103,7 @@ public fun QuvenGlassDatePicker(
                 MonthWheels(month, range, locale, words, Modifier.fillMaxWidth()) { shown = it.toString() }
                 return@Column
             }
-            Row(Modifier.fillMaxWidth().padding(start = CalendarSide, end = CalendarSide, top = WeekdayDrop)) {
+            Row(Modifier.fillMaxWidth().padding(start = WeekdaySide, end = WeekdaySide, top = WeekdayDrop)) {
                 repeat(DaysOfWeek) { index ->
                     val day = first.plus(index.toLong())
                     Box(Modifier.weight(1f).height(WeekdayHeight), contentAlignment = Alignment.Center) {
@@ -225,6 +225,9 @@ private val HeadEnd = 1.33.dp
 private val HeadHeight = 44.dp
 private val WeekdayDrop = 11.73.dp
 private val WeekdayHeight = 18.dp
+
+/** The room beside the days' names, which are laid out a little wider than the days under them. */
+private val WeekdaySide = 0.15.dp
 private val DaySize = 44.dp
 private val ArrowTouch = DpSize(27.dp, 36.dp)
 private val ArrowGap = 18.6.dp

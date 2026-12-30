@@ -1,9 +1,12 @@
 package tv.quven.glass
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 
 class PillLiftingTest {
 
@@ -12,7 +15,7 @@ class PillLiftingTest {
 
     @Test
     fun withinTheGlass_aPressedPillBendsAndSwellsTheTracksGlass() {
-        val motion = liftedMotion(platter = 0.4f)
+        val motion = liftedMotion()
 
         val pill = PillLifting.WithinGlass.pill(motion, frame, rect, radius = 27f)
 
@@ -22,19 +25,37 @@ class PillLiftingTest {
     }
 
     @Test
-    fun intoALens_aPressedPillLeavesTheTracksGlassAsItWas_itsPlatterAsFarAsItShows() {
-        val motion = liftedMotion(platter = 0.4f)
+    fun intoALens_aPillAtRestIsItsPlatter_andNeverBendsTheTracksGlass() {
+        val pill = PillLifting.IntoLens().pill(liftedMotion(), frame, rect, radius = 27f)
 
-        val pill = PillLifting.IntoLens().pill(motion, frame, rect, radius = 27f)
-
-        assertEquals(0.4f, pill.alpha, 0.0001f)
+        assertEquals(rect, pill.rect)
+        assertEquals(1f, pill.alpha, 0f)
         assertEquals(0f, pill.lens, 0f)
         assertEquals(0f, pill.lift, 0f)
     }
 
     @Test
+    fun aTabBarsLens_growsInProportion_andSqueezesAsItSwingsPastItsRest() {
+        val rest = Size(100f, 50f)
+
+        val lifted = lensAbout(Offset.Zero, rest, 1f)
+        assertEquals(119.5f, lifted.width, 0.01f)
+        assertEquals(59.75f, lifted.height, 0.01f)
+        val squeezed = lensAbout(Offset.Zero, rest, -0.3f)
+        assertEquals(94.15f, squeezed.width, 0.01f)
+        assertEquals(rest.width * rest.height, squeezed.width * squeezed.height, 0.1f)
+    }
+
+    @Test
+    fun thePlatter_goesOnlyAsTheLensHasAllButLifted() {
+        assertEquals(1f, platterUnder(-0.2f), 0f)
+        assertTrue(platterUnder(0.7f) > 0.8f)
+        assertEquals(0f, platterUnder(1f), 0f)
+    }
+
+    @Test
     fun aFlatPill_slidesAsAPlatter_andLeavesTheTracksGlassStill() {
-        val motion = liftedMotion(platter = 0.4f)
+        val motion = liftedMotion()
 
         val pill = PillLifting.Flat.pill(motion, frame, rect, radius = 27f)
 
@@ -55,11 +76,10 @@ class PillLiftingTest {
         assertEquals(0f, QuvenGlassTrackFeel.Selector.material(QuvenGlassStyle.Standard).pressGrowth, 0f)
     }
 
-    private fun liftedMotion(platter: Float): GlassPillMotion = GlassPillMotion().apply {
+    private fun liftedMotion(): GlassPillMotion = GlassPillMotion().apply {
         runBlocking {
             alpha.snapTo(1f)
             press.snapTo(1f)
-            this@apply.platter.snapTo(platter)
         }
     }
 }

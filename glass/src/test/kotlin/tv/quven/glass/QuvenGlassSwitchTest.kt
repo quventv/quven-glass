@@ -150,18 +150,19 @@ class QuvenGlassSwitchTest {
     }
 
     @Test
-    fun theLens_staysLiftedWhileTheThumbTravels_afterATap() {
+    fun aTapTooShortToSee_stillLiftsTheThumbIntoItsLens_whichSettlesByItself() {
         var checked by mutableStateOf(false)
         render { switchOf(checked = checked, liquid = true) { checked = it } }
         compose.mainClock.autoAdvance = false
 
         compose.onNodeWithTag(SwitchTag).performTouchInput { down(Offset(width * 0.25f, height / 2f)) }
-        compose.mainClock.advanceTimeBy(HeldMillis)
+        compose.mainClock.advanceTimeBy(TapMillis)
         compose.onNodeWithTag(SwitchTag).performTouchInput { up() }
-        compose.mainClock.advanceTimeBy(TravellingMillis)
+        compose.mainClock.advanceTimeBy(RisingMillis)
 
         assertTrue(checked)
-        compose.assertLensThumbSize(Lens)
+        val lens = compose.onNodeWithTag(LensThumbTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("The lens stands ${lens.right - lens.left} wide", lens.right - lens.left > Lens.width * 0.9f)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         compose.assertLensThumbSize(Thumb)
@@ -197,23 +198,31 @@ class QuvenGlassSwitchTest {
     }
 
     @Test
-    fun theLensThumb_growsAboutItsCentre_onlyOnceItBlurs_andTheWhiteThumbIsGoneBeforeTheLensClears() {
+    fun theLensThumb_growsAboutItsCentre_asItBlursAway_andTheLensClearsOnceItHasLifted() {
         val thumb = GlassLensThumb(Thumb, Lens)
         val density = Density(1f)
 
         val rest = thumb.frame(density, Offset(40f, 14f), 0f)
+        val half = thumb.frame(density, Offset(40f, 14f), 0.5f)
         val lifted = thumb.frame(density, Offset(40f, 14f), 1f)
 
         assertEquals(Offset(40f, 14f), rest.center)
         assertEquals(Offset(40f, 14f), lifted.center)
-        assertEquals(57f, lifted.width, 0.001f)
-        assertEquals(37.5f, lifted.height, 0.001f)
-        assertEquals(37f, thumb.frame(density, Offset(40f, 14f), GlassLensThumb.GrowthStart).width, 0.001f)
+        assertEquals(58.5f, lifted.width, 0.001f)
+        assertEquals(38.5f, lifted.height, 0.001f)
+        assertEquals((37f + 58.5f) / 2f, half.width, 0.001f)
         assertEquals(1f, thumb.thumbOpacity(0f), 0f)
         assertEquals(0f, thumb.thumbOpacity(GlassLensThumb.ThumbGone), 0f)
         assertEquals(GlassLensThumb.LensFrost, thumb.material(GlassLensThumb.FrostClearStart).thinFrost.sharp)
         assertEquals(0.dp, thumb.material(1f).thinFrost.sharp)
-        assertEquals(GlassLensThumb.LensZoom, thumb.material(1f).zoom, 0f)
+    }
+
+    @Test
+    fun theLens_spreads_showingAtItsRimWhatLiesBeyondIt() {
+        val lens = GlassLensThumb.LensMaterial.lens
+
+        assertEquals(0.55f * 38f, lens.outreach(38f), 0.001f)
+        assertEquals(0f, QuvenGlassStyle.Standard.lens.outreach(38f), 0f)
     }
 
     @Composable
@@ -250,10 +259,11 @@ class QuvenGlassSwitchTest {
         const val SwitchTag = "switch"
         const val RowTag = "row"
         const val HeldMillis = 400L
-        const val TravellingMillis = 80L
+        const val TapMillis = 32L
+        const val RisingMillis = 128L
         const val FadingMillis = 64L
-        const val FadedMillis = 200L
+        const val FadedMillis = 800L
         val Thumb = DpSize(37.dp, 24.dp)
-        val Lens = DpSize(57.dp, 37.5.dp)
+        val Lens = GlassLensThumb.Control.lens
     }
 }

@@ -2,10 +2,11 @@ package tv.quven.glass
 
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.DelegatableNode
@@ -83,6 +84,17 @@ internal class GlassPainter(private val node: DelegatableNode) {
         }
         val drawer = renderer ?: LiquidGlassRenderer(node.requireGraphicsContext()).also { renderer = it }
         with(drawer) { drawGlass(surfaces, style, blend, source, backdrop.aura, origin - sourceOrigin, backdrop.seeThrough) }
+    }
+
+    /**
+     * Draws the glass as it was last painted, for a source recorded over it.
+     *
+     * @param at Where the origin of this scope stands in the root.
+     */
+    fun DrawScope.repaint(at: Offset) {
+        val painted = renderer ?: return
+        val offset = origin - at
+        if (offset.isSpecified) translate(offset.x, offset.y) { with(painted) { drawAgain() } }
     }
 }
 

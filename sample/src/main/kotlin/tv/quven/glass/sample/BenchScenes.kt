@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -399,7 +400,8 @@ private fun BoxScope.BenchTabs() {
         onDraggedTo = { held = tabs.indexOf(it) },
     ) { (name, glyph), chosen ->
         val ink = if (chosen) SystemBlue else Color.White
-        Column(Modifier.fillMaxSize().then(if (chosen) Modifier.quvenGlassInk() else Modifier), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        val choose = Modifier.selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { held = tabs.indexOfFirst { it.first == name } }
+        Column(Modifier.fillMaxSize().then(choose).then(if (chosen) Modifier.quvenGlassInk() else Modifier), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             BenchGlyph(glyph, 25.dp, ink)
             BasicText(name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = FontWeight.Medium))
         }
@@ -431,10 +433,10 @@ private fun BoxScope.BenchList() {
                     Modifier.height(50.67.dp),
                     textStyle = BenchText,
                 ) {
-                    Box(Modifier.fillMaxSize().background(Color.Black).padding(start = 20.dp), Alignment.CenterStart) {
+                    Box(Modifier.fillMaxSize().background(Color.Black).padding(start = 19.75.dp, bottom = 0.67.dp), Alignment.CenterStart) {
                         BasicText("Row ${row + 1}", style = BenchText.copy(color = Color.White, fontSize = 17.sp))
                     }
-                    Box(Modifier.align(Alignment.BottomStart).padding(start = 20.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2C2C2E)))
+                    Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2C2C2E)))
                 }
             }
         }
@@ -457,7 +459,7 @@ private fun benchGlyph(name: String): Painter {
 @Composable
 private fun barGlyph(name: String): Painter {
     val context = LocalContext.current
-    return rememberVectorPainter(remember(name) { readGlyph(context, name, room = 2f) })
+    return rememberVectorPainter(remember(name) { readGlyph(context, name) })
 }
 
 private fun readGlyph(context: Context, name: String, room: Float = 0f): ImageVector =

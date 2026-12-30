@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.IntSize
  * show where the source drew nothing: the backdrop a control records its own track into, which a lens over it bends.
  */
 @Stable
-public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Boolean = false) {
+public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Boolean = false) : GlassGround {
 
     private val readers = mutableListOf<BackdropReader>()
 
@@ -126,9 +126,26 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
         readers -= reader
     }
 
+    override fun DrawScope.drawUnder(at: Offset) {
+        val page = layer ?: return
+        val offset = origin - at
+        if (offset.isSpecified) translate(offset.x, offset.y) { drawLayer(page) }
+    }
+
     private fun notifyReaders() {
         for (index in readers.indices.reversed()) readers.getOrNull(index)?.onBackdropChanged()
     }
+}
+
+/** What lies under a source and can be recorded with it: a page, or the glass a container draws. */
+internal interface GlassGround {
+
+    /**
+     * Draws what lies there.
+     *
+     * @param at Where the origin of this scope stands in the root.
+     */
+    fun DrawScope.drawUnder(at: Offset)
 }
 
 /** A surface that draws a [QuvenGlassBackdrop] again and must redraw when its source changes. */
@@ -157,20 +174,21 @@ public val LocalQuvenGlassBackdrop: ProvidableCompositionLocal<QuvenGlassBackdro
  * @param backdrop The backdrop to record into.
  * @return The decorated modifier.
  */
-public fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop): Modifier = quvenGlassSource(backdrop, beneath = null)
+public fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop): Modifier = quvenGlassSource(backdrop, beneath = emptyList())
 
 /**
  * Records this node's content into [backdrop], over what [beneath] holds, so glass drawn after both stands over the two of them
- * together, as a menu stands over the card it lifted off the page. What lies beneath is recorded and not drawn again.
+ * together, as a menu stands over the card it lifted off the page or the lens of a bar over the bar. What lies beneath is recorded
+ * and not drawn again.
  *
  * @param backdrop The backdrop to record into.
- * @param beneath The backdrop this node is drawn over, or `null` for none.
+ * @param beneath What this node is drawn over, the furthest first; empty for a source that stands for itself.
  * @return The decorated modifier.
  */
-internal fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop, beneath: QuvenGlassBackdrop?): Modifier =
+internal fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop, beneath: List<GlassGround>): Modifier =
     graphicsLayer() then GlassSourceElement(backdrop, beneath)
 
-private data class GlassSourceElement(val backdrop: QuvenGlassBackdrop, val beneath: QuvenGlassBackdrop?) : ModifierNodeElement<GlassSourceNode>() {
+private data class GlassSourceElement(val backdrop: QuvenGlassBackdrop, val beneath: List<GlassGround>) : ModifierNodeElement<GlassSourceNode>() {
     override fun create(): GlassSourceNode = GlassSourceNode(backdrop, beneath)
 
     override fun update(node: GlassSourceNode) {
@@ -198,7 +216,7 @@ internal fun DelegatableNode.isInsideSourceOf(backdrop: QuvenGlassBackdrop): Boo
     return inside
 }
 
-private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private var beneath: QuvenGlassBackdrop?) :
+private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private var beneath: List<GlassGround>) :
     Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode, TraversableNode, PointerInputModifierNode {
 
     override val traverseKey: Any = Key
@@ -208,7 +226,7 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
     private var layer: GraphicsLayer? = null
     private var aura: BackdropAura? = null
 
-    fun update(backdrop: QuvenGlassBackdrop, beneath: QuvenGlassBackdrop?) {
+    fun update(backdrop: QuvenGlassBackdrop, beneath: List<GlassGround>) {
         this.beneath = beneath
         if (this.backdrop === backdrop) return
         layer?.let(this.backdrop::detach)
@@ -240,16 +258,10 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
         val recording = layer ?: return drawContent()
         val under = beneath
         recording.record {
-            under?.let { drawBeneath(it) }
+            for (ground in under) with(ground) { drawUnder(backdrop.origin) }
             this@draw.drawContent()
         }
-        if (under == null) drawLayer(recording) else drawContent()
-    }
-
-    private fun DrawScope.drawBeneath(other: QuvenGlassBackdrop) {
-        val page = other.layer ?: return
-        val offset = other.origin - backdrop.origin
-        if (offset.isSpecified) translate(offset.x, offset.y) { drawLayer(page) }
+        if (under.isEmpty()) drawLayer(recording) else drawContent()
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {

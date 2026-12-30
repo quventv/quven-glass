@@ -160,6 +160,8 @@ const float SHEEN_DP = 2.6;
 const float LINE_SPREAD = 0.6;
 const float DARK_LINE_DP = 0.5;
 const half DARK_LINE = 0.32;
+// How dark the line about glass is where it is drawn over what it cannot read.
+const float SEEN_THROUGH_LINE = 0.13;
 const half TINT_GLOW = 0.09;
 const half TINT_SHINE = 0.38;
 const half TINT_SHINE_OWN = 1.4;
@@ -459,7 +461,7 @@ half4 main(float2 coord) {
 
     // The colour it brings back.
     half3 x = pictureAt(at);
-    float spread = detail.x * shift;
+    float spread = detail.x * abs(shift);
     if (spread > MIN_SPREAD_PX) {
         x = half3(pictureAt(at + n * spread).r, x.g, pictureAt(at - n * spread).b);
     }
@@ -493,13 +495,13 @@ half4 main(float2 coord) {
     rgb = clamp(mix(rgb, half3(1.0), rim * half(rimLight)), 0.0, 1.0);
 
     float alpha = clamp(0.5 - d, 0.0, 1.0);
+    half dark = half(light.x * (1.0 - facing) * (1.0 - alpha) * clamp(0.5 - d + DARK_LINE_DP * pixel, 0.0, 1.0));
     if (LIVE && seeThrough > 0.5) {
         half body = half(alpha) * content.eval(at).a;
         // Where the content is clear the glass shows only its light: the shine and the rim's own light.
         half shown = (half(alpha) - body) * half(clamp(shine + float(rim) * rimLight + veil, 0.0, 1.0));
-        return half4(rgb * body + shown, body + shown);
+        return half4(rgb * body + shown, body + shown + dark * half(SEEN_THROUGH_LINE));
     }
-    half dark = half(light.x * (1.0 - facing) * (1.0 - alpha) * clamp(0.5 - d + DARK_LINE_DP * pixel, 0.0, 1.0));
     half3 outside = clamp(mix(toned, hue, covers) - DARK_LINE, 0.0, 1.0);
     return half4(rgb * half(alpha) + outside * dark, half(alpha) + dark);
 }

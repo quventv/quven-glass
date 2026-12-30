@@ -14,7 +14,8 @@ import androidx.compose.ui.unit.dp
  * @property bevel The greatest width of the bevel.
  * @property bevelShare The width of the bevel as a share of the glass's shorter side, up to [bevel].
  * @property reach The furthest in the rim shows; 0 bends nothing.
- * @property reachShare How far in the rim shows as a share of the glass's shorter side, up to [reach].
+ * @property reachShare How far in the rim shows as a share of the glass's shorter side, up to [reach]; negative for a lens that
+ * spreads, whose rim shows what lies beyond the glass, as the thumb of a switch or a slider does.
  */
 @Immutable
 public data class QuvenGlassLens(
@@ -22,4 +23,13 @@ public data class QuvenGlassLens(
     val bevelShare: Float = 0.24f,
     val reach: Dp = 60.dp,
     val reachShare: Float = 0.54f,
-)
+) {
+
+    /**
+     * Returns how far beyond the glass its rim shows.
+     *
+     * @param shorterSide The glass's shorter side, in pixels.
+     * @return The distance, in pixels; 0 for a lens that shows what lies inside.
+     */
+    internal fun outreach(shorterSide: Float): Float = (-reachShare * shorterSide).coerceAtLeast(0f)
+}

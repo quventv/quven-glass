@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,9 +37,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filter
 import kotlin.math.abs
+import kotlinx.coroutines.flow.filter
 
 /**
  * Draws options in a row on a glass track, with a pill that marks the held one, as Apple's tab bar does. Pressed, the
@@ -98,30 +98,26 @@ public fun <T> QuvenGlassSegmentedTrack(
     val lifting = feel.lifting(intoLens, liquid, reduceMotion, options.size)
     val pillSource = rememberGlassPillSource(motion, optionSize, inset, shape, track, lifting)
     val trackLift = remember(motion, lifting) { GlassLiftSource { lifting.trackLift(motion) } }
-    Box(
-        modifier
-            .liquidGlass(backdrop, track, shape, interactionSource = null, reduceMotion, trackLift, pillSource.takeIf { liquid }, appearance)
-            .glassTrackPresses(presses, dragAnswer)
-            .padding(inset),
-    ) {
-        Box(lifting.faces(motion, optionSize)) {
+    val container = LocalGlassContainer.current?.takeIf { it.backdrop === backdrop }
+    val grounds = remember(backdrop, container) { listOfNotNull(backdrop, container) }
+    Box(modifier.glassTrackPresses(presses, dragAnswer), propagateMinConstraints = true) {
+        Box(
+            lifting.track(grounds)
+                .liquidGlass(backdrop, track, shape, interactionSource = null, reduceMotion, trackLift, pillSource.takeIf { liquid }, appearance)
+                .padding(inset),
+        ) {
             GlassTrackPill(motion, optionSize, pillTag, drawsStaticPill = !liquid, track, shape)
-            // The held look travels with the pill, as the selection's colour travels with the lens of Apple's tab bar:
-            // the options stand as they are outside the pill, and as held inside it.
-            // A finger held on an option takes the held look from the option held until then, as Apple's tab bar hands
-            // it over; while a finger drags, the held look stays inside the pill alone.
-            val shownHeld = when {
-                presses.dragging -> -1
-                presses.pressed in options.indices -> presses.pressed
-                else -> held
-            }
+            // The held look stays inside the pill, or the lens it lifts into, and travels with it: while either is away from the held
+            // option every option outside stands as it is, as in Apple's tab bar.
+            val away by remember(motion, presses) { derivedStateOf { presses.pressed >= 0 || motion.isCrossing } }
+            val shownHeld = if (away) -1 else held
             // The held look shows inside the pill as far as the pill itself shows.
             val pillShown = { motion.alpha.value }
-            val pill: Density.() -> Rect = { motion.frame(optionSize, this).rect }
+            val pill: Density.() -> Rect = { lifting.body(motion, optionSize, this) }
             OptionRow(options, optionSize, gap, Modifier.capsuleHole(pillShown, pill), { it == shownHeld }, option)
             OptionRow(options, optionSize, gap, Modifier.insideCapsule(pillShown, pill).clearAndSetSemantics {}, { true }, option)
         }
-        with(lifting) { Lens(motion, optionSize) }
+        Box(Modifier.matchParentSize().padding(inset)) { with(lifting) { Lens(motion, optionSize) } }
     }
 }
 
@@ -194,7 +190,7 @@ internal fun rememberTrackedPillMotion(
     val motion = remember { GlassPillMotion() }
     val density = LocalDensity.current
     val pressed = presses.pressed
-    val target = if (pressed in 0 until count) pressed else held
+    val target = if (dynamics.followsPress && pressed in 0 until count) pressed else held
     val dragging = presses.dragging
     LaunchedEffect(target, dragging, optionSize, gap, dynamics, reduceMotion) {
         if (!dragging) motion.moveTo(target, optionSize.width.value, (optionSize.width + gap).value, dynamics, reduceMotion)
@@ -207,9 +203,6 @@ internal fun rememberTrackedPillMotion(
     }
     LaunchedEffect(pressed >= 0, reduceMotion, dynamics) {
         motion.press.animateTo(if (pressed >= 0) 1f else 0f, dynamics.press.spec(held = pressed >= 0, reduceMotion))
-    }
-    LaunchedEffect(motion) {
-        snapshotFlow { motion.lift > 0f }.collectLatest { lifted -> motion.showPlatter(!lifted) }
     }
     return motion
 }

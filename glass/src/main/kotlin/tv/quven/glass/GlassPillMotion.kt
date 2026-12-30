@@ -11,14 +11,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private const val SquashPerStretch = 0.35f
 private const val MaxSquash = 0.22f
@@ -35,11 +34,11 @@ private const val TravelLanding = 0.1f
 private const val TravelSettleDamping = 0.9f
 private const val TravelSettleStiffness = 1500f
 
+/** How far from its option a pill is taken to have arrived, in density-independent pixels: the rest is too little to see. */
+private const val ArrivedDp = 8f
+
 // Measured on the system's tab bar on an iPad: the platter is gone within 40 ms of the press, and comes back over about
 // 120 ms once the lens has been gone 50 ms.
-private const val PlatterHideMillis = 40
-private const val PlatterReturnDelayMillis = 50L
-private const val PlatterReturnMillis = 120
 
 /**
  * Returns the index of the option under a point of a row of options.
@@ -93,7 +92,7 @@ internal class PillEdges(val leading: Float, val trailing: Float) {
         val Together: PillEdges = PillEdges(leading = 1f, trailing = 1f)
 
         /** Gets a leading edge that runs ahead and a trailing one that follows, so the pill stretches on its way. */
-        val Stretching: PillEdges = PillEdges(leading = 1.6f, trailing = 0.55f)
+        val Stretching: PillEdges = PillEdges(leading = 1.23f, trailing = 0.8f)
     }
 }
 
@@ -105,8 +104,10 @@ internal class PillEdges(val leading: Float, val trailing: Float) {
  * @property stiffness The stiffness of the slide's spring.
  * @property edges How the pill's two edges share the slide.
  * @property press The springs the press rises and falls on.
+ * @property followsPress Whether the pill sets off for an option as a finger goes down on it, as the lens of a tab bar does;
+ * otherwise, it does once the option is chosen.
  */
-internal class PillDynamics(val damping: Float, val stiffness: Float, val edges: PillEdges, val press: PressSprings) {
+internal class PillDynamics(val damping: Float, val stiffness: Float, val edges: PillEdges, val press: PressSprings, val followsPress: Boolean = true) {
 
     /**
      * Returns the spring an edge of the pill slides on.
@@ -190,12 +191,13 @@ internal class GlassPillMotion {
     /** Gets how far the pill is lifted for its travel to another option. */
     val travel = Animatable(0f)
 
-    /** Gets how much of the platter shows: none while the pill is lifted into a lens, back once it has settled. */
-    val platter = Animatable(1f)
-
     /** Gets how far the pill is lifted, by a press or for its travel; below 0 while a press springs back past rest. */
     val lift: Float
         get() = maxOf(press.value, travel.value)
+
+    /** Gets a value indicating whether the pill is on its way to another option and not yet within sight of it. */
+    val isCrossing: Boolean
+        get() = end.isRunning && abs(end.targetValue - end.value) > ArrivedDp
 
     private var placed = false
     private var asked = false
@@ -236,21 +238,6 @@ internal class GlassPillMotion {
     // Brings the travel's lift back to rest.
     private suspend fun settleTravel() {
         if (travel.value != 0f) travel.animateTo(0f, spring(TravelSettleDamping, TravelSettleStiffness))
-    }
-
-    /**
-     * Hides the platter at once as the pill lifts into a lens, or shows it again a moment after the lens has gone, fading
-     * in where it settled, as Apple's tab bar does.
-     *
-     * @param shown Whether the platter shows.
-     */
-    suspend fun showPlatter(shown: Boolean) {
-        if (!shown) {
-            platter.animateTo(0f, tween(PlatterHideMillis))
-            return
-        }
-        delay(PlatterReturnDelayMillis)
-        platter.animateTo(1f, tween(PlatterReturnMillis))
     }
 
     /**

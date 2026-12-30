@@ -1,8 +1,7 @@
 package tv.quven.glass
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -38,8 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 
 /**
@@ -111,13 +108,14 @@ internal fun GlassSwitch(
 
     LaunchedEffect(checked, motion.isDragging, reduceMotion) { motion.settle(checked, reduceMotion) }
     LaunchedEffect(motion) { motion.followTone() }
-    val lifted = liquid && !reduceMotion && (pressed || motion.isDragging || motion.isTravelling)
+    val lifted = liquid && !reduceMotion && (pressed || motion.isTouched || motion.isDragging)
     LaunchedEffect(lifted) { motion.lens.follow(lifted) }
     val dragState = rememberDraggableState { delta -> motion.dragBy((if (rtl) -delta else delta) / travel) }
 
     Box(
         modifier
             .size(SwitchSize)
+            .then(if (active) Modifier.touchedBy { motion.isTouched = it } else Modifier)
             .draggable(
                 state = dragState,
                 orientation = Orientation.Horizontal,
@@ -174,6 +172,9 @@ internal class SwitchThumbMotion(checked: Boolean) {
     /** Gets how far the thumb lifts into its lens. */
     val lens: LensLift = LensLift()
 
+    /** Gets or sets a value indicating whether a finger is on the switch. */
+    var isTouched: Boolean by mutableStateOf(false)
+
     /** Gets a value indicating whether a drag carries the thumb. */
     var isDragging: Boolean by mutableStateOf(false)
         private set
@@ -182,28 +183,20 @@ internal class SwitchThumbMotion(checked: Boolean) {
     val position: Float
         get() = if (isDragging) dragged else settled.value
 
-    /** Gets a value indicating whether the thumb is sliding to its side and has not yet come within sight of it. */
-    val isTravelling: Boolean
-        get() = settled.isRunning && abs(settled.targetValue - settled.value) > ArrivedShare
-
     /** Gets how far the track has turned to the colour it takes while on, from 0 to 1. */
     val onShare: Float
         get() = tone.value
 
     private val headsForOn: Boolean
-        get() = when {
-            isDragging -> position >= Halfway
-            settled.targetValue >= Halfway -> position >= ToneLead
-            else -> position > 1f - ToneLead
-        }
+        get() = (if (isDragging) dragged else settled.targetValue) >= Halfway
 
     /**
-     * Fades the track to the colour of the side the thumb heads for, over a fade of its own, as the system's track does
-     * however fast the thumb crosses: as soon as a slide sets off, or as a drag crosses the middle; runs until cancelled.
+     * Fades the track to the colour of the side the thumb heads for, as soon as a slide sets off or a drag crosses the middle; runs
+     * until cancelled.
      */
     suspend fun followTone() {
         snapshotFlow { headsForOn }.collectLatest { on ->
-            tone.animateTo(if (on) 1f else 0f, tween(ToneMillis, easing = LinearEasing))
+            tone.animateTo(if (on) 1f else 0f, ToneSpring)
         }
     }
 
@@ -242,24 +235,15 @@ internal class SwitchThumbMotion(checked: Boolean) {
      */
     suspend fun settle(checked: Boolean, reduceMotion: Boolean) {
         if (isDragging) return
-        // The thumb lifts into its lens before it crosses, as the system's does after a tap; one already lifted crosses at once.
-        val wait = ((1f - lens.value) * SlideDelayMillis).roundToInt()
-        settled.animateTo(
-            if (checked) 1f else 0f,
-            if (reduceMotion) tween(ReducedMotionFadeMillis) else tween(SlideMillis, wait, FastOutSlowInEasing),
-        )
+        settled.animateTo(if (checked) 1f else 0f, if (reduceMotion) tween(ReducedMotionFadeMillis) else SlideSpring)
     }
 
     private companion object {
         const val Halfway = 0.5f
-        // The last of the slide moves too little to see: the lens settles from there, as the system's does on arrival.
-        const val ArrivedShare = 0.04f
-        // The system's thumb crosses in about 140 ms and comes to rest, with no tail for its lens to wait on.
-        const val SlideMillis = 140
-        const val SlideDelayMillis = 100
-        // The system's track turns its colour in about 130 ms, from the moment its thumb sets off.
-        const val ToneMillis = 130
-        const val ToneLead = 0.1f
+        // Read on an iPhone with iOS 27: the thumb sets off as the finger lifts, whatever its lens does meanwhile.
+        val SlideSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f)
+        // The track turns its colour a little behind its thumb.
+        val ToneSpring = spring<Float>(dampingRatio = 1f, stiffness = 300f)
     }
 }
 

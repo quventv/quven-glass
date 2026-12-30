@@ -2,6 +2,19 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.3] - 2026-12-30
+
+### Fixed
+- The lens of a tab bar stands over the page, the bar and its entries together, as on an iPhone with iOS 27: it bends the bar's own edge, keeps its dark platter until it has lifted, and colours the entries inside it alone. The white ring around it is gone.
+- The thumb of a switch or a slider lifts the moment a finger touches it, even for the shortest tap, into a lens that spreads and casts a shadow.
+- The pill of a segmented control stays until the finger lifts; the option under the finger fades meanwhile.
+- The page control blurs the whole of what lies under it, mirrored at its edges.
+- A disabled menu entry is as faint as the system's, and the sections of a phone's menu stand as far apart.
+- The symbols of a toolbar are drawn at their own 24 dp, and the days' names of a calendar stand over their days.
+
+### Performance
+- A tab bar's lens draws its first frames without a pause and composes nothing as it moves.
+
 ## [4.1.2] - 2026-12-30
 
 ### Added

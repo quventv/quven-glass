@@ -8,7 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
@@ -55,7 +57,7 @@ public val DefaultGlassSpacing: Dp = 16.dp
  *
  * @property backdrop The backdrop the surfaces stand over.
  */
-internal class GlassContainerState(val backdrop: QuvenGlassBackdrop) {
+internal class GlassContainerState(val backdrop: QuvenGlassBackdrop) : GlassGround {
 
     private val surfaces = mutableListOf<LiquidGlassNode>()
 
@@ -87,6 +89,10 @@ internal class GlassContainerState(val backdrop: QuvenGlassBackdrop) {
     fun remove(surface: LiquidGlassNode) {
         surfaces -= surface
         invalidate()
+    }
+
+    override fun DrawScope.drawUnder(at: Offset) {
+        node?.run { drawGlassAgain(at) }
     }
 
     /** Redraws the surfaces. */
@@ -179,6 +185,13 @@ internal class GlassContainerNode(
         if (state.node === this) state.node = null
         state.backdrop.removeReader(this)
     }
+
+    /**
+     * Draws the glass as it was last painted.
+     *
+     * @param at Where the origin of this scope stands in the root.
+     */
+    fun DrawScope.drawGlassAgain(at: Offset) = with(painter) { repaint(at) }
 
     override fun ContentDrawScope.draw() {
         coordinates?.takeIf { it.isAttached }?.let { placed ->

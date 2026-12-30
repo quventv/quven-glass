@@ -172,7 +172,7 @@ internal class ContextMenuOpening(morph: QuvenGlassMorphState, preview: GlassMen
         val shift = card.shift + Offset(0f, morph.openBounds?.let { liftedShift(card.bounds, it, card.gap, stage.roomTop, stage.roomBottom) } ?: 0f)
         // The glass passes over the lifted card, so it stands over the page, its veil and the card together.
         val together = remember { QuvenGlassBackdrop() }
-        LiftedPreview(preview, control, shift, look.metrics.previewLift, card.fit, Modifier.quvenGlassSource(together, beneath = look.backdrop)) { morph.progress.value }
+        LiftedPreview(preview, control, shift, look.metrics.previewLift, card.fit, Modifier.quvenGlassSource(together, beneath = listOfNotNull(look.backdrop))) { morph.progress.value }
         // A lifted card and its menu share the room: the menu scrolls rather than push the card under a bar.
         OpenedMenu(this, stage, stage.panelHeight(taken = card.bounds.height + card.gap)) { entries ->
             ArrivingPanel(

@@ -112,4 +112,4 @@ public val QuvenGlassToolbarJoin: Dp = 16.dp
 // stands as large as the system's symbols.
 private val ToolbarItemHeight = 44.dp
 private val ToolbarItemStep = 57.dp
-private val ToolbarGlyph = 26.dp
+private val ToolbarGlyph = 24.dp

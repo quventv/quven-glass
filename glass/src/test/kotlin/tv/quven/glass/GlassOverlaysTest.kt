@@ -46,7 +46,7 @@ class GlassOverlaysTest {
                     Box(Modifier.size(40.dp).quvenGlassSource(page).background(Color.Red))
                     // Drawn over the page and no part of it, as a bar of glass is.
                     Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green)) {
-                        Box(Modifier.size(40.dp).quvenGlassSource(together, beneath = page)) { Box(Modifier.size(20.dp).background(Color.Blue)) }
+                        Box(Modifier.size(40.dp).quvenGlassSource(together, beneath = listOf(page))) { Box(Modifier.size(20.dp).background(Color.Blue)) }
                     }
                     Box(Modifier.offset(x = 60.dp).testTag(Recorded).size(40.dp).drawBehind { together.layer?.let { drawLayer(it) } })
                 }
@@ -63,7 +63,7 @@ class GlassOverlaysTest {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 Box {
                     Box(Modifier.size(40.dp).quvenGlassSource(page).background(Color.Red))
-                    Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green).quvenGlassSource(QuvenGlassBackdrop(), beneath = page)) {
+                    Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green).quvenGlassSource(QuvenGlassBackdrop(), beneath = listOf(page))) {
                         Box(Modifier.size(20.dp).background(Color.Blue))
                     }
                 }

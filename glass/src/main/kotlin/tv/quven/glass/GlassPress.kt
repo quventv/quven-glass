@@ -3,12 +3,18 @@ package tv.quven.glass
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.max
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlin.math.max
 
 /** The length of the fade that stands in for a spring where motion is reduced. */
 internal const val ReducedMotionFadeMillis = 160
@@ -94,5 +100,24 @@ internal class GlassPress {
     fun stop() {
         presses?.cancel()
         presses = null
+    }
+}
+
+/**
+ * Tells [onTouch] when a finger goes down on this node and when it leaves it, at once and without consuming anything: a press is
+ * announced only once it is known not to begin a scroll, too late for glass that answers the finger.
+ *
+ * @param onTouch Invoked with `true` as the finger goes down and with `false` as it leaves.
+ * @return The decorated modifier.
+ */
+internal fun Modifier.touchedBy(onTouch: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        onTouch(true)
+        try {
+            waitForUpOrCancellation(PointerEventPass.Initial)
+        } finally {
+            onTouch(false)
+        }
     }
 }

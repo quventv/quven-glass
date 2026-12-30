@@ -106,7 +106,7 @@ public data class QuvenGlassMenuMetrics(
             checkSize = 10.dp,
             choiceLabelStart = 44.dp,
             choiceShift = 15.dp,
-            dividerSpace = 10.5.dp,
+            dividerSpace = 10.17.dp,
             labelSize = 17.sp,
             titleSize = 13.sp,
             highlightInset = 14.dp,
@@ -135,7 +135,7 @@ public data class QuvenGlassMenuColors(
     val title: Color = Color(0x8CFFFFFF),
     val divider: Color = Color(0x2EFFFFFF),
     val destructive: Color = Color(0xFFFF6B6E),
-    val disabled: Color = Color(0x99FFFFFF),
+    val disabled: Color = Color(0x4DEBEBF5),
     val highlight: Color = Color(0x29FFFFFF),
     val pressWash: Color = Color(0x26FFFFFF),
 ) {
