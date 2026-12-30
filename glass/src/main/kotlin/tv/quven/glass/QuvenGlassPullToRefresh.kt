@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -77,14 +76,13 @@ private fun PullWait(refreshing: Boolean, share: () -> Float, modifier: Modifier
     val shown by remember(share) { derivedStateOf { share() > 0f } }
     if (!refreshing && !shown) return
     val drawn = modifier.graphicsLayer {
-        alpha = if (refreshing) 1f else spokesOpacity(share())
         scaleX = WaitSize / size.diameter
         scaleY = scaleX
     }
     if (refreshing) {
         QuvenGlassActivityIndicator(drawn)
     } else {
-        Canvas(drawn.size(size.diameter)) { drawSpokes(size, ActivityIndicatorColor, lead = 0f, shown = spokesShown(share())) }
+        Canvas(drawn.size(size.diameter)) { drawSpokes(size, ActivityIndicatorColor) { pulledSpokeLight(share(), it) } }
     }
 }
 
@@ -163,30 +161,29 @@ private class PagePull(
 internal fun pullDistance(dragged: Float, height: Float): Float = if (height <= 0f) 0f else height * (1f - 1f / (1f + dragged * PullGive / height))
 
 /**
- * Returns the share of the spokes a pull has drawn: one after another, the last of them all at once as it reaches the distance that
- * asks for a reading.
+ * Returns how strongly a spoke shows as a page is pulled: the top one brightens first, and the others after it round the wheel, faster as
+ * the pull nears the distance that asks for a reading.
  *
  * @param share How far the pull has come of that distance.
- * @return The share, from 0 to 1.
+ * @param spoke The spoke, counted clockwise from the top.
+ * @return Its share of the wait's colour.
  */
-internal fun spokesShown(share: Float): Float =
-    if (share < LastSpokesFrom) lerp(1f / SpokeCount, SlowSpokes, ((share - FirstSpokeFrom) / (LastSpokesFrom - FirstSpokeFrom)).coerceIn(0f, 1f))
-    else lerp(SlowSpokes, 1f, ((share - LastSpokesFrom) / (1f - LastSpokesFrom)).coerceIn(0f, 1f))
-
-/**
- * Returns how strongly a pull draws its spokes.
- *
- * @param share How far the pull has come of the distance that asks for a reading.
- * @return The opacity, from 0 to 1.
- */
-internal fun spokesOpacity(share: Float): Float = ((share - FirstSpokeFrom) / (1f - FirstSpokeFrom)).coerceIn(0f, 1f)
+internal fun pulledSpokeLight(share: Float, spoke: Int): Float {
+    val leading = StrongestSpoke * ((share - FirstSpokeFrom) / FirstSpokeOver).coerceIn(0f, 1f)
+    val falls = FallAtThreshold + FallBefore * (1f - share).coerceAtLeast(0f)
+    return leading * (1f - spoke * falls).coerceAtLeast(0f)
+}
 
 // Read on an iPhone with iOS 27.
 private val PullThreshold = 140.dp
 private val PullRest = 60.dp
 private const val PullGive = 0.7f
+
+// The top spoke shows from this share of the pull and is at its strongest this much later; each spoke is weaker than the one before it by
+// this much of the top one's strength at the threshold, and by more before it.
+private const val FirstSpokeFrom = 0.27f
+private const val FirstSpokeOver = 0.77f
+private const val FallAtThreshold = 0.148f
+private const val FallBefore = 1.23f
 private val WaitSize = 29.dp
 private val WaitTop = 19.5.dp
-private const val FirstSpokeFrom = 0.3f
-private const val LastSpokesFrom = 0.95f
-private const val SlowSpokes = 0.55f

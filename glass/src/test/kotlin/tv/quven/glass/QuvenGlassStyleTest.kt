@@ -21,6 +21,23 @@ class QuvenGlassStyleTest {
     )
 
     @Test
+    fun aRim_isTheMaterialsOwn_mirroringTheFrostedPage_heighteningTheClear_andWhiteOnALens() {
+        assertEquals(QuvenGlassRim.Frosted, QuvenGlassStyle.Standard.rim)
+        assertEquals(QuvenGlassRim.Frosted, QuvenGlassStyle.Standard.tinted(Color.Red).rim)
+        assertEquals(QuvenGlassRim.Clear, QuvenGlassStyle.Clear.rim)
+        assertEquals(QuvenGlassRim.White, GlassLensThumb.LensMaterial.rim)
+    }
+
+    @Test
+    fun clearGlass_blursLess_theLargerItIs() {
+        val sigmas = listOf(36f, 62f, 100f, 140f, 170f).map { QuvenGlassStyle.Clear.frostFor(it, Density(1f)).sharp.value }
+
+        assertEquals(sigmas.sortedDescending(), sigmas)
+        assertEquals(1.3f, sigmas.first(), 0.001f)
+        assertEquals(1.18f, sigmas.last(), 0.001f)
+    }
+
+    @Test
     fun theHaze_growsWithTheGlass_fromNoneInAControl() {
         val standard = QuvenGlassStyle.Standard
 

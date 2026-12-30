@@ -272,7 +272,8 @@ final class BenchScroll {
 }
 
 /// A picture the optics are read from: `flat_RRGGBB` for the tone, and `wave_x_24_90`, a grey sine across `x` or down `y` with a
-/// period in points and a phase in degrees, for the blur and the fold.
+/// period in points and a phase in degrees, for the blur and the fold, and `line_y_110_24`, a white line three points wide every period
+/// from an offset on, for where each pixel takes its light.
 struct BenchPattern {
     let picture: UIImage
 
@@ -293,6 +294,11 @@ struct BenchPattern {
                 let grey = UInt32((127.5 + 89.25 * cos(2 * .pi * at / period + phase * .pi / 180)).rounded())
                 return 0xFF00_0000 | grey << 16 | grey << 8 | grey
             }
+            for y in 0..<height { for x in 0..<width { pixels[y * width + x] = line[across ? x : y] } }
+        case "line":
+            guard fields.count == 4, let period = Int(fields[2]), let from = Int(fields[3]) else { return nil }
+            let across = fields[1] == "x"
+            let line = (0..<(across ? width : height)).map { index -> UInt32 in (index / 3 - from + period) % period < 3 ? 0xFFFF_FFFF : 0xFF00_0000 }
             for y in 0..<height { for x in 0..<width { pixels[y * width + x] = line[across ? x : y] } }
         default: return nil
         }
@@ -370,6 +376,7 @@ struct BenchScene: View {
         case "tabs": BenchTabs()
         case "search": BenchSearch()
         case "bars": BenchBars()
+        case "groups": BenchGroups()
         case "list": BenchList()
         default:
             ZStack(alignment: .topLeading) {
@@ -386,6 +393,7 @@ struct BenchScene: View {
                     case "wheel": BenchWheel()
                     case "calendar": BenchCalendar()
                     case "menus": BenchMenus()
+                    case "submenus": BenchSubmenus()
                     case "context": BenchContext()
                     case "dialogs": BenchDialogs()
                     case "presses": BenchPresses()
@@ -531,39 +539,80 @@ struct BenchMenus: View {
     @State private var ascending = true
 
     var body: some View {
-        disc("list", "library") {
-            Section { row("Collection", "list"); row("Favorites", "heart"); row("Saved", "bookmark") }
+        MenuDisc("list", "library") {
+            Section { MenuRow("Collection", "list"); MenuRow("Favorites", "heart"); MenuRow("Saved", "bookmark") }
         }.at(24, 90)
-        disc("more", "options") {
+        MenuDisc("more", "options") {
             Section("Sort by") {
                 Picker("", selection: $order) { Text("Title").tag(0); Text("Year").tag(1); Text("Added").tag(2) }.pickerStyle(.inline)
                 Toggle("Ascending", isOn: $ascending)
             }
             Section {
-                row("Share", "share")
-                row("Unavailable", "info").disabled(true)
+                MenuRow("Share", "share")
+                MenuRow("Unavailable", "info").disabled(true)
                 Button(role: .destructive) {} label: { Label { Text("Remove") } icon: { BenchIcon("trash", 22) } }
             }
         }.at(340, 90)
-        disc("moon", "timer") {
+        MenuDisc("moon", "timer") {
             Button("15 minutes") {}
             Button("30 minutes") {}
             Button("End of chapter") {}
             Button("Off", role: .destructive) {}
         }.at(24, 440)
-        disc("plus", "new") { row("Collection", "list"); row("Message", "mail"); row("Order", "star") }.at(24, 800)
-        disc("info", "nested") {
-            row("Download", "bookmark")
-            Menu { row("Message", "mail"); row("Mail", "mail") } label: { Label { Text("Share") } icon: { BenchIcon("share", 22) } }
+        MenuDisc("plus", "new") { MenuRow("Collection", "list"); MenuRow("Message", "mail"); MenuRow("Order", "star") }.at(24, 800)
+        MenuDisc("info", "nested") {
+            MenuRow("Download", "bookmark")
+            Menu { MenuRow("Message", "mail"); MenuRow("Mail", "mail") } label: { Label { Text("Share") } icon: { BenchIcon("share", 22) } }
         }.at(340, 440)
     }
+}
 
-    private func row(_ name: String, _ icon: String) -> some View {
-        Button {} label: { Label { Text(name) } icon: { BenchIcon(icon, 22) } }
+/// Menus at the screen's four corners, two that hang and two that rise, each with a menu inside it at another row.
+struct BenchSubmenus: View {
+    var body: some View {
+        MenuDisc("list", "hanging, second") { inner(at: 1) }.at(24, 90)
+        MenuDisc("more", "hanging, last") { inner(at: 3) }.at(340, 90)
+        MenuDisc("plus", "rising, second") { inner(at: 1) }.at(24, 800)
+        MenuDisc("info", "rising, last") { inner(at: 3) }.at(340, 800)
     }
 
-    private func disc(_ icon: String, _ name: String, @ViewBuilder _ entries: () -> some View) -> some View {
-        Menu(content: entries) {
+    @ViewBuilder private func inner(at place: Int) -> some View {
+        MenuRow("Collection", "list")
+        if place == 1 { share(2) }
+        MenuRow("Order", "star")
+        MenuRow("Saved", "bookmark")
+        if place == 3 { share(4) }
+    }
+
+    private func share(_ count: Int) -> some View {
+        Menu {
+            MenuRow("Message", "mail")
+            MenuRow("Mail", "mail")
+            if count == 4 { MenuRow("Library", "list"); MenuRow("Star", "star") }
+        } label: { Label { Text("Share") } icon: { BenchIcon("share", 22) } }
+    }
+}
+
+/// A row of a bench menu: its glyph and its name.
+private struct MenuRow: View {
+    let name: String
+    let icon: String
+
+    init(_ name: String, _ icon: String) { self.name = name; self.icon = icon }
+
+    var body: some View { Button {} label: { Label { Text(name) } icon: { BenchIcon(icon, 22) } } }
+}
+
+/// A disc of glass that opens a menu.
+private struct MenuDisc<Entries: View>: View {
+    let icon: String
+    let name: String
+    let entries: Entries
+
+    init(_ icon: String, _ name: String, @ViewBuilder _ entries: () -> Entries) { self.icon = icon; self.name = name; self.entries = entries() }
+
+    var body: some View {
+        Menu { entries } label: {
             BenchIcon(icon, 24).foregroundStyle(.white).frame(width: 56, height: 56).contentShape(Circle()).glassEffect(.regular.interactive(), in: Circle())
         }
         .accessibilityIdentifier(name)
@@ -707,6 +756,23 @@ struct BenchBars: View {
                     }
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     ToolbarItem(placement: .topBarTrailing) { Button {} label: { BenchIcon("more", 24) } }
+                }
+        }
+    }
+}
+
+/// Toolbar groups of three buttons and of one, for how a capsule lays out what it shares.
+struct BenchGroups: View {
+    var body: some View {
+        NavigationStack {
+            BenchBackdrop()
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button {} label: { BenchIcon("share", 24) }
+                        Button {} label: { BenchIcon("heart", 24) }
+                        Button {} label: { BenchIcon("more", 24) }
+                    }
                 }
         }
     }

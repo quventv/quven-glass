@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -196,6 +197,12 @@ public class QuvenGlassMorphState {
 
     /** Gets where the open panel stands, in the morph's coordinates, or `null` before the morph has laid it out. */
     internal var openBounds: Rect? by mutableStateOf(null)
+
+    /** Gets or sets the corner of the open panel nearest its control, which the panel keeps as it recedes. */
+    internal var heldCorner: Offset by mutableStateOf(Offset.Zero)
+
+    /** Reads how far the submenu open over this panel, if any, covers it, from 0 to 1. */
+    internal var coverage: () -> Float by mutableStateOf({ 0f })
 
     /** Gets the requester of the control's focus, which a menu opened from the keys hands back as it closes. */
     internal val anchorFocus: FocusRequester = FocusRequester()
@@ -388,7 +395,7 @@ private fun MorphingBody(
         val open = state.open(IntSize(panel.width, panel.height), anchor, placement, space, this)
         val pose = player.pose
         val body = pose.bodyBetween(anchor, open, pose.swell.toPx())
-        frame.update(body, lerp(glass.cornerRadius.toPx(), body.minDimension / 2f, pose.round), open)
+        frame.update(body, lerp(glass.cornerRadius.toPx(), body.minDimension / 2f, pose.round), open, state.recession())
         val glassPlaceable = measurables[0].measure(Constraints.fixed(space.width, space.height))
         val facePlaceable = measurables[1].measure(Constraints.fixed(anchor.width.roundToInt(), anchor.height.roundToInt()))
         layout(space.width, space.height) {
@@ -409,8 +416,8 @@ private fun GraphicsLayerScope.posedFace(pose: MorphPose) {
 private fun GraphicsLayerScope.posedContent(pose: MorphPose, frame: MorphFrame) {
     val moved = frame.body.center - frame.open.center
     alpha = pose.content
-    scaleX = pose.zoom
-    scaleY = pose.zoom
+    scaleX = pose.zoom * frame.recession.scale
+    scaleY = scaleX
     translationX = moved.x
     translationY = moved.y
     renderEffect = contentBlur((1f - pose.content) * ContentBlur.toPx())

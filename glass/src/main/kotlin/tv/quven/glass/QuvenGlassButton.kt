@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -246,7 +245,7 @@ public fun QuvenGlassButton(
         reduceMotion = reduceMotion,
     ) { ink ->
         if (icon != null) ButtonGlyph(icon, ink, size, Modifier.padding(end = size.iconGap))
-        BasicText(
+        GlassWords(
             label,
             style = textStyle.merge(
                 TextStyle(

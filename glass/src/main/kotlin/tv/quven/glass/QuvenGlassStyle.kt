@@ -108,6 +108,7 @@ import androidx.compose.ui.unit.dp
  * @property platterMist How far that pill blurs the glass under it, as a standard deviation.
  * @property blursWithin Whether the blur of [thinFrost], [thickFrost] and [largeFrost] sees the backdrop within the surface's own
  * bounds alone, as the material under Apple's page control does, rather than what lies around it as well.
+ * @property rim The colour of the light at the rim.
  */
 @Immutable
 public data class QuvenGlassStyle(
@@ -174,6 +175,7 @@ public data class QuvenGlassStyle(
     val platterTone: QuvenGlassTone = QuvenGlassTone.None,
     val platterMist: Dp = 0.dp,
     val blursWithin: Boolean = false,
+    val rim: QuvenGlassRim = QuvenGlassRim.Frosted,
 ) {
 
     /**
@@ -392,7 +394,17 @@ public data class QuvenGlassStyle(
             tintStrength = 0.8f,
             lens = QuvenGlassLens(bevelShare = 0.36f, reachShare = 0.65f),
             shadow = Color.Transparent,
-        ).withTone(QuvenGlassTone.Clear).withBlur(1.35.dp)
+            specular = 1.67f,
+            rim = QuvenGlassRim.Clear,
+            // Clear glass blurs less the larger it is: from its middle, where every size reads 1.38 dp, the blur falls towards the rim, and farther on
+            // a large piece. One blur serves a surface, so it takes what its rim, where the glass bends most, reads.
+            thinFrost = QuvenGlassFrost.uniform(1.3.dp),
+            thickFrost = QuvenGlassFrost.uniform(1.24.dp),
+            largeFrost = QuvenGlassFrost.uniform(1.18.dp),
+            thinSize = 36.dp,
+            thickFrostSize = 100.dp,
+            largeFrostSize = 170.dp,
+        ).withTone(QuvenGlassTone.Clear)
 
         private const val BarItemPressWhite = 0.41f
         // Measured on an iPad's interactive glass: its colours 1.45 times as bright and 1.2 times as saturated under the

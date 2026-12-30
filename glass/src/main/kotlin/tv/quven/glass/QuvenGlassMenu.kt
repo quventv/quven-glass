@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -75,7 +74,6 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -133,7 +131,7 @@ public fun QuvenGlassMenu(
                 .drawBehind { if (wash > 0f) drawRect(colors.pressWash, alpha = wash) }
                 .verticalScroll(scroll)
                 .padding(vertical = metrics.verticalInset),
-            verticalArrangement = if (rising && contents.titles == 0) FromTheFoot else Arrangement.Top,
+            verticalArrangement = entriesArrangement(rising, contents),
             content = content,
         )
     }
@@ -295,7 +293,7 @@ private fun MenuItemRow(
         val trailingRoom = if (trailing != null) metrics.iconSize + TrailingGap else 0.dp
         MenuLabel(label, ink, start = menu.labelStart, end = metrics.sideInset + trailingRoom, bold = bold)
         if (trailing != null) {
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = metrics.sideInset).size(metrics.iconSize), contentAlignment = Alignment.Center) {
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = metrics.trailingCentre - metrics.iconSize / 2).size(metrics.iconSize), contentAlignment = Alignment.Center) {
                 trailing(ink)
             }
         }
@@ -339,7 +337,7 @@ internal fun MenuPalette(actions: List<PaletteAction>, modifier: Modifier = Modi
                 Box(Modifier.align(Alignment.TopCenter).padding(top = PaletteIconCentre - metrics.iconSize / 2)) {
                     MenuGlyph(action.icon, menu.colors.label, Modifier.testTag(PaletteGlyphTag))
                 }
-                BasicText(
+                GlassWords(
                     action.label,
                     Modifier.align(Alignment.TopCenter).padding(top = PaletteLabelCentre - PaletteLabelLine / 2),
                     style = menu.textStyle.merge(
@@ -366,7 +364,7 @@ internal fun MenuPalette(actions: List<PaletteAction>, modifier: Modifier = Modi
  */
 @Composable
 internal fun MenuChevron(color: Color, turn: () -> Float) {
-    Box(Modifier.size(ChevronBox), contentAlignment = Alignment.Center) { GlassChevron(ChevronSize, ChevronStroke, color, turn = turn) }
+    Box(Modifier.size(ChevronBox), contentAlignment = Alignment.Center) { GlassChevron(ChevronLook.Menu, color, turn = turn) }
 }
 
 /**
@@ -566,7 +564,7 @@ private fun MenuLabel(text: String, color: Color, start: Dp, end: Dp, bold: Bool
  */
 @Composable
 private fun MenuText(text: String, color: Color, size: TextUnit, menu: OpenMenu, weight: FontWeight? = null, maxLines: Int = 1) {
-    BasicText(
+    GlassWords(
         text = text,
         style = menu.textStyle.merge(TextStyle(color = color, fontSize = size, fontWeight = weight, lineHeight = LabelSpacing.em)),
         maxLines = maxLines,
@@ -653,6 +651,19 @@ private val LocalOpenMenu = staticCompositionLocalOf {
     OpenMenu(QuvenGlassMenuMetrics.Phone, QuvenGlassMenuColors.Standard, TextStyle.Default, MenuTouch(ScrollState(0)), MenuContents()) {}
 }
 
+/**
+ * Lays out a submenu's entries under its head, in the order its menu lists its own.
+ *
+ * @param rising Whether the menus rise from their control.
+ * @param content The entries.
+ */
+@Composable
+internal fun EntriesColumn(rising: Boolean, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth(), verticalArrangement = entriesArrangement(rising, LocalOpenMenu.current.contents), content = content)
+
+private fun entriesArrangement(rising: Boolean, contents: MenuContents): Arrangement.Vertical =
+    if (rising && contents.titles == 0) FromTheFoot else Arrangement.Top
+
 // Places the entries from the foot up, the first at the foot, as a menu rising from its control lists them.
 private object FromTheFoot : Arrangement.Vertical {
     override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
@@ -684,7 +695,6 @@ private val CheckTurn = Offset(0.37f, 0.86f)
 private val CheckEnd = Offset(0.94f, 0.12f)
 private const val CheckStroke = 0.17f
 private val ChevronBox = 13.dp
-private val ChevronSize = DpSize(5.dp, 9.9.dp)
 
 private const val LabelLines = 2
 
@@ -692,7 +702,6 @@ private const val LabelLines = 2
 private const val LabelLineHeight = 1.22f
 private const val LabelSpacing = 1.194f
 private val LabelBreathing = 4.dp
-private val ChevronStroke = 2.2.dp
 
 // Measured on a system menu holding a submenu open on an iPhone.
 private const val CoveredAlpha = 0.4f

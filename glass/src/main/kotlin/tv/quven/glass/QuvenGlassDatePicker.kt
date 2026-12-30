@@ -1,20 +1,19 @@
 package tv.quven.glass
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,8 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,7 +39,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.Month
@@ -46,6 +48,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle as DayNameStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Draws Apple's graphical date picker: a month of days under its name, the arrows that move between months, and the
@@ -90,9 +93,9 @@ public fun QuvenGlassDatePicker(
                     Modifier.clickable(role = Role.Button) { choosingMonth = !choosingMonth }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BasicText(monthTitle(month, locale), style = words.copy(fontWeight = FontWeight.SemiBold))
-                    Spacer(Modifier.width(7.3.dp))
-                    GlassChevron(TitleChevron, ChevronStroke, accent, turn = { if (choosingMonth) 1f else 0f })
+                    GlassWords(monthTitle(month, locale), style = words.copy(fontWeight = FontWeight.SemiBold))
+                    Spacer(Modifier.width(7.6.dp))
+                    GlassChevron(ChevronLook.Body, accent, turn = { if (choosingMonth) 1f else 0f })
                 }
                 Spacer(Modifier.weight(1f))
                 Arrow(previousMonthLabel, accent, forward = false, enabled = month > YearMonth.from(range.start)) { shown = month.minusMonths(1).toString() }
@@ -103,19 +106,19 @@ public fun QuvenGlassDatePicker(
                 MonthWheels(month, range, locale, words, Modifier.fillMaxWidth()) { shown = it.toString() }
                 return@Column
             }
-            Row(Modifier.fillMaxWidth().padding(start = WeekdaySide, end = WeekdaySide, top = WeekdayDrop)) {
+            Row(Modifier.fillMaxWidth().padding(top = WeekdayDrop).offset(x = WeekdaysShift)) {
                 repeat(DaysOfWeek) { index ->
                     val day = first.plus(index.toLong())
                     Box(Modifier.weight(1f).height(WeekdayHeight), contentAlignment = Alignment.Center) {
-                        BasicText(day.getDisplayName(DayNameStyle.SHORT, locale).uppercase(locale), style = words.merge(WeekdayText))
+                        CentredWords(day.getDisplayName(DayNameStyle.SHORT, locale).uppercase(locale), words.merge(WeekdayText))
                     }
                 }
             }
             monthCells(month, first).chunked(DaysOfWeek).forEach { week ->
-                Row(Modifier.fillMaxWidth().padding(end = CalendarSide * 2)) {
+                Row(Modifier.fillMaxWidth().padding(end = CalendarSide * 2).offset(x = DaysShift)) {
                     week.forEach { day ->
                         Box(Modifier.weight(1f).height(cell), contentAlignment = Alignment.Center) {
-                            if (day != null) Day(day, DayStanding(chosen = day == selected, today = day == today, offered = day in range), look, Modifier.size(min(cell - 3.dp, DaySize))) { onSelect(day) }
+                            if (day != null) Day(day, DayStanding(chosen = day == selected, today = day == today, offered = day in range), look) { onSelect(day) }
                         }
                     }
                 }
@@ -182,15 +185,15 @@ private class DayLook(val accent: Color, val words: TextStyle, val locale: Local
     }
 }
 
-/** Draws a day's number on its circle. */
+/** Draws a day's number at the middle of its cell, on its circle; the whole cell takes the press. */
 @Composable
-private fun Day(date: LocalDate, standing: DayStanding, look: DayLook, modifier: Modifier, onClick: () -> Unit) {
+private fun Day(date: LocalDate, standing: DayStanding, look: DayLook, onClick: () -> Unit) {
     val spoken = remember(date, look) { date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(look.locale)) }
     Box(
-        modifier
-            .clip(CircleShape)
-            .background(look.fillOf(standing))
-            .clickable(enabled = standing.offered, role = Role.Button, onClick = onClick)
+        Modifier
+            .fillMaxSize()
+            .drawBehind { drawDayCircle(look.fillOf(standing)) }
+            .clickable(interactionSource = null, indication = null, enabled = standing.offered, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = spoken
                 selected = standing.chosen
@@ -199,8 +202,15 @@ private fun Day(date: LocalDate, standing: DayStanding, look: DayLook, modifier:
         contentAlignment = Alignment.Center,
     ) {
         val weight = if (standing.chosen) FontWeight.SemiBold else FontWeight.Normal
-        BasicText(date.dayOfMonth.toString(), style = look.words.copy(color = look.inkOf(standing), fontSize = DayText, fontWeight = weight))
+        CentredWords(date.dayOfMonth.toString(), look.words.copy(color = look.inkOf(standing), fontSize = DayText, fontWeight = weight))
     }
+}
+
+// The circle keeps to whole pixels, where the number at its middle need not.
+private fun DrawScope.drawDayCircle(color: Color) {
+    val across = minOf(size.minDimension - DayGap.toPx(), DaySize.toPx())
+    val corner = Offset(((size.width - across) / 2f).roundToInt().toFloat(), ((size.height - across) / 2f).roundToInt().toFloat())
+    drawOval(color, corner, Size(across, across))
 }
 
 @Composable
@@ -209,7 +219,7 @@ private fun Arrow(label: String, color: Color, forward: Boolean, enabled: Boolea
         Modifier.size(ArrowTouch).clip(RectangleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        GlassChevron(ArrowSize, ArrowStroke, color.copy(alpha = if (enabled) color.alpha else DisabledShare), forward = forward)
+        GlassChevron(ChevronLook.Arrow, color.copy(alpha = if (enabled) color.alpha else DisabledShare), forward = forward)
     }
 }
 
@@ -238,27 +248,26 @@ internal fun monthCells(month: YearMonth, firstDay: java.time.DayOfWeek): List<L
 }
 
 private const val DaysOfWeek = 7
-private const val TodayShare = 0.16f
+private const val TodayShare = 0.12f
 private const val DisabledShare = 0.3f
 private val CalendarMaxWidth = 340.dp
 private val CalendarSide = 1.dp
 private val CalendarTop = 12.7.dp
 private val CalendarFoot = 8.dp
 private val HeadInset = 11.67.dp
-private val HeadEnd = 1.33.dp
+private val HeadEnd = 1.03.dp
 private val HeadHeight = 44.dp
 private val WeekdayDrop = 11.73.dp
 private val WeekdayHeight = 18.dp
 
 /** The room beside the days' names, which are laid out a little wider than the days under them. */
-private val WeekdaySide = 0.15.dp
+// The names and the numbers stand this far past the middle of their columns.
+private val WeekdaysShift = 0.33.dp
+private val DaysShift = 0.33.dp
 private val DaySize = 44.dp
+private val DayGap = 3.dp
 private val ArrowTouch = DpSize(27.dp, 36.dp)
 private val ArrowGap = 18.6.dp
-private val ArrowSize = DpSize(8.dp, 15.dp)
-private val ArrowStroke = 2.8.dp
-private val TitleChevron = DpSize(6.3.dp, 9.8.dp)
-private val ChevronStroke = 2.2.dp
 private val DayText = 20.sp
 private val CalendarText = TextStyle(color = Color.White, fontSize = 17.sp)
 private val WeekdayText = TextStyle(color = Color(0xFF8C8C93), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

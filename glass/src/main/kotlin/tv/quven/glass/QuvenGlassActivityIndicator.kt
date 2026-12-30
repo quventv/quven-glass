@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.floor
 
 /**
  * The sizes of a [QuvenGlassActivityIndicator], measured on an iPhone.
@@ -33,17 +34,17 @@ public enum class QuvenGlassActivityIndicatorSize(
     public val spokeWidth: Dp,
 ) {
     /** The size of a small control, as beside a line of text. */
-    Small(diameter = 14.dp, spokeLength = 4.6.dp, spokeWidth = 1.8.dp),
+    Small(diameter = 14.dp, spokeLength = 4.dp, spokeWidth = 2.dp),
 
     /** The regular size. */
-    Medium(diameter = 20.dp, spokeLength = 6.8.dp, spokeWidth = 2.5.dp),
+    Medium(diameter = 20.dp, spokeLength = 6.65.dp, spokeWidth = 2.5.dp),
 
     /** The size of a wait that fills a screen or a sheet. */
     Large(diameter = 35.dp, spokeLength = 12.7.dp, spokeWidth = 5.dp),
 }
 
 /**
- * Draws a wait as Apple's activity indicator does: eight spokes whose shade steps round, one spoke at a time.
+ * Draws a wait as Apple's activity indicator does: eight spokes whose shade steps round, half a spoke at a time.
  *
  * @param modifier Modifier applied to the indicator.
  * @param size The indicator's size.
@@ -72,27 +73,22 @@ public fun QuvenGlassActivityIndicator(
 }
 
 /**
- * Draws the spokes of an activity indicator, as far round as [shown] of them: the whole wheel at 1, none at 0, which a
- * pull reveals one spoke after another.
+ * Draws the eight spokes of a wait.
  *
  * @param size The indicator's size.
- * @param color The colour of the strongest spoke.
- * @param lead Reads which spoke leads, counted clockwise from the top; a whole number is one step.
- * @param shown The share of the spokes drawn, from 0 to 1.
+ * @param color The colour of a spoke at full strength.
+ * @param light Returns how strongly a spoke shows, counted clockwise from the top; one of no strength is left out.
  */
-internal fun DrawScope.drawSpokes(size: QuvenGlassActivityIndicatorSize, color: Color, lead: Float, shown: Float = 1f) {
+internal fun DrawScope.drawSpokes(size: QuvenGlassActivityIndicatorSize, color: Color, light: (spoke: Int) -> Float) {
     val outer = size.diameter.toPx() / 2f
     val width = size.spokeWidth.toPx()
     val inner = outer - size.spokeLength.toPx() + width / 2f
-    val count = (shown.coerceIn(0f, 1f) * SpokeCount).toInt()
-    val step = lead.toInt().mod(SpokeCount)
-    for (spoke in 0 until count) {
-        // The spoke just led shows strongest, the ones behind it fade to the weakest.
-        val behind = (step - spoke).mod(SpokeCount)
-        val alpha = StrongestSpoke - (StrongestSpoke - WeakestSpoke) * behind / (SpokeCount - 1)
+    for (spoke in 0 until SpokeCount) {
+        val strength = light(spoke)
+        if (strength <= 0f) continue
         rotate(degrees = spoke * 360f / SpokeCount) {
             drawLine(
-                color = color.copy(alpha = color.alpha * alpha),
+                color = color.copy(alpha = color.alpha * strength),
                 start = Offset(center.x, center.y - inner),
                 end = Offset(center.x, center.y - outer + width / 2f),
                 strokeWidth = width,
@@ -102,9 +98,22 @@ internal fun DrawScope.drawSpokes(size: QuvenGlassActivityIndicatorSize, color: 
     }
 }
 
+/**
+ * Returns how strongly a spoke shows: the leading one strongest, the ones behind it fading to the weakest within half the wheel. The wheel
+ * steps by half a spoke.
+ *
+ * @param lead Which spoke leads, counted clockwise from the top.
+ * @param spoke The spoke, counted likewise.
+ * @return Its share of the wait's colour.
+ */
+internal fun spokeLight(lead: Float, spoke: Int): Float {
+    val behind = (floor(lead * StepsPerSpoke) / StepsPerSpoke - spoke).mod(SpokeCount.toFloat())
+    return WeakestSpoke + (StrongestSpoke - WeakestSpoke) * (1f - behind / FadingSpokes).coerceAtLeast(0f)
+}
+
 @Composable
 private fun SpokesCanvas(modifier: Modifier, size: QuvenGlassActivityIndicatorSize, color: Color, lead: () -> Float) {
-    Canvas(modifier.size(size.diameter)) { drawSpokes(size, color, lead()) }
+    Canvas(modifier.size(size.diameter)) { drawSpokes(size, color) { spokeLight(lead(), it) } }
 }
 
 /** The colour of the system's spokes over a dark page. */
@@ -112,8 +121,12 @@ internal val ActivityIndicatorColor: Color = Color(0xFF9D9DA5)
 
 internal const val SpokeCount: Int = 8
 
-private const val StrongestSpoke = 0.78f
-private const val WeakestSpoke = 0.27f
+internal const val StrongestSpoke = 0.764f
+private const val WeakestSpoke = 0.242f
 
-// The system's wheel goes round once in about a second.
-private const val RevolutionMillis = 900
+// How many spokes behind the leading one still fade; the rest stand at the weakest.
+private const val FadingSpokes = 4f
+private const val StepsPerSpoke = 2f
+
+// Sixteen steps of three frames at 60 a second.
+private const val RevolutionMillis = 800

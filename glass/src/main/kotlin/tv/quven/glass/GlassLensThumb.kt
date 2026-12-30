@@ -130,6 +130,7 @@ internal class GlassLensThumb(
             brighten = 0.01f,
             lens = QuvenGlassLens(bevelShare = 0.5f, reachShare = -0.55f),
             specular = 1.6f,
+            rim = QuvenGlassRim.White,
             shadow = Color(0x4D000000),
             shadowRadius = 9.dp,
             // However small, the lens floats over its control and casts the whole of its shadow.

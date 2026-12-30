@@ -3,10 +3,13 @@ package tv.quven.glass
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -72,11 +75,11 @@ public fun QuvenGlassToolbarGroup(
         reduceMotion = reduceMotion,
         interactionSource = presses,
     ) { shownInk ->
-        Row {
+        Row(Modifier.fillMaxWidth().padding(horizontal = endInset(items.size)), Arrangement.SpaceBetween) {
             items.forEach { item ->
                 Box(
                     Modifier
-                        .weight(1f)
+                        .width(ToolbarItemHeight)
                         .fillMaxHeight()
                         .semantics { contentDescription = item.contentDescription }
                         .clickable(interactionSource = presses, indication = null, role = Role.Button, onClick = item.onClick),
@@ -90,13 +93,15 @@ public fun QuvenGlassToolbarGroup(
 }
 
 /**
- * Returns the width of a toolbar capsule holding [count] buttons, as Apple sizes them: a circle for one, and 59 dp more
- * for each further button.
+ * Returns the width of a toolbar capsule holding [count] buttons, as Apple sizes them: a circle for one, and buttons 54 dp apart for more.
  *
  * @param count The number of buttons.
  * @return The width.
  */
-internal fun groupWidth(count: Int): Dp = ToolbarItemHeight + ToolbarItemStep * (count - 1)
+internal fun groupWidth(count: Int): Dp = ToolbarItemHeight + endInset(count) * 2 + ToolbarItemStep * (count - 1)
+
+// The room a capsule keeps before its first button and after its last; a circle is its one button.
+private fun endInset(count: Int): Dp = if (count == 1) 0.dp else SharedEndInset
 
 /** The room between two toolbar groups standing side by side, as Apple's toolbars part them. */
 public val QuvenGlassToolbarGap: Dp = 13.dp
@@ -111,5 +116,7 @@ public val QuvenGlassToolbarJoin: Dp = 16.dp
 // Measured on the system's toolbar on an iPhone and an iPad; a stock icon's glyph fills 20 of its 24, so a 26 dp icon
 // stands as large as the system's symbols.
 private val ToolbarItemHeight = 44.dp
-private val ToolbarItemStep = 57.dp
+private val ToolbarItemStep = 54.dp
+
+private val SharedEndInset = 1.5.dp
 private val ToolbarGlyph = 24.dp

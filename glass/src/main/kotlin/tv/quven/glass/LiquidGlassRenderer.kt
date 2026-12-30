@@ -104,7 +104,9 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         // One blur serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
         val frost = style.frostFor(forms.maxOf { it.rect.minDimension }, this)
         val sigma = if (frost.glowsAlone) 0f else frost.sharp.toPx()
-        val region = glassRegion(forms, if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom) + forms.maxOf { style.lens.outreach(it.rect.minDimension) }, LeastMargin.toPx()))
+        // A rim that mirrors reads the page outside the glass.
+        val least = if (style.rim.mirrors > 0f) MirrorMargin else LeastMargin
+        val region = glassRegion(forms, if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom) + forms.maxOf { style.lens.outreach(it.rect.minDimension) }, least.toPx()))
         val regionOrigin = Offset(region.left.toFloat(), region.top.toFloat())
         val origin = sourceOffset + regionOrigin
         val blurs = blurRadius(sigma) >= MinBlur
@@ -249,8 +251,11 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         const val ThinShadow = 0.12f
         const val ThinShadowRadius = 0.37f
         val LeastMargin = 4.dp
+        val MirrorMargin = 15.dp
         const val FineSigma = 4f
-        const val MinBlur = 0.5f
+
+        // The least radius worth a blur: it softens an edge by one pixel, as the system's sharpest glass does.
+        const val MinBlur = 0.1f
         const val MinBackdropScale = 0.25f
 
         // The margin a frost reads beyond the glass, in standard deviations; [glassMargin] doubles it.

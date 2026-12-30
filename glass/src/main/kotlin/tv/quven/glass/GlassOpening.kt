@@ -1,6 +1,7 @@
 package tv.quven.glass
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -25,6 +26,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toOffset
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
 /**
@@ -133,7 +137,7 @@ internal class MenuOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) {
     @Composable
     override fun Draw(stage: OpeningStage) {
         val look = stage.look
-        OpenedMenu(this, stage, stage.panelHeight()) { entries ->
+        OpenedMenu(this, stage, stage.panelHeight(), look.backdrop) { entries ->
             QuvenGlassMorph(
                 state = morph,
                 expanded = expanded,
@@ -197,26 +201,39 @@ internal fun PresentOpening(
  * @param opening The menu.
  * @param stage Where it is drawn.
  * @param maxHeight The greatest height the menu takes before it scrolls.
+ * @param ground What the menu's glass stands over, or `null` where it draws the static material.
  * @param glass Draws the glass the entries stand in.
  */
 @Composable
-internal fun OpenedMenu(opening: GlassOpening, stage: OpeningStage, maxHeight: Dp, glass: @Composable (entries: @Composable () -> Unit) -> Unit) {
+internal fun OpenedMenu(
+    opening: GlassOpening,
+    stage: OpeningStage,
+    maxHeight: Dp,
+    ground: QuvenGlassBackdrop?,
+    glass: @Composable (entries: @Composable () -> Unit) -> Unit,
+) {
     val look = stage.look
     val submenus = remember(opening) { SubmenuSlot() }
-    glass {
-        CompositionLocalProvider(LocalSubmenuSlot provides submenus) {
-            QuvenGlassMenu(
-                stage.panel.heightIn(max = maxHeight),
-                metrics = look.metrics,
-                colors = look.colors,
-                textStyle = look.textStyle,
-                onChosen = opening.onDismissRequest,
-                rising = opening.morph.rises,
-                content = opening.content,
-            )
+    SideEffect { opening.morph.coverage = submenus::coverage }
+    // A submenu's glass stands over the page and the menu together.
+    val stacked = remember(opening) { QuvenGlassBackdrop() }
+    val submenu = submenus.shown
+    Box(Modifier.fillMaxSize().then(if (submenu != null && ground != null) Modifier.quvenGlassSource(stacked, beneath = listOf(ground)) else Modifier)) {
+        glass {
+            CompositionLocalProvider(LocalSubmenuSlot provides submenus) {
+                QuvenGlassMenu(
+                    stage.panel.heightIn(max = maxHeight),
+                    metrics = look.metrics,
+                    colors = look.colors,
+                    textStyle = look.textStyle,
+                    onChosen = opening.onDismissRequest,
+                    rising = opening.morph.rises,
+                    content = opening.content,
+                )
+            }
         }
     }
-    submenus.shown?.let { OpenSubmenu(it, submenus, opening, stage) }
+    if (submenu != null) OpenSubmenu(submenu, submenus, opening, stage, stacked.takeIf { ground != null })
 }
 
 /**
@@ -227,6 +244,7 @@ internal fun OpenedMenu(opening: GlassOpening, stage: OpeningStage, maxHeight: D
  * @param slot The slot holding it.
  * @param parent The menu it opens over.
  * @param stage Where the menu is drawn.
+ * @param ground What the submenu's glass stands over, or `null` where it draws the static material.
  */
 @Composable
 private fun OpenSubmenu(
@@ -234,6 +252,7 @@ private fun OpenSubmenu(
     slot: SubmenuSlot,
     parent: GlassOpening,
     stage: OpeningStage,
+    ground: QuvenGlassBackdrop?,
 ) {
     val look = stage.look
     val expanded = slot.expanded && parent.expanded
@@ -242,17 +261,18 @@ private fun OpenSubmenu(
         slot.release(submenu)
     }
     if (expanded) BackHandler(onBack = slot::close)
-    val row = (submenu.morph.anchorInWindow ?: Rect.Zero).translate(-stage.origin)
+    // The row as it stood when it was pressed, before its menu receded.
+    val row = remember(submenu) { (submenu.morph.anchorInWindow ?: Rect.Zero).translate(-stage.origin) }
     val headCentre = look.metrics.verticalInset + look.metrics.rowHeight / 2
     QuvenGlassMorph(
         state = submenu.morph,
         expanded = expanded,
         anchor = row,
-        placement = remember(headCentre) { headedOn(headCentre) },
+        placement = remember(headCentre, parent) { overRowOf(parent.morph, headCentre) },
         modifier = Modifier.fillMaxSize(),
         style = look.style,
         cornerRadius = look.metrics.cornerRadius,
-        backdrop = look.backdrop,
+        backdrop = ground,
         reduceMotion = look.reduceMotion,
         fromControl = false,
     ) {
@@ -267,20 +287,28 @@ private fun OpenSubmenu(
             ) {
                 SubmenuHead(submenu, onClose = slot::close)
                 QuvenGlassMenuDivider()
-                submenu.content(this)
+                EntriesColumn(rising = parent.morph.rises, submenu.content)
             }
         }
     }
 }
 
 /**
- * Returns the placement that stands a submenu over its entry's row, aligned with the row's
- * start and its head, [headCentre] below its top, centred on the row, inside the space.
+ * Returns the placement that stands a submenu over its entry's row in [menu], aligned with the row's start and its head on the row as the
+ * menu recedes. Over a menu that rises from its control it rises too, as far as leaves its last entry a little above the menu's own.
  *
+ * @param menu The menu the row is in.
  * @param headCentre The distance from the submenu's top to its head's middle.
  * @return The placement.
  */
-private fun headedOn(headCentre: Dp): QuvenGlassMorphPlacement = QuvenGlassMorphPlacement { size, anchor, space, density ->
-    val top = anchor.center.y - with(density) { headCentre.roundToPx() }
-    IntOffset(anchor.left, top.coerceIn(0, (space.height - size.height).coerceAtLeast(0)))
+private fun overRowOf(menu: QuvenGlassMorphState, headCentre: Dp): QuvenGlassMorphPlacement = QuvenGlassMorphPlacement { size, anchor, space, density ->
+    with(density) {
+        val onRow = menu.recession(coverage = 1f).of(anchor.center.toOffset()).y - (headCentre + HeadAboveRow).toPx()
+        val lowest = menu.openBounds?.takeIf { menu.rises }?.let { it.bottom - FootAboveMenus.toPx() - size.height } ?: Float.POSITIVE_INFINITY
+        IntOffset(anchor.left, minOf(onRow, lowest).roundToInt().coerceIn(0, (space.height - size.height).coerceAtLeast(0)))
+    }
 }
+
+// Read on an iPhone with iOS 27: how far a submenu's head stands above its row's middle, and its foot above that of a menu that rises.
+private val HeadAboveRow = 2.dp
+private val FootAboveMenus = 12.dp

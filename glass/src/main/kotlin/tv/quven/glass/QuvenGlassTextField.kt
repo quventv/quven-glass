@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -81,7 +80,7 @@ public fun QuvenGlassTextField(
             ) {
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) {
-                        BasicText(placeholder, style = words.copy(color = PlaceholderColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        GlassWords(placeholder, style = words.copy(color = PlaceholderColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     field()
                 }

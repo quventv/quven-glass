@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.util.lerp
 import kotlin.math.abs
 
 /**
@@ -49,6 +50,10 @@ internal class MorphFrame {
     var open: Rect by mutableStateOf(Rect.Zero)
         private set
 
+    /** Gets how the panel recedes under a submenu at this frame. */
+    var recession: Recession by mutableStateOf(Recession.None)
+        private set
+
     private val clip = Path()
 
     /**
@@ -57,11 +62,13 @@ internal class MorphFrame {
      * @param body The glass.
      * @param radius The radius of its corners, in pixels.
      * @param open Where the panel stands open.
+     * @param recession How the panel recedes under a submenu.
      */
-    fun update(body: Rect, radius: Float, open: Rect) {
-        this.body = body
-        this.radius = radius.coerceIn(0f, body.minDimension.coerceAtLeast(0f) / 2f)
+    fun update(body: Rect, radius: Float, open: Rect, recession: Recession) {
+        this.body = recession.of(body)
+        this.radius = (radius * recession.scale).coerceIn(0f, this.body.minDimension.coerceAtLeast(0f) / 2f)
         this.open = open
+        this.recession = recession
     }
 
     /**
@@ -97,6 +104,50 @@ internal fun Density.panelConstraints(width: Dp, space: IntSize): Constraints = 
 }
 
 /**
+ * How a menu stands back while a submenu is open over it: a little smaller, about the corner nearest its control.
+ *
+ * @property scale How large it stands, as a share of its own size.
+ * @property about The point it keeps.
+ */
+internal class Recession(val scale: Float, private val about: Offset) {
+
+    /**
+     * Returns where [bounds] stand.
+     *
+     * @param bounds The bounds at full size.
+     * @return The bounds, receded.
+     */
+    fun of(bounds: Rect): Rect = if (scale == 1f) bounds else Rect(of(bounds.topLeft), of(bounds.bottomRight))
+
+    /**
+     * Returns where [point] stands.
+     *
+     * @param point The point at full size.
+     * @return The point, receded.
+     */
+    fun of(point: Offset): Offset = about + (point - about) * scale
+
+    companion object {
+        /** Gets a menu with nothing over it. */
+        val None: Recession = Recession(1f, Offset.Zero)
+    }
+}
+
+/**
+ * Returns how the open panel recedes under the submenu over it.
+ *
+ * @param coverage How far the submenu covers it, from 0 to 1.
+ * @return The recession.
+ */
+internal fun QuvenGlassMorphState.recession(coverage: Float = this.coverage()): Recession {
+    if (coverage == 0f || openBounds == null) return Recession.None
+    return Recession(lerp(1f, RecededScale, coverage), heldCorner)
+}
+
+// Read on an iPhone with iOS 27.
+private const val RecededScale = 0.9725f
+
+/**
  * Places a panel, telling whoever watches the opening where it stands open and whether it rises from its control: it does when it
  * ends at the control's foot, and not when it is only held inside the space past it.
  *
@@ -111,6 +162,8 @@ internal fun QuvenGlassMorphState.open(size: IntSize, anchor: Rect, placement: Q
     val open = Rect(placement.place(size, anchor.toIntRectRounded(), space, density).toOffset(), size.toSize())
     rises = open.top < anchor.top && abs(open.bottom - anchor.bottom) < 1f
     openBounds = open
+    val x = if (abs(open.left - anchor.left) <= abs(open.right - anchor.right)) open.left else open.right
+    heldCorner = Offset(x, if (rises) open.bottom else open.top)
     return open
 }
 

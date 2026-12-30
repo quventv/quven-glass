@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
@@ -470,7 +469,7 @@ private fun EditMenuMore(metrics: EditMenuMetrics, onClick: () -> Unit) {
             .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick),
     ) {
         Box(Modifier.align(Alignment.CenterStart).size(MoreDiameter).background(MoreFill, CircleShape), contentAlignment = Alignment.Center) {
-            MenuChevron(Color.White, turn = { 0f })
+            GlassChevron(ChevronLook.More, Color.White)
         }
     }
 }
@@ -588,7 +587,7 @@ private fun EditMenuAction(label: String, metrics: EditMenuMetrics, textStyle: T
             .padding(horizontal = metrics.actionPadding),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(label, style = textStyle.merge(TextStyle(color = Color.White, fontSize = metrics.actionSize)), maxLines = 1)
+        GlassWords(label, style = textStyle.merge(TextStyle(color = Color.White, fontSize = metrics.actionSize)), maxLines = 1)
     }
 }
 

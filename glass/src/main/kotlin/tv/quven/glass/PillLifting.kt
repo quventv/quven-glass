@@ -174,6 +174,7 @@ private val LensMaterial: QuvenGlassStyle = GlassLensThumb.LensMaterial.copy(
     zoom = 0.93f,
     lens = QuvenGlassLens(bevelShare = 0.31f, reachShare = -0.14f),
     specular = 0.8f,
+    rim = QuvenGlassRim.White,
     dispersion = 0.15f,
     shadow = Color.Transparent,
 ).withTone(QuvenGlassTone.None)

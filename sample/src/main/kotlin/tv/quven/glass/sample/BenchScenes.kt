@@ -92,6 +92,7 @@ import tv.quven.glass.QuvenGlassTextField
 import tv.quven.glass.QuvenGlassToolbarGroup
 import tv.quven.glass.QuvenGlassToolbarItem
 import tv.quven.glass.QuvenGlassWheelPicker
+import tv.quven.glass.quvenEvenInk
 import tv.quven.glass.quvenGlassAnchor
 import tv.quven.glass.quvenGlassInk
 import tv.quven.glass.quvenLiquidGlass
@@ -112,6 +113,7 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "wheel" to { BenchWheel() },
     "calendar" to { BenchCalendar() },
     "menus" to { BenchMenus() },
+    "submenus" to { BenchSubmenus() },
     "context" to { BenchContext() },
     "dialogs" to { BenchDialogs() },
     "presses" to { BenchPresses() },
@@ -210,7 +212,7 @@ private fun BenchValues() {
 private fun BenchSegments(held: Int, onHold: (Int) -> Unit, modifier: Modifier, width: Dp) {
     val names = listOf("Titles", "Actors", "Places")
     QuvenGlassSegmentedControl(names, held, { onHold(names.indexOf(it)) }, modifier, optionWidth = width / 3 - 4.dp) { name, _ ->
-        BasicText(name, style = BenchText.copy(color = Color.White, fontSize = 13.sp))
+        BasicText(name, style = BenchText.copy(color = Color.White, fontSize = 13.sp).quvenEvenInk())
     }
 }
 
@@ -228,7 +230,7 @@ private fun BoxScope.BenchFields() {
     Box(Modifier.offset(24.dp, 140.dp).width(372.dp)) { QuvenGlassTextField(full, { full = it }, "Server name", textStyle = BenchText) }
     Box(Modifier.offset(24.dp, 200.dp).width(372.dp)) { QuvenGlassDisclosureGroup("Advanced", closed, { closed = it }, textStyle = BenchText) {} }
     Box(Modifier.offset(24.dp, 260.dp).width(372.dp)) {
-        QuvenGlassDisclosureGroup("General", open, { open = it }, textStyle = BenchText) { BasicText("Shown", style = BenchText.copy(color = Color.White, fontSize = 17.sp)) }
+        QuvenGlassDisclosureGroup("General", open, { open = it }, textStyle = BenchText) { BasicText("Shown", style = BenchText.copy(color = Color.White, fontSize = 17.sp).quvenEvenInk()) }
     }
     QuvenGlassActivityIndicator(Modifier.at(24, 360))
     QuvenGlassActivityIndicator(Modifier.at(80, 350), QuvenGlassActivityIndicatorSize.Large)
@@ -285,6 +287,25 @@ private fun BenchMenus() {
             Entry("Message", "mail")
             Entry("Mail", "mail")
         }
+    }
+}
+
+/** Menus at the screen's four corners, two that hang and two that rise, each with a menu inside it at another row. */
+@Composable
+private fun BenchSubmenus() {
+    MenuDisc("list", Modifier.at(24, 90)) { NestedEntries(at = 1, "Message", "Mail") }
+    MenuDisc("more", Modifier.at(340, 90)) { NestedEntries(at = 3, "Message", "Mail", "Library", "Star") }
+    MenuDisc("plus", Modifier.at(24, 800)) { NestedEntries(at = 1, "Message", "Mail") }
+    MenuDisc("info", Modifier.at(340, 800)) { NestedEntries(at = 3, "Message", "Mail", "Library", "Star") }
+}
+
+@Composable
+private fun NestedEntries(at: Int, vararg inside: String) {
+    val rows = listOf("Collection" to "list", "Order" to "star", "Saved" to "bookmark")
+    val glyphs = mapOf("Message" to "mail", "Mail" to "mail", "Library" to "list", "Star" to "star")
+    for (place in 0..rows.size) {
+        if (place == at) QuvenGlassSubmenu("Share", icon = benchGlyph("share")) { inside.forEach { Entry(it, glyphs.getValue(it)) } }
+        rows.getOrNull(place)?.let { (name, icon) -> Entry(name, icon) }
     }
 }
 
@@ -352,8 +373,8 @@ private fun BenchDialogs() {
     if (sheet) {
         QuvenGlassSheet(onDismissRequest = { sheet = false }) {
             Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BasicText("Sheet", style = BenchText.copy(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold))
-                BasicText("Drag it up to full height.", style = BenchText.copy(color = Secondary, fontSize = 17.sp))
+                BasicText("Sheet", style = BenchText.copy(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold).quvenEvenInk())
+                BasicText("Drag it up to full height.", style = BenchText.copy(color = Secondary, fontSize = 17.sp).quvenEvenInk())
             }
         }
     }
@@ -361,8 +382,8 @@ private fun BenchDialogs() {
         Column(Modifier.padding(start = 18.dp, top = 18.67.dp, end = 20.dp, bottom = 20.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             // As wide as its longest line, which is how wide SwiftUI draws a text that wraps.
             Column(Modifier.width(174.dp), Arrangement.spacedBy(10.dp)) {
-                BasicText("Popover", style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
-                BasicText("A panel that points at its control.", style = BenchText.copy(color = Secondary, fontSize = 17.sp))
+                BasicText("Popover", style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk())
+                BasicText("A panel that points at its control.", style = BenchText.copy(color = Secondary, fontSize = 17.sp).quvenEvenInk())
             }
         }
     }
@@ -403,7 +424,7 @@ private fun BoxScope.BenchTabs() {
         val choose = Modifier.selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { held = tabs.indexOfFirst { it.first == name } }
         Column(Modifier.fillMaxSize().then(choose).then(if (chosen) Modifier.quvenGlassInk() else Modifier), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             BenchGlyph(glyph, 25.dp, ink)
-            BasicText(name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = FontWeight.Medium))
+            BasicText(name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = FontWeight.Medium).quvenEvenInk())
         }
     }
 }
@@ -417,7 +438,7 @@ private fun BoxScope.BenchBars() {
             QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("more"), "More") {}))
         }
     }
-    BasicText("Library", Modifier.align(Alignment.TopStart).padding(start = 76.dp, top = 80.dp), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
+    BasicText("Library", Modifier.align(Alignment.TopStart).padding(start = 76.dp, top = 80.dp), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk())
 }
 
 @Composable
@@ -434,7 +455,7 @@ private fun BoxScope.BenchList() {
                     textStyle = BenchText,
                 ) {
                     Box(Modifier.fillMaxSize().background(Color.Black).padding(start = 19.75.dp, bottom = 0.67.dp), Alignment.CenterStart) {
-                        BasicText("Row ${row + 1}", style = BenchText.copy(color = Color.White, fontSize = 17.sp))
+                        BasicText("Row ${row + 1}", style = BenchText.copy(color = Color.White, fontSize = 17.sp).quvenEvenInk())
                     }
                     Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2C2C2E)))
                 }

@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Scores the Android bench against the iOS one, widget by widget, from captures of the two phones at 1260 by 2736.
+
+Fidelity is the share of a widget's pixels whose colour is within a CIEDE2000 difference of 5 of the iPhone's, at the same place give or take
+two pixels, which are two thirds of a point. A widget's pixels are those it changes from the bare picture on either phone, so the picture
+never counts. A wait is compared with the iPhone's capture nearest to it in its turn.
+
+Usage: fidelity.py <captures> [--below 96]
+
+The folder holds `ios/` and `android/`, each with `<scene>-<backdrop>.png` for the scenes and states below, `backdrops/<backdrop>.png`,
+and `ios/wait-<n>.png` for the wait at other moments. Needs numpy, scipy, scikit-image and Pillow.
+"""
+import argparse
+import io
+import pathlib
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+from PIL import Image, ImageCms
+from scipy.ndimage import binary_dilation
+from skimage.color import deltaE_ciede2000, rgb2lab
+
+NEAR = 5
+REACH = 2
+SCALE = 3
+MARGIN = 14
+SCREEN = (420, 912)
+OWN_PAGE = {'fields', 'wheel', 'calendar', 'list'}
+
+GLASS = {
+    'disc 36': (24, 90, 36, 36), 'disc 51': (84, 82, 51, 51), 'disc 70': (159, 73, 70, 70), 'disc 100': (253, 58, 100, 100),
+    'capsule 62': (24, 190, 240, 62), 'disc 62': (290, 190, 62, 62), 'panel 170': (24, 282, 372, 170), 'capsule 48': (24, 482, 372, 48),
+    'disc 140': (24, 560, 140, 140), 'card 140': (200, 560, 190, 140), 'capsule 34': (24, 740, 150, 34), 'capsule 28': (200, 743, 110, 28),
+    'disc 44': (340, 735, 44, 44),
+}
+
+# Each scene's widgets by their boxes on the bench, x, y, width and height in points.
+SCENES = {
+    'glass': GLASS, 'clear': GLASS, 'tinted': GLASS,
+    'buttons': {
+        'mini': (24, 86, 60, 36), 'small': (106, 86, 70, 36), 'regular': (206, 82, 96, 42), 'large': (24, 136, 96, 58),
+        'extra large': (146, 136, 136, 58), 'icon and text': (24, 216, 98, 42), 'icon': (136, 216, 52, 42), 'round icon': (204, 216, 48, 42),
+        'disabled': (266, 216, 104, 42), 'blue': (24, 286, 66, 42), 'orange': (97, 286, 98, 42), 'red': (216, 286, 88, 42),
+        'large blue': (24, 340, 96, 58), 'large disabled': (136, 340, 118, 58), 'disc 46': (24, 430, 46, 46), 'disc 56': (100, 425, 56, 56),
+        'disc 69': (190, 418, 69, 69),
+    },
+    'values': {
+        'switch on': (22, 78, 68, 34), 'switch off': (108, 78, 68, 34), 'switch disabled': (194, 78, 68, 34), 'slider': (20, 126, 380, 40),
+        'stepped slider': (20, 176, 380, 44), 'segments': (20, 236, 380, 40), 'stepper': (20, 296, 102, 42), 'page control': (150, 296, 160, 40),
+        'progress': (20, 350, 380, 12), 'orange progress': (20, 370, 380, 12), 'gauge': (20, 408, 380, 82), 'ring': (20, 496, 66, 66),
+        'full ring': (106, 496, 66, 66),
+    },
+    'fields': {
+        'empty field': (20, 86, 380, 42), 'field': (20, 136, 380, 42), 'closed group': (20, 196, 380, 50), 'open group': (20, 256, 380, 80),
+        'wait': (20, 345, 160, 44),
+    },
+    'wheel': {'wheel': (56, 96, 308, 224)},
+    'calendar': {'calendar': (36, 96, 348, 380)},
+    'tabs': {'tab bar': (16, 824, 388, 60)},
+    'bars': {'back': (8, 60, 64, 60), 'title': (150, 60, 90, 60), 'group': (240, 60, 180, 60)},
+    'list': {'rows': (0, 60, 420, 800)},
+    'menu': {'menu': (24, 90, 262, 142)}, 'options': {'options menu': (144, 90, 256, 352)}, 'timer': {'timer menu': (24, 308, 262, 188)},
+    'rising': {'rising menu': (24, 710, 262, 142)}, 'nested': {'menu with a submenu': (146, 392, 254, 102)}, 'submenu-hanging-second': {'submenu hanging, second row': (24, 90, 262, 182)},
+    'submenu-hanging-last': {'submenu hanging, last row': (146, 90, 256, 272)}, 'submenu-rising-second': {'submenu rising, second row': (24, 654, 262, 202)},
+    'submenu-rising-last': {'submenu rising, last row': (146, 594, 256, 262)},
+    'alert': {'alert': (44, 394, 332, 162)}, 'confirm': {'confirmation': (74, 154, 272, 192)}, 'popover': {'popover': (64, 314, 282, 162)},
+    'context': {'context menu': (18, 184, 272, 412)}, 'context2': {'context menu above': (144, 374, 258, 452)}, 'sheet': {'sheet': (14, 434, 392, 452)},
+}
+
+
+def load(path):
+    """Opens a capture in sRGB, whatever profile it carries, as shares of full light."""
+    image = Image.open(path)
+    profile = image.info.get('icc_profile')
+    image = image.convert('RGB')
+    if profile:
+        image = ImageCms.profileToProfile(image, ImageCms.ImageCmsProfile(io.BytesIO(profile)), ImageCms.createProfile('sRGB'), outputMode='RGB')
+    width, height = (side * SCALE for side in SCREEN)
+    return np.asarray(image.crop((0, 0, width, height)), np.float32) / 255
+
+
+def nearest(one, two):
+    """Gives, for each pixel of one, its least difference from the pixels of two within reach."""
+    best = np.full(one.shape[:2], np.inf, np.float32)
+    for dx in range(-REACH, REACH + 1):
+        for dy in range(-REACH, REACH + 1):
+            left = best > 0.5
+            best[left] = np.minimum(best[left], deltaE_ciede2000(one[left], np.roll(two, (dy, dx), (0, 1))[left]))
+    return best
+
+
+def fidelity(ios, android, bare):
+    """Gives the share of the widget's pixels that are near in colour, seen from both phones."""
+    changed = (np.abs(ios - bare).max(-1) > 0.014) | (np.abs(android - bare).max(-1) > 0.014)
+    widget = binary_dilation(changed, iterations=REACH)
+    first, second = rgb2lab(ios), rgb2lab(android)
+    return float((np.maximum(nearest(first, second), nearest(second, first))[widget] <= NEAR).mean() * 100)
+
+
+def score(job):
+    """Scores one widget of one capture."""
+    folder, name, widget, (x, y, width, height) = job
+    scene, backdrop = name.rsplit('-', 1)
+    box = np.s_[max(0, y - MARGIN) * SCALE:min(SCREEN[1], y + height + MARGIN) * SCALE, max(0, x - MARGIN) * SCALE:min(SCREEN[0], x + width + MARGIN) * SCALE]
+    android = load(folder / 'android' / f'{name}.png')[box]
+    bare = np.zeros_like(android) if scene in OWN_PAGE else load(folder / 'backdrops' / f'{backdrop}.png')[box]
+    moments = sorted((folder / 'ios').glob('wait-*.png')) if widget == 'wait' else [folder / 'ios' / f'{name}.png']
+    return name, widget, max(fidelity(load(moment)[box], android, bare) for moment in moments)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('captures', type=pathlib.Path)
+    parser.add_argument('--below', type=float, default=96, help='mark the widgets under this percentage')
+    options = parser.parse_args()
+    names = sorted(path.stem for path in (options.captures / 'android').glob('*.png'))
+    unknown = [name for name in names if name.rsplit('-', 1)[0] not in SCENES]
+    if unknown:
+        parser.error(f'no scene is named {", ".join(unknown)}')
+    jobs = [(options.captures, name, widget, box) for name in names for widget, box in SCENES[name.rsplit('-', 1)[0]].items()]
+    with ProcessPoolExecutor() as pool:
+        scores = list(pool.map(score, jobs))
+    for name, widget, share in scores:
+        print(f'{name:16} {widget:18} {share:5.1f}%{"  below" if share < options.below else ""}')
+    print(f'{len(scores)} widgets, {np.mean([share for *_, share in scores]):.1f}% on average, {sum(share < options.below for *_, share in scores)} below {options.below:g}%')
+
+
+if __name__ == '__main__':
+    main()

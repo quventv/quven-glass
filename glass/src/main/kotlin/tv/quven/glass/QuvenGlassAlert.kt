@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -452,11 +451,11 @@ private fun ColumnScope.AlertContent(
             .verticalScroll(rememberScrollState())
             .padding(start = TextInset, end = TextInset, top = TopInset),
     ) {
-        BasicText(title, style = textStyle.merge(TitleStyle))
+        GlassWords(title, style = textStyle.merge(TitleStyle))
         message?.let {
             Spacer(Modifier.height(MessageGap))
             // The last word never stands alone on its line; what is read out and looked for stays as the caller wrote it.
-            BasicText(it.withLastWordsJoined(), Modifier.clearAndSetSemantics { text = AnnotatedString(it) }, style = textStyle.merge(MessageStyle))
+            GlassWords(it.withLastWordsJoined(), Modifier.clearAndSetSemantics { text = AnnotatedString(it) }, style = textStyle.merge(MessageStyle))
         }
         content?.invoke(this)
     }
@@ -506,7 +505,7 @@ private fun AlertButton(
             .dimmedUnless(action.enabled),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(action.label, if (destructive) Modifier.quvenGlassInk() else Modifier, style = textStyle.merge(ActionStyle.copy(color = ink)), maxLines = 1)
+        GlassWords(action.label, if (destructive) Modifier.quvenGlassInk() else Modifier, style = textStyle.merge(ActionStyle.copy(color = ink)), maxLines = 1)
     }
 }
 

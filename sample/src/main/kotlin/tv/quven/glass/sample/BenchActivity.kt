@@ -162,6 +162,11 @@ private fun pattern(name: String): ImageBitmap? {
             }
             IntArray(width * height) { line[if (across) it % width else it / width] }
         }
+        "line" -> {
+            val across = fields[1] == "x"
+            val (period, from) = fields.drop(2).map(String::toInt)
+            IntArray(width * height) { if (((if (across) it % width else it / width) / 3 - from + period) % period < 3) -1 else 0xFF000000.toInt() }
+        }
         else -> return null
     }
     return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,7 +47,7 @@ class QuvenGlassSubmenuTest {
 
         val row = compose.onAllNodesWithText("Share").onFirst().getUnclippedBoundsInRoot()
         val head = compose.onAllNodesWithText("Share").onLast().getUnclippedBoundsInRoot()
-        assertEquals((row.top + row.bottom).value / 2f, (head.top + head.bottom).value / 2f, 1f)
+        assertEquals(middleOf(row) - 2f, middleOf(head), 1f)
         assertTrue(compose.onNodeWithText("Message").fetchSemanticsNode().layoutInfo.isPlaced)
         assertTrue(expanded)
     }
@@ -77,9 +78,41 @@ class QuvenGlassSubmenuTest {
         assertTrue(!expanded)
     }
 
-    private fun render() {
+    @Test
+    fun aMenuUnderItsSubmenu_recedesTowardsItsControl_andComesBack() {
+        render()
+        val before = boundsOf("Download")
+        compose.onNodeWithText("Share").performClick()
+        compose.waitForIdle()
+
+        val covered = boundsOf("Download")
+        // Its control stands at its right, so its left comes in.
+        assertTrue(covered.left > before.left)
+        assertEquals(before.top.value, covered.top.value, 1f)
+
+        compose.onAllNodesWithText("Share").onLast().performClick()
+        compose.waitForIdle()
+        assertEquals(before, boundsOf("Download"))
+    }
+
+    @Test
+    fun aSubmenuOfARisingMenu_risesToo_itsEntriesFromTheFootUp_aboveTheMenusLast() {
+        render(top = 500f)
+        val last = boundsOf("Download")
+        compose.onNodeWithText("Share").performClick()
+        compose.waitForIdle()
+
+        assertTrue(boundsOf("Mail").top < boundsOf("Message").top)
+        assertEquals(middleOf(last) - 12f, middleOf(boundsOf("Message")), 1f)
+    }
+
+    private fun boundsOf(text: String): DpRect = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun middleOf(bounds: DpRect): Float = (bounds.top.value + bounds.bottom.value) / 2f
+
+    private fun render(top: Float = 40f) {
         compose.setMenuContent(QuvenGlassMenuMetrics.Phone) {
-            Box(Modifier.offset(700.dp, 40.dp).size(46.dp).quvenGlassAnchor(morph))
+            Box(Modifier.offset(700.dp, top.dp).size(46.dp).quvenGlassAnchor(morph))
             QuvenGlassDropdown(state = morph, expanded = expanded, onDismissRequest = { expanded = false }) {
                 QuvenGlassMenuItem("Download", {})
                 QuvenGlassSubmenu("Share") {

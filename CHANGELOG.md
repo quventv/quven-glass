@@ -2,6 +2,22 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.6] - 2026-12-30
+
+### Added
+- `QuvenGlassRim`, the `rim` of a style: what the light at the edge of glass shows. `Frosted` mirrors the page outside the glass, `Clear` heightens what the glass bends, `White` is plain light.
+- `quvenEvenInk` draws a text style's letters as heavy as an iPhone does, where Android thickens light ones. The library's own words use it.
+
+### Fixed
+- A submenu of a menu that rises from its control rises with it, its entries from the foot up, and shows through its glass the menu under it, which stands back a little towards its control. The chevrons of menus are smaller and nearer the edge.
+- The bright line at the edge of regular glass reflects what lies 4 to 17 dp outside it, as on an iPhone with iOS 27, and takes its colours; clear glass has a stronger one, coloured by what it bends.
+- Light bends round a corner towards the corner's centre, and the ends of capsules turn into their sides as iOS draws them.
+- The dark line outside glass darkens the page under it and no longer takes the glass's tint.
+- The activity indicator fades over four spokes, steps by half a spoke and turns in 0.8 s. Under a pull its spokes light one after another.
+- Clear glass blurs less the larger it is, and the sharpest regular glass softens an edge by one pixel.
+- Toolbar buttons are 44 dp wide and 54 dp apart; a group of three or more is 3 dp narrower for each button past the second.
+- A calendar's numbers stand at the exact middle of their cells, each of which takes the press whole; today's disc is fainter, and the chevrons have the shape of the system's.
+
 ## [4.1.5] - 2026-12-30
 
 ### Added

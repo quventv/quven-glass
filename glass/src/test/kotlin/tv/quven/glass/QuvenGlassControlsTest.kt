@@ -35,10 +35,6 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.YearMonth
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,6 +44,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -237,12 +238,15 @@ class QuvenGlassControlsTest {
     }
 
     @Test
-    fun aPull_drawsItsSpokesOneAfterAnother_andTheLastOfThemAtTheThreshold() {
-        assertEquals(1f / SpokeCount, spokesShown(0.3f), 0.001f)
-        assertTrue(spokesShown(0.94f) < 0.6f)
-        assertEquals(1f, spokesShown(1f), 0f)
-        assertEquals(0f, spokesOpacity(0.3f), 0f)
-        assertEquals(1f, spokesOpacity(1f), 0f)
+    fun aPull_brightensTheTopSpokeFirst_andTheOthersRoundTheWheel() {
+        assertEquals(List(SpokeCount) { 0f }, List(SpokeCount) { pulledSpokeLight(0.2f, it) })
+        assertEquals(2, List(SpokeCount) { pulledSpokeLight(0.65f, it) }.count { it > 0f })
+        assertEquals(4, List(SpokeCount) { pulledSpokeLight(0.89f, it) }.count { it > 0f })
+
+        val asked = List(SpokeCount) { pulledSpokeLight(1f, it) }
+        assertEquals(7, asked.count { it > 0f })
+        assertEquals(asked.sortedDescending(), asked)
+        assertEquals(StrongestSpoke, pulledSpokeLight(1.2f, 0), 0f)
     }
 
     @Test
@@ -250,6 +254,16 @@ class QuvenGlassControlsTest {
         assertEquals(Math.toRadians(20.7), wheelAngle(32f, row = 32f), 1e-6)
         assertEquals(1f, wheelFade(0.0), 0f)
         assertTrue(wheelFade(wheelAngle(64f, 32f)) < wheelFade(wheelAngle(32f, 32f)))
+    }
+
+    @Test
+    fun aWait_leadsWithItsStrongestSpoke_fadesHalfTheWheelBehindIt_andStepsByHalfASpoke() {
+        val lights = List(SpokeCount) { spokeLight(lead = 3f, spoke = it) }
+
+        assertEquals(listOf(37, 50, 63, 76, 24, 24, 24, 24), lights.map { (it * 100).roundToInt() })
+        assertEquals(spokeLight(3f, 3), spokeLight(3.4f, 3), 0f)
+        assertTrue(spokeLight(3.5f, 3) < spokeLight(3f, 3))
+        assertEquals(spokeLight(0.5f, 0), spokeLight(8.5f, 0), 0.001f)
     }
 
     @Test

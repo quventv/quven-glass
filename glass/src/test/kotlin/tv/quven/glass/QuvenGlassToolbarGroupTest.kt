@@ -23,9 +23,10 @@ class QuvenGlassToolbarGroupTest {
     val compose = createComposeRule()
 
     @Test
-    fun aGroup_isACircleForOneButton_andGrowsFiftySevenForEachMore() {
+    fun aGroup_isACircleForOneButton_andStandsMoreFiftyFourApart() {
         assertEquals(44.dp, groupWidth(1))
         assertEquals(101.dp, groupWidth(2))
+        assertEquals(155.dp, groupWidth(3))
     }
 
     @Test
@@ -41,7 +42,7 @@ class QuvenGlassToolbarGroupTest {
     }
 
     @Test
-    fun eachButton_answersItsOwnPress_andSharesTheCapsuleEvenly() {
+    fun eachButton_answersItsOwnPress_andStandsAsFarFromItsEndAsTheOther() {
         var pressed = ""
         val glyph = ColorPainter(Color.White)
         compose.setGlassContent {
@@ -55,6 +56,9 @@ class QuvenGlassToolbarGroupTest {
 
         compose.runOnIdle { assertEquals("Favorite", pressed) }
         val share = compose.onNodeWithContentDescription("Share").getUnclippedBoundsInRoot()
-        assertEquals(50.5f, (share.right - share.left).value, 0.5f)
+        val favorite = compose.onNodeWithContentDescription("Favorite").getUnclippedBoundsInRoot()
+        assertEquals(44f, (share.right - share.left).value, 0.01f)
+        assertEquals(54f, (favorite.left - share.left).value, 1f)
+        assertEquals(share.left.value, 101f - favorite.right.value, 1f)
     }
 }

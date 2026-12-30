@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -226,7 +225,7 @@ private fun SwipedAction(action: QuvenGlassSwipeAction, swipe: RowSwipe, textSty
             .padding(horizontal = ActionPadding),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(action.label, style = ActionText.merge(textStyle), maxLines = 1)
+        GlassWords(action.label, style = ActionText.merge(textStyle), maxLines = 1)
     }
 }
 

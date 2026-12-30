@@ -48,6 +48,7 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     Aura("aura", 4),
     AuraEdge("auraEdge", 4),
     Light("light", 3),
+    RimLook("rimLook", 4),
     Detail("detail", 2),
     Tint("tint", 4),
     Platter("platter", 4),
@@ -119,6 +120,7 @@ uniform float blend;
 uniform float4 aura;
 uniform float4 auraEdge;
 uniform float3 light;
+uniform float4 rimLook;
 uniform float2 detail;
 uniform float4 tint;
 uniform float4 platter;
@@ -160,10 +162,16 @@ const float SHEEN_GAIN = 0.075;
 const float SHEEN_DP = 2.6;
 const float LINE_SPREAD = 0.6;
 const float DARK_LINE_DP = 0.5;
-// Apple's continuous corner, read on an iPhone with iOS 27: |x|^2.7 + |y|^2.7 over 1.29 times the radius it is given.
-const float CORNER_POWER = 2.7;
-const float CORNER_REACH = 0.29;
-const half DARK_LINE = 0.32;
+// Apple's continuous corner, read from fringes under clear glass on an iPhone with iOS 27: it reaches 1.528665 times the radius it is given
+// along both sides, |x|^3.61 + |y|^3.61 about the point that far in.
+const float CORNER_POWER = 3.61;
+const float CORNER_REACH = 0.528665;
+// A capsule's end starts to turn as far in, so it stands inside a half circle by up to this share of its radius, most at its shoulder.
+const float SHOULDER_INSET = 0.0172;
+// The line outside keeps this much of the page, and more of what is bright.
+const half LINE_KEEPS = 0.1;
+const half LINE_SPARES = 0.6;
+const half LINE_BRIGHT = 0.55;
 // How dark the line about glass is where it is drawn over what it cannot read.
 const float SEEN_THROUGH_LINE = 0.13;
 const half TINT_GLOW = 0.09;
@@ -177,6 +185,17 @@ half luma(half3 c) {
 }
 
 // The direction away from a rounded rectangle, and the signed distance to it.
+// How far a capsule's outline stands inside its half circles, d being its place from the end's centre and n which way its edge faces: a
+// share of the radius r, most at the shoulder, where the straight side starts to turn. A circle has no straight side and no shoulder.
+float shoulderInset(float2 d, float2 halves, float2 n, float r) {
+    float room = clamp(abs(halves.x - halves.y) / max(CORNER_REACH * r, EPSILON), 0.0, 1.0);
+    bool lies = halves.x > halves.y;
+    float from = 1.0 - (lies ? d.x : d.y) / r;
+    float falls = clamp((from - 0.9) / (0.1 + CORNER_REACH), 0.0, 1.0);
+    return SHOULDER_INSET * r * room * smoothstep(0.42, 0.86, from) * pow(1.0 - falls, 1.6) * abs(lies ? n.y : n.x);
+}
+
+// A rounded rectangle: which way its edge faces from p, and p's signed distance from it.
 float3 roundBox(float2 p, float4 rect, float4 radii) {
     float2 q = p - 0.5 * (rect.xy + rect.zw);
     float2 halves = 0.5 * (rect.zw - rect.xy);
@@ -186,18 +205,15 @@ float3 roundBox(float2 p, float4 rect, float4 radii) {
     float runs = clamp((min(halves.x, halves.y) - r) / max(CORNER_REACH * r, EPSILON), 0.0, 1.0);
     r *= 1.0 + CORNER_REACH * runs;
     float2 d = abs(q) - halves + r;
+    float3 box = d.x > d.y ? float3(side.x, 0.0, d.x - r) : float3(0.0, side.y, d.y - r);
     if (min(d.x, d.y) > 0.0) {
-        if (runs == 0.0) {
-            float away = length(d);
-            return float3(side * d / max(away, EPSILON), away - r);
-        }
+        // Light bends towards the corner's centre, and lines of equal depth are the outline drawn smaller about it.
         float bend = mix(2.0, CORNER_POWER, runs);
-        float away = pow(pow(d.x, bend) + pow(d.y, bend), 1.0 / bend);
-        float2 slope = pow(d / away, float2(bend - 1.0));
-        float steep = length(slope);
-        return float3(side * slope / steep, (away - r) / steep);
+        float away = runs == 0.0 ? length(d) : pow(pow(d.x, bend) + pow(d.y, bend), 1.0 / bend);
+        box = float3(side * d / max(length(d), EPSILON), away - r);
     }
-    return d.x > d.y ? float3(side.x, 0.0, d.x - r) : float3(0.0, side.y, d.y - r);
+    box.z += runs < 1.0 ? (1.0 - runs) * shoulderInset(d, halves, box.xy, r) : 0.0;
+    return box;
 }
 
 // The union of two outlines, rounded where they come within k of each other, its direction blended as its distance is.
@@ -403,16 +419,45 @@ half3 tonedAt(Ground g, half3 x, half3 squared, float2 around, out half3 seen) {
     return toned;
 }
 
-// The light the rim catches at a depth inside the edge, given how squarely it faces the two lights.
-float rimShine(float inside, float facing) {
+// How much light the rim catches at a depth inside the edge, given how squarely it faces the two lights: a bright line at the edge, and a
+// sheen that fades farther in.
+float2 rimShine(float inside, float facing) {
     if (inside >= SHEEN_END_DP) {
-        return 0.0;
+        return float2(0.0);
     }
     float focused = facing * facing;
     focused *= focused;
     focused *= focused;
     float line = max(LINE_GAIN - LINE_FALL * inside, 0.0) * (1.0 - smoothstep(LINE_DP - 0.1, LINE_DP + 0.1, inside));
-    return light.x * mix(focused, facing, LINE_SPREAD) * (line + SHEEN_GAIN * exp(-inside / SHEEN_DP));
+    return light.x * mix(focused, facing, LINE_SPREAD) * float2(line, SHEEN_GAIN * exp(-inside / SHEEN_DP));
+}
+
+// The page the line at the rim mirrors, from outside the glass: a ramp from a few dp off the edge to its height 14 off.
+half3 mirroredAt(float2 coord, float2 n) {
+    float2 out1 = n * detail.y;
+    return 0.12 * pictureAt(coord + out1 * 6.5) + 0.3 * pictureAt(coord + out1 * 10.0) + 0.58 * pictureAt(coord + out1 * 13.0);
+}
+
+// The colour of the rim's light by the style's rim: `rimLook.x`, how much of the line mirrors the page outside, the rest showing what the
+// glass bends, x; `rimLook.y`, how far colours are taken past white light; `rimLook.z`, how far bright places are spared. A rim that mirrors
+// shows how the page outside stands out from what lies around, and its sheen how x stands out from its own grey.
+half3 rimLightOf(float2 coord, float2 n, float2 shine, half3 x, float2 around) {
+    half mirrors = half(rimLook.x);
+    half vivid = half(rimLook.y);
+    half3 line = 1.0 + vivid * (x - mirrors * luma(x));
+    half3 sheen = line;
+    if (mirrors > 0.0 && shine.x > 0.0) {
+        half3 near = aura.w > 0.0 ? auraAt(around) : x;
+        line = 1.0 + vivid * (mix(x, mirroredAt(coord, n), mirrors) - mirrors * luma(near));
+    }
+    half spared = mix(1.0, min(1.0, 2.0 * (1.0 - luma(x))), half(rimLook.z));
+    return max(half(shine.x) * line + half(shine.y) * sheen, 0.0) * spared;
+}
+
+// The line outside the glass: it darkens the page it lies on, dark places the most, and takes `rimLook.w` more of a bright one.
+half3 outlineOver(float2 coord) {
+    half3 page = pictureAt(coord);
+    return page * clamp(LINE_KEEPS + LINE_SPARES * page - half(rimLook.w) * max(luma(page) - LINE_BRIGHT, 0.0), 0.0, 1.0);
 }
 
 // The glass under its pills, each a tone and a colour over it.
@@ -450,6 +495,50 @@ half3 answering(Ground g, half3 rgb, half3 seen, float2 at) {
     return rgb;
 }
 
+// Where the ray through a point lands, bent by shift towards the rim, and which place of the aura it sees.
+void landing(Ground g, float2 coord, float2 n, float shift, out float2 at, out float2 around) {
+    at = coord - n * shift;
+    around = coord;
+    if (LIVE) {
+        float zoomed = zoom * mix(1.0, pressZoom, g.glow);
+        if (zoomed != 1.0 && g.edge.z < 0.0) {
+            float2 centre = 0.5 * (g.rect.xy + g.rect.zw);
+            at = centre + (at - centre) * zoomed;
+            around = centre + (around - centre) * zoomed;
+        }
+        at = throughPills(coord, at);
+    }
+}
+
+// The colour the ray brings back, its red and blue parted along the bend.
+half3 broughtBack(float2 at, float2 n, float shift) {
+    half3 x = pictureAt(at);
+    float spread = detail.x * abs(shift);
+    return spread > MIN_SPREAD_PX ? half3(pictureAt(at + n * spread).r, x.g, pictureAt(at - n * spread).b) : x;
+}
+
+// The glass's colour under its tint, which brightens a little with what lies under it, and the light its rim catches over both.
+half3 litUnderTint(Ground g, float2 coord, float2 n, half3 toned, half3 seen, half3 x, float2 around, float2 shine, float glow) {
+    half3 hue = half3(tint.rgb);
+    half covers = half(tint.a);
+    half3 rgb = mix(clamp(toned, 0.0, 1.0), hue + (1.0 - hue) * (TINT_GLOW * luma(seen)), covers);
+    float whole = shine.x + shine.y + glow;
+    half3 bare = whole > 0.0 && covers < 1.0 ? rimLightOf(coord, n, shine, x, around) + half(glow) : half3(0.0);
+    return rgb + mix(bare, half(whole) * min(TINT_SHINE + TINT_SHINE_OWN * hue, 1.0), covers);
+}
+
+// What a press, a pill and a glowing rim make of the lit glass.
+half3 enlivened(Ground g, float2 coord, float2 n, half3 rgb, half3 seen, float2 at, half rim) {
+    if (pressTintGlow > 1.0) {
+        rgb = mix(rgb, clamp(rgb * half(pressTintGlow), 0.0, 1.0), half(g.glow * tint.a));
+    }
+    rgb = answering(g, underPills(coord, rgb, g.turned), seen, at);
+    if (rimGlow > 0.0 && rim > 0.0) {
+        rgb = mix(rgb, clamp(backdropAt(coord + n * RIM_REACH_DP * detail.y) * half(rimGlow), 0.0, 1.0), rim);
+    }
+    return rgb;
+}
+
 half4 main(float2 coord) {
     float pixel = detail.y;
     Ground g = groundAt(coord);
@@ -459,27 +548,12 @@ half4 main(float2 coord) {
     }
     float depth = max(-d, 0.0);
     float2 n = g.edge.xy / max(length(g.edge.xy), EPSILON);
-
-    // Where the ray lands.
     float shift = depth < g.bevel.x ? foldAt(depth, g.bevel) * (1.0 + LIFT_REACH_GAIN * g.lift) : 0.0;
-    float2 at = coord - n * shift;
-    float2 around = coord;
-    if (LIVE) {
-        float zoomed = zoom * mix(1.0, pressZoom, g.glow);
-        if (zoomed != 1.0 && d < 0.0) {
-            float2 centre = 0.5 * (g.rect.xy + g.rect.zw);
-            at = centre + (at - centre) * zoomed;
-            around = centre + (around - centre) * zoomed;
-        }
-        at = throughPills(coord, at);
-    }
+    float2 at;
+    float2 around;
+    landing(g, coord, n, shift, at, around);
 
-    // The colour it brings back.
-    half3 x = pictureAt(at);
-    float spread = detail.x * abs(shift);
-    if (spread > MIN_SPREAD_PX) {
-        x = half3(pictureAt(at + n * spread).r, x.g, pictureAt(at - n * spread).b);
-    }
+    half3 x = broughtBack(at, n, shift);
     half3 squared = x * luma(x);
     if (LIVE && platterTone.w > 0.0) {
         mistAt(coord, at, x, squared);
@@ -487,37 +561,27 @@ half4 main(float2 coord) {
     half3 seen;
     half3 toned = tonedAt(g, x, squared, around, seen);
 
-    // A tint covers the glass and brightens a little with what lies under it; the rim catches its light over the tint.
-    half3 hue = half3(tint.rgb);
-    half covers = half(tint.a);
-    half3 rgb = mix(clamp(toned, 0.0, 1.0), hue + (1.0 - hue) * (TINT_GLOW * luma(seen)), covers);
     float facing = dot(n, light.yz);
     facing *= facing;
     float inside = depth / pixel;
     bool lit = pressLighten > 0.0 || g.white > 0.0 || g.touched > 0.0;
-    float shine = rimShine(inside, facing) + (LIVE && !lit ? LIFT_GLOW * g.glow : 0.0);
-    rgb += half(shine) * mix(half3(1.0), min(TINT_SHINE + TINT_SHINE_OWN * hue, 1.0), covers);
+    float glow = LIVE && !lit ? LIFT_GLOW * g.glow : 0.0;
+    float2 shine = rimShine(inside, facing);
+    half3 rgb = litUnderTint(g, coord, n, toned, seen, x, around, shine, glow);
     half rim = half(1.0 - smoothstep(0.0, RIM_WIDTH_DP, inside));
     if (LIVE) {
-        if (pressTintGlow > 1.0) {
-            rgb = mix(rgb, clamp(rgb * half(pressTintGlow), 0.0, 1.0), half(g.glow) * covers);
-        }
-        rgb = answering(g, underPills(coord, rgb, g.turned), seen, at);
-        if (rimGlow > 0.0 && rim > 0.0) {
-            rgb = mix(rgb, clamp(backdropAt(coord + n * RIM_REACH_DP * pixel) * half(rimGlow), 0.0, 1.0), rim);
-        }
+        rgb = enlivened(g, coord, n, rgb, seen, at, rim);
     }
     rgb = clamp(mix(rgb, half3(1.0), rim * half(rimLight)), 0.0, 1.0);
 
     float alpha = clamp(0.5 - d, 0.0, 1.0);
-    half dark = half(light.x * (1.0 - facing) * (1.0 - alpha) * clamp(0.5 - d + DARK_LINE_DP * pixel, 0.0, 1.0));
+    half dark = half(min(light.x, 1.0) * (1.0 - facing) * (1.0 - alpha) * clamp(0.5 - d + DARK_LINE_DP * pixel, 0.0, 1.0));
     if (LIVE && seeThrough > 0.5) {
         half body = half(alpha) * content.eval(at).a;
         // Where the content is clear the glass shows only its light: the shine and the rim's own light.
-        half shown = (half(alpha) - body) * half(clamp(shine + float(rim) * rimLight + veil, 0.0, 1.0));
+        half shown = (half(alpha) - body) * half(clamp(shine.x + shine.y + glow + float(rim) * rimLight + veil, 0.0, 1.0));
         return half4(rgb * body + shown, body + shown + dark * half(SEEN_THROUGH_LINE));
     }
-    half3 outside = clamp(mix(toned, hue, covers) - DARK_LINE, 0.0, 1.0);
-    return half4(rgb * half(alpha) + outside * dark, half(alpha) + dark);
+    return half4(rgb * half(alpha) + (dark > 0.0 ? outlineOver(coord) : half3(0.0)) * dark, half(alpha) + dark);
 }
 """

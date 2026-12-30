@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,14 +88,14 @@ public fun QuvenGlassGauge(
 ) {
     val words = GaugeText.merge(textStyle)
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        label?.let { BasicText(it, Modifier.padding(bottom = LabelGap), style = words) }
+        label?.let { GlassWords(it, Modifier.padding(bottom = LabelGap), style = words) }
         QuvenGlassProgressBar(
             progress = { value },
             color = color,
             trackColor = GaugeTrack,
             height = LinearGaugeHeight,
         )
-        valueLabel?.let { BasicText(it, Modifier.padding(top = ValueGap), style = words) }
+        valueLabel?.let { GlassWords(it, Modifier.padding(top = ValueGap), style = words) }
     }
 }
 
@@ -124,13 +123,13 @@ public fun QuvenGlassCircularGauge(
     val level = value.coerceIn(0f, 1f)
     Box(modifier.size(RingDiameter).progressSemantics(level), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(RingDiameter)) { with(style) { drawRing(level, color) } }
-        BasicText(
+        GlassWords(
             valueLabel,
             Modifier.padding(bottom = style.valueRise * 2),
             style = GaugeValue.merge(textStyle).merge(TextStyle(color = color)),
         )
         if (style == QuvenGlassGaugeStyle.Open && label != null) {
-            BasicText(label, style = GaugeCaption.merge(textStyle).merge(TextStyle(color = color)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = CaptionRise))
+            GlassWords(label, style = GaugeCaption.merge(textStyle).merge(TextStyle(color = color)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = CaptionRise))
         }
     }
 }

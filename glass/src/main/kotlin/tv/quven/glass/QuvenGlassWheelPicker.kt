@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,7 +81,7 @@ public fun <T> QuvenGlassWheelPicker(
             modifier = Modifier.fillMaxWidth().height(PickerHeight).semantics { collectionInfo = CollectionInfo(options.size, 1) },
             contentPadding = PaddingValues(vertical = (PickerHeight - RowHeight) / 2),
         ) {
-            items(options.size) { index -> WheelRow(state, index, chosen = index == chosen) { BasicText(label(options[index]), style = words, maxLines = 1) } }
+            items(options.size) { index -> WheelRow(state, index, chosen = index == chosen) { GlassWords(label(options[index]), style = words, maxLines = 1) } }
         }
     }
 }

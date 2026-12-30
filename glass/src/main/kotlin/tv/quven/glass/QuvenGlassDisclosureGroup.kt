@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -28,7 +27,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,8 +68,8 @@ public fun QuvenGlassDisclosureGroup(
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(title, Modifier.weight(1f), style = TextStyle(color = color, fontSize = 17.sp).merge(textStyle))
-            GlassChevron(ChevronSize, ChevronStroke, Color.White, Modifier.padding(end = ChevronInset).offset { chevronDrift(turn) }, turn = { turn })
+            GlassWords(title, Modifier.weight(1f), style = TextStyle(color = color, fontSize = 17.sp).merge(textStyle))
+            GlassChevron(ChevronLook.Body, Color.White, Modifier.padding(end = ChevronInset).offset { chevronDrift(turn) }, turn = { turn })
         }
         AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.fillMaxWidth().padding(top = ContentDrop), horizontalAlignment = Alignment.CenterHorizontally, content = content)
@@ -81,9 +79,7 @@ public fun QuvenGlassDisclosureGroup(
 
 // As tall as the system's; a finger still finds it in the 48 dp Compose gives a smaller control.
 private val RowHeight = 28.dp
-private val ChevronSize = DpSize(5.2.dp, 10.4.dp)
-private val ChevronStroke = 2.dp
-private val ChevronInset = 1.67.dp
+private val ChevronInset = 1.61.dp
 private val ContentDrop = 0.67.dp
 
 // The system turns its chevron about a point off its middle, so an open one stands a little to the side and lower.

@@ -1,0 +1,32 @@
+package tv.quven.glass
+
+import androidx.compose.runtime.Immutable
+
+/**
+ * Describes the colour of the light at the rim of glass: a bright line at its edge with a sheen inside it, and the dark line just outside.
+ * How strong they are is [QuvenGlassStyle.specular].
+ *
+ * @property mirrors How much of the bright line is a reflection of the page outside the glass, from 0, a line that shows what the glass
+ * bends, to 1.
+ * @property vivid How far the light takes the colours it shows, 0 being white light.
+ * @property spares How far the light holds back where the glass is bright already, from 0 to 1.
+ * @property bites How much more of a bright page the dark line takes.
+ */
+@Immutable
+public data class QuvenGlassRim(
+    val mirrors: Float,
+    val vivid: Float,
+    val spares: Float,
+    val bites: Float,
+) {
+    public companion object {
+        /** Gets the rim of frosted glass, which mirrors what lies 4 to 17 dp outside it, measured on an iPhone with iOS 27. */
+        public val Frosted: QuvenGlassRim = QuvenGlassRim(mirrors = 1f, vivid = 2.07f, spares = 0f, bites = 0.7f)
+
+        /** Gets the rim of clear glass, which heightens what the glass bends, measured on an iPhone with iOS 27. */
+        public val Clear: QuvenGlassRim = QuvenGlassRim(mirrors = 0f, vivid = 1.36f, spares = 1f, bites = 0f)
+
+        /** Gets a rim of white light, as on the lens of a control's thumb. */
+        public val White: QuvenGlassRim = QuvenGlassRim(mirrors = 0f, vivid = 0f, spares = 0f, bites = 0f)
+    }
+}

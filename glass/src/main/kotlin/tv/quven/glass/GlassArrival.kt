@@ -184,7 +184,7 @@ internal fun ArrivingPanel(
         val open = state.open(IntSize(panel.width, panel.height), anchor, placement, space, this)
         val progress = if (reduceMotion) 1f else state.progress.value
         val arrival = GlassArrival(from.seed(open), open, glass.cornerRadius.toPx())
-        frame.update(arrival.body(progress), arrival.radius(progress), open)
+        frame.update(arrival.body(progress), arrival.radius(progress), open, state.recession())
         val drawn = measurables[0].measure(Constraints.fixed(space.width, space.height))
         layout(space.width, space.height) {
             drawn.place(0, 0)

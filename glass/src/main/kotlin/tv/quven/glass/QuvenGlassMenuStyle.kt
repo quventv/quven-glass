@@ -18,8 +18,7 @@ import androidx.compose.ui.unit.sp
  * @property rowHeight The height of a row.
  * @property titleAbove The room above the middle of a section's title.
  * @property titleBelow The room between the middle of a section's title and the row under it.
- * @property sideInset The distance from the menu's sides to a section's title, a divider's ends and a row's trailing
- * glyph.
+ * @property sideInset The distance from the menu's sides to a section's title, a divider's ends and a name.
  * @property iconCentre The distance from the menu's start to the middle of a row's glyph.
  * @property iconSize The size of a row's glyph.
  * @property labelStart The distance from the menu's start to a row's name in a menu with glyphs.
@@ -36,6 +35,7 @@ import androidx.compose.ui.unit.sp
  * less a sliver above and below.
  * @property previewLift How much larger a context menu lifts its control, as a share of its own size.
  * @property choiceWidening How much wider than [width] a menu holding a choice is.
+ * @property trailingCentre The distance from the menu's end to the middle of a row's trailing glyph, such as the chevron of a submenu.
  */
 @Immutable
 public data class QuvenGlassMenuMetrics(
@@ -61,6 +61,7 @@ public data class QuvenGlassMenuMetrics(
     val highlightInset: Dp,
     val previewLift: Float = PreviewLift,
     val choiceWidening: Dp = 0.dp,
+    val trailingCentre: Dp = sideInset + iconSize / 2,
 ) {
     public companion object {
         /** Gets the layout of a menu on a tablet, as iPadOS lays out its system menus. */
@@ -110,6 +111,7 @@ public data class QuvenGlassMenuMetrics(
             labelSize = 17.sp,
             titleSize = 13.sp,
             highlightInset = 14.dp,
+            trailingCentre = 30.7.dp,
             previewLift = 1.133f,
         )
 

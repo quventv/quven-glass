@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +45,7 @@ public fun QuvenGlassBadgedBox(
                     .padding(horizontal = BadgeInset),
                 contentAlignment = Alignment.Center,
             ) {
-                BasicText(text, style = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold).merge(textStyle), maxLines = 1)
+                GlassWords(text, style = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold).merge(textStyle), maxLines = 1)
             }
         }
     }
