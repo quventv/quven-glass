@@ -2,6 +2,11 @@
 
 Versions follow Semantic Versioning.
 
+## [3.1.0] - 2026-12-30
+
+### Added
+- The activity indicator, progress bar, stepper, page control, linear and circular gauges, rounded-border text field, disclosure group, badge, wheel picker, date picker, swipe actions, pull to refresh and confirmation dialog, each measured on an iPhone with iOS 27 and reachable with a screen reader.
+
 ## [3.0.0] - 2026-12-30
 
 ### Changed

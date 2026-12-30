@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -137,9 +138,44 @@ public fun QuvenGlassAlert(
     onDismissRequest: (() -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    RaiseAlert(title, actions, modifier, message, onDismissRequest, dismissesOutside = false, content)
+}
+
+/**
+ * Raises a confirmation of an action on glass, as Apple's confirmation dialog stands on an iPhone: the alert without a
+ * cancel action, which a press outside it or Back closes, its actions one above another.
+ *
+ * @param title The question.
+ * @param actions The actions that confirm, in the order they are drawn.
+ * @param onDismissRequest Invoked on Back and on a press outside the dialog.
+ * @param modifier Modifier applied to the dialog's glass.
+ * @param message What the dialog explains under its title, or `null` for nothing.
+ * @throws IllegalStateException No [QuvenGlassAlertHost] is provided above the dialog.
+ */
+@Composable
+public fun QuvenGlassConfirmationDialog(
+    title: String,
+    actions: List<QuvenGlassAlertAction>,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    message: String? = null,
+) {
+    RaiseAlert(title, actions, modifier, message, onDismissRequest, dismissesOutside = true, content = null)
+}
+
+@Composable
+private fun RaiseAlert(
+    title: String,
+    actions: List<QuvenGlassAlertAction>,
+    modifier: Modifier,
+    message: String?,
+    onDismissRequest: (() -> Unit)?,
+    dismissesOutside: Boolean,
+    content: (@Composable ColumnScope.() -> Unit)?,
+) {
     val host = checkNotNull(LocalQuvenGlassAlertHost.current) { "A QuvenGlassAlert needs a QuvenGlassAlertHost above it." }
     val request = remember { AlertRequest() }
-    SideEffect { request.update(title, message, actions, modifier, onDismissRequest, content) }
+    SideEffect { request.update(title, message, actions, modifier, onDismissRequest, dismissesOutside, content) }
     PresentWhileComposed(host.slot, request)
 }
 
@@ -189,6 +225,10 @@ public fun QuvenGlassAlertHost(
             .pointerInput(request) { keepPresses() },
         contentAlignment = Alignment.Center,
     ) {
+        // Behind the panel, so a press on the screen around a confirmation closes it while one on the panel does not.
+        if (request.dismissesOutside && request.standing) {
+            Box(Modifier.matchParentSize().pointerInput(request) { detectTapGestures { request.onDismissRequest?.invoke() } })
+        }
         AlertPanel(
             request = request,
             width = min(AlertWidth, maxWidth - AlertEdge * 2),
@@ -229,6 +269,10 @@ internal class AlertRequest : GlassPresentation() {
     var onDismissRequest: (() -> Unit)? by mutableStateOf(null)
         private set
 
+    /** Gets whether a press outside the alert dismisses it, as a confirmation does. */
+    var dismissesOutside: Boolean by mutableStateOf(false)
+        private set
+
     /** Gets what the alert draws under its message, or `null` for nothing. */
     var content: (@Composable ColumnScope.() -> Unit)? by mutableStateOf(null)
         private set
@@ -241,6 +285,7 @@ internal class AlertRequest : GlassPresentation() {
      * @param actions The alert's actions.
      * @param modifier The modifier applied to the alert's glass.
      * @param onDismissRequest What Back invokes, or `null` for nothing.
+     * @param dismissesOutside Whether a press outside the alert invokes [onDismissRequest] too.
      * @param content What the alert draws under its message, or `null` for nothing.
      */
     fun update(
@@ -249,6 +294,7 @@ internal class AlertRequest : GlassPresentation() {
         actions: List<QuvenGlassAlertAction>,
         modifier: Modifier,
         onDismissRequest: (() -> Unit)?,
+        dismissesOutside: Boolean,
         content: (@Composable ColumnScope.() -> Unit)?,
     ) {
         this.title = title
@@ -256,6 +302,7 @@ internal class AlertRequest : GlassPresentation() {
         this.actions = actions
         this.modifier = modifier
         this.onDismissRequest = onDismissRequest
+        this.dismissesOutside = dismissesOutside
         this.content = content
     }
 }
@@ -315,6 +362,7 @@ private fun AlertPanel(
                 pill = null,
                 adapts = false,
             )
+            .pointerInput(request) { keepPresses() }
             .semantics {
                 paneTitle = request.title
                 request.onDismissRequest?.let { close ->

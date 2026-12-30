@@ -36,6 +36,15 @@ the cable, and the blur probe's still screenshots.
 | Menu press | The whole menu washes about 15% whiter within 50 ms; the held row's capsule, 13 pt in from the sides, follows after 150 ms, fills in over 180 ms and goes the moment the finger lifts |
 | Submenu | On an iPhone: the second menu grows out of its entry's row, as wide as the first, its head (the entry in bold, the chevron turned down, then a hairline) centred on the row; the first menu's rows fade to about 0.4 behind it; it folds back into the row |
 | Edit menu | On an iPhone: a capsule 41 pt tall of the actions in 17 pt, each 17 pt in from its hairline, the hairlines 20 pt tall; 14 pt above the selection, or below it without room; paged with arrows where wider than the window. On an iPad: 43 pt tall, the actions in 15 pt, hairlines 17 pt tall, at most about 500 pt wide; the actions that do not fit stand behind a chevron in a circle of 36 pt, white at 6%, which expands the capsule into a menu of every action, the clipboard's side by side at its head, each glyph over its name in 12 pt |
+| Activity indicator | Eight round-ended spokes, 14, 20 and 37 pt across, the leading one at 0.78 of the colour and each behind it fainter down to 0.27, one step at a time, a turn in about 0.9 s |
+| Progress bar | A capsule 4 pt tall, the track `#2B2B2D` |
+| Stepper | A capsule 93 x 32 pt of `#141416` parted by a hairline 23 pt tall |
+| Page control | A capsule 25.5 pt tall of `#1E1E1E` with dots 7.5 pt wide, 17.7 pt apart |
+| Gauge | A capsule 16 pt tall; accessory rings 58 pt across with a 5.5 pt stroke, open over 270 degrees with a knob at the value |
+| Text field | A rounded border 34 pt tall with corners of 6 and a hairline |
+| Wheel picker | A cylinder of radius 85 pt, rows 20.7 degrees apart, a band 32 pt tall of `#161618` |
+| Date picker | Days 47 pt apart, the chosen one in a white circle 44 pt across, today in the accent over a faint disc |
+| Confirmation dialog | An alert without a cancel action, which a press outside it closes |
 | Sidebar | On an iPad: glass 320 pt wide, 10 pt inside its parent's edges, corners of 24, the detail beside it from its end edge, blurred around it by σ about 145 pt so the detail glows in from its end edge, leaning 0.79 towards `0x15`, its rim lit by 0.2 white; it slides in from the start edge on a critically damped spring of stiffness about 480, there in about 250 ms |
 | Segmented control | In a page's content on an iPad: a flat track 32 pt tall, (118, 118, 128) at 24%, not glass; the pill 2 pt inside it, white at about 27%; pressed or sent to another option it lifts into a lens of clear glass 18 pt wider and 12 taller, which bends the options under it as it crosses in about 240 ms on a spring with damping 0.85 and stiffness 230, and settles back once it rests |
 | Popover | A panel beyond its control on the side with more room, centred on it, 14 pt away; an 18 pt drop of glass touching the control's edge grows into it and, as it settles, turns into a wedge 26 pt wide reaching from inside the panel to the control's edge, its tip rounded 1.5 pt, joined to the panel over 8 pt; the screen is not dimmed |

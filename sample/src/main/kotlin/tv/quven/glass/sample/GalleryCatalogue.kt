@@ -185,4 +185,49 @@ internal val Exhibits: List<Exhibit> = listOf(
         "A sidebar of glass floating over the content, which slides in from the edge and out again.",
         ExhibitStatus.Ready,
     ) { AdaptiveSidebarExhibit(it) },
+    Exhibit(
+        "Activity and progress",
+        "The spokes of a wait in three sizes, and how far a task has gone on a thin bar.",
+        ExhibitStatus.Ready,
+    ) { ActivityExhibit() },
+    Exhibit(
+        "Stepper and page control",
+        "A capsule that steps a count down and up, and the dots of a paged page, which a drag scrubs through.",
+        ExhibitStatus.Ready,
+    ) { StepperExhibit() },
+    Exhibit(
+        "Gauges",
+        "A level on a thick capsule, on an open ring with a knob and on a whole ring.",
+        ExhibitStatus.Ready,
+    ) { GaugeExhibit() },
+    Exhibit(
+        "Fields and disclosure",
+        "A rounded-border text field, a group that opens under its name and a badge on a symbol.",
+        ExhibitStatus.Ready,
+    ) { FieldExhibit() },
+    Exhibit(
+        "Wheel picker",
+        "Options on a turning cylinder, the one in the band chosen.",
+        ExhibitStatus.Ready,
+    ) { WheelExhibit() },
+    Exhibit(
+        "Date picker",
+        "A month of days under its name, the chosen day in a white circle.",
+        ExhibitStatus.Ready,
+    ) { DateExhibit() },
+    Exhibit(
+        "Swipe actions",
+        "A row swiped towards its start shows its actions in capsules.",
+        ExhibitStatus.Ready,
+    ) { SwipeExhibit() },
+    Exhibit(
+        "Pull to refresh",
+        "A list pulled down reveals the spokes of a wait and reads itself again.",
+        ExhibitStatus.Ready,
+    ) { PullExhibit() },
+    Exhibit(
+        "Confirmation dialog",
+        "An alert without a cancel action, which a press outside it closes.",
+        ExhibitStatus.Ready,
+    ) { ConfirmationExhibit(it) },
 )
