@@ -230,9 +230,19 @@ class QuvenGlassControlsTest {
     }
 
     @Test
-    fun aPull_movesThePageHalfAsFar_andEverLessPastTheThreshold() {
-        assertEquals(30f, pullDistance(60f, threshold = 64f), 0f)
-        assertEquals(68f, pullDistance(160f, threshold = 64f), 0f)
+    fun aPull_movesThePageEverLess_andNeverPastItsHeight() {
+        assertEquals(142f, pullDistance(240f, height = 912f), 1f)
+        assertTrue(pullDistance(480f, height = 912f) < 2f * pullDistance(240f, height = 912f))
+        assertTrue(pullDistance(100_000f, height = 912f) < 912f)
+    }
+
+    @Test
+    fun aPull_drawsItsSpokesOneAfterAnother_andTheLastOfThemAtTheThreshold() {
+        assertEquals(1f / SpokeCount, spokesShown(0.3f), 0.001f)
+        assertTrue(spokesShown(0.94f) < 0.6f)
+        assertEquals(1f, spokesShown(1f), 0f)
+        assertEquals(0f, spokesOpacity(0.3f), 0f)
+        assertEquals(1f, spokesOpacity(1f), 0f)
     }
 
     @Test

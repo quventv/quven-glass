@@ -367,8 +367,9 @@ internal class LiquidGlassNode(
         val swell = springing * style.pressGrowth * min(size.width, size.height) / 2f
         val grown = pressScale(springing, with(requireDensity()) { style.pressExpansion.toPx() }, max(size.width, size.height))
         val pill = pillSource?.pill(size)?.translate(offset)
-        val glow = glowSource?.lift() ?: lift
-        val touch = touchGlow.value.takeIf { it > 0f && style.followsFinger }?.let { amount ->
+        val answered = isAnsweredByAPanel()
+        val glow = if (answered) 0f else glowSource?.lift() ?: lift
+        val touch = touchGlow.value.takeIf { it > 0f && style.followsFinger && !answered }?.let { amount ->
             TouchLight(touchAt + offset, with(requireDensity()) { style.touchLightSpread.toPx() }, amount)
         } ?: TouchLight.None
         val live = interactionSource != null || liftSource != null || glowSource != null || pillSource != null || style.followsFinger || form.wedge != 0f

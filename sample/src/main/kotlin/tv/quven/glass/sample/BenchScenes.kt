@@ -358,7 +358,7 @@ private fun BenchDialogs() {
         }
     }
     QuvenGlassPopover(point, popover, { popover = false }, Modifier.width(280.dp)) {
-        Column(Modifier.padding(20.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+        Column(Modifier.padding(start = 18.dp, top = 18.67.dp, end = 20.dp, bottom = 20.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             // As wide as its longest line, which is how wide SwiftUI draws a text that wraps.
             Column(Modifier.width(174.dp), Arrangement.spacedBy(10.dp)) {
                 BasicText("Popover", style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))

@@ -22,12 +22,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -57,6 +59,7 @@ public fun QuvenGlassPullToRefresh(
     val pulled = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var dragged by remember { mutableFloatStateOf(0f) }
+    var height by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(refreshing) {
         dragged = 0f
         pulled.animateTo(if (refreshing) rest else 0f)
@@ -67,20 +70,20 @@ public fun QuvenGlassPullToRefresh(
                 if (source != NestedScrollSource.UserInput || available.y >= 0f || dragged <= 0f || reading) return Offset.Zero
                 val consumed = available.y.coerceAtLeast(-dragged)
                 dragged += consumed
-                scope.launch { pulled.snapTo(pullDistance(dragged, threshold)) }
+                scope.launch { pulled.snapTo(pullDistance(dragged, height)) }
                 return Offset(0f, consumed)
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput || available.y <= 0f || reading) return Offset.Zero
                 dragged += available.y
-                scope.launch { pulled.snapTo(pullDistance(dragged, threshold)) }
+                scope.launch { pulled.snapTo(pullDistance(dragged, height)) }
                 return Offset(0f, available.y)
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (dragged <= 0f || reading) return Velocity.Zero
-                val passed = pullDistance(dragged, threshold) >= threshold
+                val passed = pullDistance(dragged, height) >= threshold
                 dragged = 0f
                 if (passed) {
                     refresh()
@@ -94,20 +97,26 @@ public fun QuvenGlassPullToRefresh(
     }
     Box(
         modifier
+            .onSizeChanged { height = it.height.toFloat() }
             .nestedScroll(connection)
             .semantics { if (refreshing) stateDescription = refreshingLabel },
     ) {
         Box(Modifier.offset { IntOffset(0, pulled.value.roundToInt()) }, content = content)
         if (refreshing || pulled.value > 0f) {
+            val scale = WaitSize / QuvenGlassActivityIndicatorSize.Medium.diameter
             val spoken = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 12.dp)
-                .graphicsLayer { alpha = (pulled.value / rest).coerceIn(0f, 1f) }
+                .padding(top = WaitTop)
+                .graphicsLayer {
+                    alpha = if (refreshing) 1f else spokesOpacity(pulled.value / threshold)
+                    scaleX = scale
+                    scaleY = scale
+                }
             if (refreshing) {
                 QuvenGlassActivityIndicator(spoken)
             } else {
                 Canvas(spoken.size(QuvenGlassActivityIndicatorSize.Medium.diameter)) {
-                    drawSpokes(QuvenGlassActivityIndicatorSize.Medium, ActivityIndicatorColor, lead = 0f, shown = pulled.value / threshold)
+                    drawSpokes(QuvenGlassActivityIndicatorSize.Medium, ActivityIndicatorColor, lead = 0f, shown = spokesShown(pulled.value / threshold))
                 }
             }
         }
@@ -115,17 +124,39 @@ public fun QuvenGlassPullToRefresh(
 }
 
 /**
- * Returns how far the page moves for a finger pulled [dragged] pixels: half as far up to the threshold, and ever less
- * past it.
+ * Returns how far the page moves for a finger pulled [dragged] pixels: a little less than the finger at first, and ever less.
  *
  * @param dragged The finger's travel.
- * @param threshold The distance that asks for a reading.
+ * @param height The height of the page, which the travel never reaches.
  * @return The page's travel.
  */
-internal fun pullDistance(dragged: Float, threshold: Float): Float {
-    val half = dragged / 2f
-    return if (half <= threshold) half else threshold + (half - threshold) / 4f
-}
+internal fun pullDistance(dragged: Float, height: Float): Float = if (height <= 0f) 0f else height * (1f - 1f / (1f + dragged * PullGive / height))
 
-private val PullThreshold = 64.dp
-private val PullRest = 56.dp
+/**
+ * Returns the share of the spokes a pull has drawn: one after another, the last of them all at once as it reaches the distance that
+ * asks for a reading.
+ *
+ * @param share How far the pull has come of that distance.
+ * @return The share, from 0 to 1.
+ */
+internal fun spokesShown(share: Float): Float =
+    if (share < LastSpokesFrom) lerp(1f / SpokeCount, SlowSpokes, ((share - FirstSpokeFrom) / (LastSpokesFrom - FirstSpokeFrom)).coerceIn(0f, 1f))
+    else lerp(SlowSpokes, 1f, ((share - LastSpokesFrom) / (1f - LastSpokesFrom)).coerceIn(0f, 1f))
+
+/**
+ * Returns how strongly a pull draws its spokes.
+ *
+ * @param share How far the pull has come of the distance that asks for a reading.
+ * @return The opacity, from 0 to 1.
+ */
+internal fun spokesOpacity(share: Float): Float = ((share - FirstSpokeFrom) / (1f - FirstSpokeFrom)).coerceIn(0f, 1f)
+
+// Read on an iPhone with iOS 27.
+private val PullThreshold = 140.dp
+private val PullRest = 60.dp
+private const val PullGive = 0.7f
+private val WaitSize = 29.dp
+private val WaitTop = 19.5.dp
+private const val FirstSpokeFrom = 0.3f
+private const val LastSpokesFrom = 0.95f
+private const val SlowSpokes = 0.55f

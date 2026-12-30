@@ -76,6 +76,20 @@ class QuvenGlassPopoverTest {
     }
 
     @Test
+    fun aPopover_answersThePressThatOpenedIt_forAsLongAsItShows() {
+        lateinit var opening: QuvenGlassMorphState
+        render(top = 60f) { state ->
+            opening = state
+            Popover(state)
+        }
+        compose.runOnIdle { assertTrue(opening.isAnswered) }
+
+        compose.runOnIdle { open = false }
+
+        compose.runOnIdle { assertTrue(!opening.isAnswered) }
+    }
+
+    @Test
     fun aPressElsewhere_closesThePopover() {
         render(top = 60f)
 

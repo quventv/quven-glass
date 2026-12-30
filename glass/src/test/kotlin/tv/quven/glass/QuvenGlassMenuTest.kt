@@ -123,14 +123,15 @@ class QuvenGlassMenuTest {
 
     @Test
     fun aPhonesMenuHoldingAChoice_opensTheColumn_andKeepsItsWidth() {
-        show(QuvenGlassMenuMetrics.Phone) {
+        val metrics = QuvenGlassMenuMetrics.Phone
+        show(metrics) {
             QuvenGlassMenuItem("Download", {}, Modifier.testTag("item"), icon = ColorPainter(Color.White))
             QuvenGlassMenuChoice("Year", selected = true, onClick = {})
         }
 
-        assertEquals(64f + 15f, drawn("Download").left.value, 0.5f)
-        assertEquals(44f, drawn("Year").left.value, 0.5f)
-        assertEquals(250f, tagged("item").right.value - tagged("item").left.value, 0.5f)
+        assertEquals((metrics.labelStart + metrics.choiceShift).value, drawn("Download").left.value, 0.5f)
+        assertEquals(metrics.choiceLabelStart.value, drawn("Year").left.value, 0.5f)
+        assertEquals(metrics.width.value, tagged("item").right.value - tagged("item").left.value, 0.5f)
     }
 
     @Test

@@ -368,6 +368,7 @@ struct BenchScene: View {
     var body: some View {
         switch scene {
         case "tabs": BenchTabs()
+        case "search": BenchSearch()
         case "bars": BenchBars()
         case "list": BenchList()
         default:
@@ -653,22 +654,41 @@ struct BenchPresses: View {
     }
 }
 
+/// A tab over the picture, named and drawn as every bar of the bench draws its own.
+private func benchTab(_ name: String, _ icon: String, _ index: Int) -> some TabContent<Int> {
+    Tab(value: index) { BenchBackdrop() } label: { Label { Text(name) } icon: { BenchIcon(icon, 25) } }
+}
+
 /// The system's tab bar over the picture.
 struct BenchTabs: View {
     @State private var held = 0
 
     var body: some View {
         TabView(selection: $held) {
-            tab("Home", "home", 0)
-            tab("Films", "play", 1)
-            tab("Saved", "heart", 2)
-            tab("More", "more", 3)
+            benchTab("Home", "home", 0)
+            benchTab("Films", "play", 1)
+            benchTab("Saved", "heart", 2)
+            benchTab("More", "more", 3)
         }
         .tabBarMinimizeBehavior(.never)
     }
+}
 
-    private func tab(_ name: String, _ icon: String, _ index: Int) -> some TabContent<Int> {
-        Tab(value: index) { BenchBackdrop() } label: { Label { Text(name) } icon: { BenchIcon(icon, 25) } }
+/// The system's tab bar with Search beside it, which opens into a field.
+struct BenchSearch: View {
+    @State private var held = 0
+    @State private var words = ""
+
+    var body: some View {
+        TabView(selection: $held) {
+            benchTab("Home", "home", 0)
+            benchTab("Films", "play", 1)
+            benchTab("Saved", "heart", 2)
+            Tab(value: 3, role: .search) {
+                NavigationStack { BenchBackdrop().toolbar(.hidden, for: .navigationBar) }.searchable(text: $words, prompt: "Search")
+            }
+        }
+        .tabBarMinimizeBehavior(.never)
     }
 }
 

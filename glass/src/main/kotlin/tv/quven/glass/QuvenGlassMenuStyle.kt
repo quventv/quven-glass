@@ -104,7 +104,7 @@ public data class QuvenGlassMenuMetrics(
             plainLabelStart = 27.5.dp,
             checkCentre = 28.dp,
             checkSize = 10.dp,
-            choiceLabelStart = 44.dp,
+            choiceLabelStart = 42.85.dp,
             choiceShift = 15.dp,
             dividerSpace = 10.17.dp,
             labelSize = 17.sp,

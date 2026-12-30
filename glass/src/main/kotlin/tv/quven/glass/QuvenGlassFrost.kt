@@ -71,4 +71,4 @@ internal fun lerpFrost(start: QuvenGlassFrost, stop: QuvenGlassFrost, fraction: 
 )
 
 /** How far the haze of large glass reaches, as a Gaussian's standard deviation. */
-internal val HazeSigma = 50.dp
+internal val HazeSigma = 56.dp

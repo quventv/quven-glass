@@ -76,8 +76,9 @@ internal const val LiquidGlassContent = "content"
  * The AGSL program of Liquid Glass over its backdrop: up to `SURFACES` rounded rectangles joined by a smooth union, each with an
  * optional pill inside, which a press swells out of its surface. [LiquidGlassForm] writes out `SURFACES` and `LIVE`.
  *
- * Outline. A rounded rectangle gives its signed distance and the exact direction of its gradient at once, and a union blends
- * both, so the direction light bends in costs no further look at the outline.
+ * Outline. A rounded rectangle gives its signed distance and the direction of its gradient at once, and a union blends both, so the
+ * direction light bends in costs no further look at the outline. A corner that stands between straight sides runs into them without
+ * a break, as Apple's continuous corners do, `|x|^p + |y|^p = R^p`; its distance is the first order one, exact on the outline.
  *
  * Lens. The edge is a quarter of a circle: `shapeBevel` holds its width `w` and how far in the rim shows, `r`, and a pixel at a
  * depth `d` shows the backdrop `r (1 - sqrt(1 - (1 - d / w)^2))` further in. Red and blue part by `detail.x` of the bend;
@@ -159,6 +160,9 @@ const float SHEEN_GAIN = 0.075;
 const float SHEEN_DP = 2.6;
 const float LINE_SPREAD = 0.6;
 const float DARK_LINE_DP = 0.5;
+// Apple's continuous corner, read on an iPhone with iOS 27: |x|^2.7 + |y|^2.7 over 1.29 times the radius it is given.
+const float CORNER_POWER = 2.7;
+const float CORNER_REACH = 0.29;
 const half DARK_LINE = 0.32;
 // How dark the line about glass is where it is drawn over what it cannot read.
 const float SEEN_THROUGH_LINE = 0.13;
@@ -175,12 +179,23 @@ half luma(half3 c) {
 // The direction away from a rounded rectangle, and the signed distance to it.
 float3 roundBox(float2 p, float4 rect, float4 radii) {
     float2 q = p - 0.5 * (rect.xy + rect.zw);
+    float2 halves = 0.5 * (rect.zw - rect.xy);
     float2 side = float2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);
     float r = q.x < 0.0 ? (q.y < 0.0 ? radii.x : radii.w) : (q.y < 0.0 ? radii.y : radii.z);
-    float2 d = abs(q) - 0.5 * (rect.zw - rect.xy) + r;
+    // A corner with straight sides beside it runs into them; one that meets the next, as a capsule's does, is a circle.
+    float runs = clamp((min(halves.x, halves.y) - r) / max(CORNER_REACH * r, EPSILON), 0.0, 1.0);
+    r *= 1.0 + CORNER_REACH * runs;
+    float2 d = abs(q) - halves + r;
     if (min(d.x, d.y) > 0.0) {
-        float away = length(d);
-        return float3(side * d / max(away, EPSILON), away - r);
+        if (runs == 0.0) {
+            float away = length(d);
+            return float3(side * d / max(away, EPSILON), away - r);
+        }
+        float bend = mix(2.0, CORNER_POWER, runs);
+        float away = pow(pow(d.x, bend) + pow(d.y, bend), 1.0 / bend);
+        float2 slope = pow(d / away, float2(bend - 1.0));
+        float steep = length(slope);
+        return float3(side * slope / steep, (away - r) / steep);
     }
     return d.x > d.y ? float3(side.x, 0.0, d.x - r) : float3(0.0, side.y, d.y - r);
 }

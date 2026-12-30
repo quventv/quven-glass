@@ -178,6 +178,12 @@ public class QuvenGlassMorphState {
     /** Gets how far a panel that arrives beside its control has come, from 0 to 1, past either end while its spring swings. */
     internal val progress: Animatable<Float, *> = Animatable(0f)
 
+    /**
+     * Gets a value indicating whether a panel beside the control has answered its press, which lets go of the control's light at once,
+     * as a system popover does as it leaves its button.
+     */
+    internal val isAnswered: Boolean by derivedStateOf { progress.value > 0f }
+
     /** Gets the movement of a menu out of its control and back, which moves one body of glass. */
     internal val player: MorphPlayer = MorphPlayer()
 
@@ -210,7 +216,7 @@ public class QuvenGlassMorphState {
  * @return The decorated modifier.
  */
 public fun Modifier.quvenGlassAnchor(state: QuvenGlassMorphState): Modifier =
-    onGloballyPositioned { state.anchorInWindow = it.boundsInWindow() }.focusRequester(state.anchorFocus)
+    onGloballyPositioned { state.anchorInWindow = it.boundsInWindow() }.focusRequester(state.anchorFocus) then GlassAnchorElement(state)
 
 /**
  * Marks the control a morph grows from.

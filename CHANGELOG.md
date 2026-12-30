@@ -2,6 +2,16 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.4] - 2026-12-30
+
+### Fixed
+- The corners of glass run into its sides without a break, as Apple's continuous corners do; capsules stay round.
+- Swiped rows lift off the page, their ground lighter and their end round, and each action grows out of its own middle once the row has cleared it, as on an iPhone with iOS 27. Actions are as wide as their names.
+- Pull to refresh follows the finger as far as on an iPhone and asks for the reading at 140 dp; its wheel is 29 dp across.
+- A button lets go of its light as soon as its popover leaves it.
+- Words stand where the system puts them in alerts, confirmations and the choices of a phone's menu.
+- Large glass takes a little more of its light from far around.
+
 ## [4.1.3] - 2026-12-30
 
 ### Fixed
