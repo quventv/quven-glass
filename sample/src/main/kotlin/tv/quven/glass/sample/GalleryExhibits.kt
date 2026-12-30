@@ -891,7 +891,7 @@ private fun EdgeStyleTrack(hard: Boolean, onHard: (Boolean) -> Unit, tuning: Sam
  * @param by How far the content reaches past each edge.
  * @return The modifier.
  */
-private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
     val reach = by.roundToPx() * 2
     val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + reach, maxWidth = constraints.maxWidth + reach, minHeight = constraints.maxHeight + reach, maxHeight = constraints.maxHeight + reach))
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-reach / 2, -reach / 2) }

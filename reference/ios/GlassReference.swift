@@ -15,8 +15,12 @@ struct GlassReferenceApp: App {
         WindowGroup {
             if ReferenceLaunch.blurProbe {
                 BlurProbe()
+            } else if let page = ReferenceLaunch.widgets {
+                WidgetsProbe(page: page)
+            } else if let surface = ReferenceLaunch.surface {
+                SurfaceProbe(surface: surface)
             } else if ReferenceLaunch.probe {
-                MaterialProbe()
+                if ReferenceLaunch.probeEdge { EdgeProbe() } else { MaterialProbe() }
             } else if ReferenceLaunch.controls {
                 ControlsProbe()
             } else if ReferenceLaunch.menus {
@@ -114,6 +118,12 @@ enum ReferenceLaunch {
     }()
     /// Whether each probe circle carries a glyph in the primary style beside one in explicit white.
     static let probeInk = ProcessInfo.processInfo.environment["GLASS_PROBE_INK"] != nil
+    /// Whether the material probe stands its circles astride an edge of white and black, so the blur under each is read.
+    static let probeEdge = ProcessInfo.processInfo.environment["GLASS_PROBE_EDGE"] != nil
+    /// The system surface presented over stripes of colour as soon as the probe opens: `sheet` or `alert`.
+    static let surface = ProcessInfo.processInfo.environment["GLASS_SURFACE"]
+    /// The page of the system's controls on black, `1` for the value controls and `2` for the pickers (`GLASS_WIDGETS`).
+    static let widgets = ProcessInfo.processInfo.environment["GLASS_WIDGETS"]
     /// The seconds to keep every frame of the region for, a second after launch, whatever is pressed, or `nil` for none.
     static let window = value("GLASS_WINDOW")
     /// The number of presses a recording keeps a clip of before it ends.
@@ -749,7 +759,51 @@ struct MaterialProbe: View {
     // Interactive glass reads as still glass does, so a long list of sizes keeps one column of them.
     static let variants = sizes.count > 4 ? [false] : [false, true]
 
+    /// The height of a colour's row on a phone, where the colours stack in place of the columns.
+    static let rowHeight: CGFloat = 128
+
     var body: some View {
+        GeometryReader { window in
+            Group {
+                if window.size.width < 700 { rows } else { columns }
+            }
+        }
+        .ignoresSafeArea()
+        .preferredColorScheme(.dark)
+        .statusBarHidden()
+        .task {
+            guard let name = ReferenceLaunch.capture else { return }
+            let screen = ScreenCapture()
+            guard await screen.start() else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            screen.save(named: name)
+            screen.stop()
+        }
+    }
+
+    /// A row a colour, its circles side by side from 16 points in, as the Android sample's material probe lays them out.
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(Self.colours.enumerated()), id: \.offset) { _, colour in
+                HStack(spacing: 12) {
+                    ForEach(Self.sizes, id: \.self) { size in
+                        ProbeInk(shown: ReferenceLaunch.probeInk)
+                            .font(.system(size: size * 0.24, weight: .semibold))
+                            .frame(width: size, height: size)
+                            .glassEffect(ReferenceLaunch.probeGlass, in: Circle())
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 16)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.rowHeight)
+                .background(colour)
+            }
+            Color.black
+        }
+    }
+
+    private var columns: some View {
         HStack(spacing: 0) {
             ForEach(Array(Self.colours.enumerated()), id: \.offset) { _, colour in
                 VStack(spacing: 12) {
@@ -766,17 +820,145 @@ struct MaterialProbe: View {
                 .background(colour)
             }
         }
+    }
+}
+
+/// Glass circles astride an edge of white and black at 200 points from the left, each on a row of its own, so the blur
+/// under each size is read from how the edge spreads across it. The Android sample's edge probe lays them out alike.
+struct EdgeProbe: View {
+    static let rows: [(size: CGFloat, centre: CGFloat)] = [(40, 64), (56, 192), (90, 320), (112, 448), (200, 632), (300, 840)]
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black
+            Color.white.frame(width: 200).frame(maxHeight: .infinity)
+            ForEach(Self.rows, id: \.size) { row in
+                Color.clear
+                    .frame(width: row.size, height: row.size)
+                    .glassEffect(.regular, in: Circle())
+                    .offset(x: 200 - row.size / 2, y: row.centre - row.size / 2)
+            }
+        }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
-        .task {
-            guard let name = ReferenceLaunch.capture else { return }
-            let screen = ScreenCapture()
-            guard await screen.start() else { return }
-            try? await Task.sleep(for: .seconds(1.5))
-            screen.save(named: name)
-            screen.stop()
-        }
+        .statusBarHidden()
     }
+}
+
+/// An empty sheet or an alert of the system over vertical stripes of flat colour, presented as the probe opens, so the
+/// tone of each surface, and the dimming around it, is read over every colour.
+struct SurfaceProbe: View {
+    let surface: String
+    @State private var presented = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(MaterialProbe.colours.enumerated()), id: \.offset) { _, colour in colour }
+        }
+        .ignoresSafeArea()
+        .preferredColorScheme(.dark)
+        .statusBarHidden()
+        .sheet(isPresented: Binding(get: { surface == "sheet" && presented }, set: { presented = $0 })) {
+            Color.clear.presentationDetents([.medium])
+        }
+        .confirmationDialog("Remove this collection?", isPresented: Binding(get: { surface == "confirm" && presented }, set: { presented = $0 }), titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {}
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text("Its titles stay in the library.")
+        }
+        .alert("Remove this collection?", isPresented: Binding(get: { surface == "alert" && presented }, set: { presented = $0 })) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) {}
+        } message: {
+            Text("Its titles stay in the library.")
+        }
+        .task { presented = true }
+    }
+}
+
+/// The system's controls that stand on no glass, over black, each at a fixed height so it is measured and copied.
+struct WidgetsProbe: View {
+    let page: String
+    @State private var amount = 3
+    @State private var current = 1
+    @State private var hour = 7
+    @State private var date = Date(timeIntervalSince1970: 1_798_675_200)
+    @State private var text = ""
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black
+            if page == "1" {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 40) {
+                        ProgressView().controlSize(.regular)
+                        ProgressView().controlSize(.large)
+                        ProgressView().controlSize(.small)
+                    }
+                    .frame(height: 60)
+                    ProgressView(value: 0.4).frame(width: 300).frame(height: 60)
+                    ProgressView(value: 0.4).frame(width: 300).tint(.orange).frame(height: 60)
+                    Stepper("Copies: \(amount)", value: $amount).frame(width: 300).frame(height: 60)
+                    PageDots(count: 5, current: $current).frame(width: 300, height: 60)
+                    Gauge(value: 0.4) { Text("Disk") } currentValueLabel: { Text("40%") }.frame(width: 300).frame(height: 60)
+                    HStack(spacing: 40) {
+                        Gauge(value: 0.4) { Text("CPU") } currentValueLabel: { Text("40") }.gaugeStyle(.accessoryCircular)
+                        Gauge(value: 0.7) { Text("RAM") } currentValueLabel: { Text("70") }.gaugeStyle(.accessoryCircularCapacity)
+                    }
+                    .frame(height: 90)
+                    TextField("Server name", text: $text).textFieldStyle(.roundedBorder).frame(width: 300).frame(height: 60)
+                    DisclosureGroup("Advanced") { Text("Hidden") }.frame(width: 300).frame(height: 60)
+                    HStack(spacing: 40) {
+                        Image(systemName: "bell.fill").font(.system(size: 22)).overlay(alignment: .topTrailing) { badge("3") }
+                        Toggle("", isOn: .constant(true)).labelsHidden()
+                    }
+                    .frame(height: 60)
+                }
+                .padding(.leading, 40)
+                .padding(.top, 70)
+            } else {
+                VStack(spacing: 30) {
+                    Picker("Hour", selection: $hour) { ForEach(0..<24, id: \.self) { Text("\($0)").tag($0) } }
+                        .pickerStyle(.wheel)
+                        .frame(width: 300, height: 216)
+                    DatePicker("Date", selection: $date, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                        .frame(width: 340)
+                    DatePicker("Start", selection: $date).datePickerStyle(.compact).frame(width: 340)
+                }
+                .padding(.top, 60)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .ignoresSafeArea()
+        .preferredColorScheme(.dark)
+        .statusBarHidden()
+    }
+
+    private func badge(_ count: String) -> some View {
+        Text(count)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .background(Color.red, in: Capsule())
+            .offset(x: 10, y: -8)
+    }
+}
+
+/// The system's page control, which SwiftUI offers only inside a paged tab view.
+struct PageDots: UIViewRepresentable {
+    let count: Int
+    @Binding var current: Int
+
+    func makeUIView(context: Context) -> UIPageControl {
+        let control = UIPageControl()
+        control.numberOfPages = count
+        control.backgroundStyle = .prominent
+        return control
+    }
+
+    func updateUIView(_ control: UIPageControl, context: Context) { control.currentPage = current }
 }
 
 /// Glass of several sizes and shapes over a checkerboard of 40-point cells, each centred on a corner of the cells at a
@@ -1110,7 +1292,8 @@ enum Exhibit: CaseIterable, Identifiable {
     case material, glassButtons, tabBar, segmentedControl, joiningGlass, menus, morphingPanel, clearAndTinted, capsuleButtons
     case toggle, slider, contextMenu, submenus, toolbar, sheet, alert, popover, search
     case minimizingTabBar, bottomAccessory, scrollEdge, touchLight, textMenu
-    case adaptiveSidebar
+    case adaptiveSidebar, activityAndProgress, stepperAndPageControl, gauges, fieldsAndDisclosure, wheelPicker, datePicker
+    case swipeActions, pullToRefresh, confirmationDialog
 
     var id: Self { self }
 
@@ -1141,6 +1324,15 @@ enum Exhibit: CaseIterable, Identifiable {
         case .touchLight: "Touch light"
         case .textMenu: "Text menu"
         case .adaptiveSidebar: "Adaptive sidebar"
+        case .activityAndProgress: "Activity and progress"
+        case .stepperAndPageControl: "Stepper and page control"
+        case .gauges: "Gauges"
+        case .fieldsAndDisclosure: "Fields and disclosure"
+        case .wheelPicker: "Wheel picker"
+        case .datePicker: "Date picker"
+        case .swipeActions: "Swipe actions"
+        case .pullToRefresh: "Pull to refresh"
+        case .confirmationDialog: "Confirmation dialog"
         }
     }
 
@@ -1181,6 +1373,15 @@ enum Exhibit: CaseIterable, Identifiable {
         case .touchLight: "Light that gathers under the finger and follows it across interactive glass."
         case .textMenu: "The menu of cut, copy and paste on glass, over selected text."
         case .adaptiveSidebar: "A sidebar of glass floating over the content, which slides in from the edge and out again."
+        case .activityAndProgress: "The spokes of a wait in three sizes, and how far a task has gone on a thin bar."
+        case .stepperAndPageControl: "A capsule that steps a count down and up, and the dots of a paged page, which a drag scrubs through."
+        case .gauges: "A level on a thick capsule, on an open ring with a knob and on a whole ring."
+        case .fieldsAndDisclosure: "A rounded-border text field, a group that opens under its name and a badge on a symbol."
+        case .wheelPicker: "Options on a turning cylinder, the one in the band chosen."
+        case .datePicker: "A month of days under its name, the chosen day in a white circle."
+        case .swipeActions: "A row swiped towards its start shows its actions in capsules."
+        case .pullToRefresh: "A list pulled down reveals the spokes of a wait and reads itself again."
+        case .confirmationDialog: "An alert without a cancel action, which a press outside it closes."
         }
     }
 
@@ -1540,6 +1741,86 @@ struct GlassCaption: View {
 }
 
 /// The system's drawing of one exhibit.
+/// The system's controls that stand on no glass, each over black as the Android sample shows them.
+struct ControlExhibit: View {
+    let exhibit: Exhibit
+    @State private var copies = 3
+    @State private var page = 1
+    @State private var name = ""
+    @State private var open = false
+    @State private var hour = 7
+    @State private var date = Date(timeIntervalSince1970: 1_798_675_200)
+    @State private var confirming = false
+
+    var body: some View {
+        ZStack {
+            if exhibit != .confirmationDialog { Color.black }
+            content.frame(width: 300)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch exhibit {
+        case .activityAndProgress:
+            VStack(spacing: 24) {
+                HStack(spacing: 40) {
+                    ProgressView()
+                    ProgressView().controlSize(.large)
+                    ProgressView().controlSize(.small)
+                }
+                ProgressView(value: 0.4)
+                ProgressView(value: 0.4).tint(.orange)
+            }
+        case .stepperAndPageControl:
+            VStack(spacing: 24) {
+                Stepper("Copies: \(copies)", value: $copies, in: 0...9)
+                PageDots(count: 5, current: $page).frame(height: 30)
+            }
+        case .gauges:
+            VStack(spacing: 24) {
+                Gauge(value: 0.4) { Text("Disk") } currentValueLabel: { Text("40%") }
+                HStack(spacing: 40) {
+                    Gauge(value: 0.4) { Text("CPU") } currentValueLabel: { Text("40") }.gaugeStyle(.accessoryCircular)
+                    Gauge(value: 0.7) { Text("RAM") } currentValueLabel: { Text("70") }.gaugeStyle(.accessoryCircularCapacity)
+                }
+            }
+        case .fieldsAndDisclosure:
+            VStack(spacing: 24) {
+                TextField("Server name", text: $name).textFieldStyle(.roundedBorder)
+                DisclosureGroup("Advanced", isExpanded: $open) { Text("Hidden") }
+                Image(systemName: "bell.fill").font(.system(size: 22)).overlay(alignment: .topTrailing) {
+                    Text("3").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 6).background(Color.red, in: Capsule()).offset(x: 10, y: -8)
+                }
+            }
+        case .wheelPicker:
+            Picker("Hour", selection: $hour) { ForEach(0..<24, id: \.self) { Text("\($0)").tag($0) } }.pickerStyle(.wheel)
+        case .datePicker:
+            DatePicker("Date", selection: $date, displayedComponents: .date).datePickerStyle(.graphical)
+        case .swipeActions, .pullToRefresh:
+            List(0..<20, id: \.self) { row in
+                Text("Row \(row + 1)")
+                    .swipeActions {
+                        Button("Delete", role: .destructive) {}
+                        Button("Share") {}
+                    }
+            }
+            .listStyle(.plain)
+            .refreshable { try? await Task.sleep(for: .seconds(2)) }
+        case .confirmationDialog:
+            Button("Show confirmation") { confirming = true }
+                .buttonStyle(.glass)
+                .confirmationDialog("Remove this collection?", isPresented: $confirming, titleVisibility: .visible) {
+                    Button("Remove", role: .destructive) {}
+                } message: {
+                    Text("Its titles stay in the library.")
+                }
+                .onAppear { confirming = ReferenceLaunch.opens }
+        default:
+            EmptyView()
+        }
+    }
+}
+
 struct ExhibitStage: View {
     let exhibit: Exhibit
 
@@ -1560,6 +1841,10 @@ struct ExhibitStage: View {
         case .slider: OverBackdrop { SliderStage() }
         case .sheet: OverBackdrop { SheetStage() }
         case .alert: OverBackdrop { AlertStage() }
+        case .activityAndProgress, .stepperAndPageControl, .gauges, .fieldsAndDisclosure, .wheelPicker, .datePicker, .swipeActions, .pullToRefresh:
+            ControlExhibit(exhibit: exhibit)
+        case .confirmationDialog:
+            OverBackdrop { ControlExhibit(exhibit: exhibit) }
         case .popover: OverBackdrop { PopoverStage() }
         case .search: SearchStage()
         case .minimizingTabBar: MinimizingTabBarStage()

@@ -52,9 +52,10 @@ private object LiquidGlassProbe {
 }
 
 /**
- * Draws a set of glass surfaces over a backdrop: records the backdrop under them, with a margin, into a layer of its own
- * at [QuvenGlassStyle.backdropScale] and blurs it there, then draws it back at full size through the Liquid Glass
- * program, over a soft shadow; the outline, the fold and the rim keep the screen's full resolution.
+ * Draws a set of glass surfaces over a backdrop: records the backdrop under them, with a margin, into layers of its own
+ * at [QuvenGlassStyle.backdropScale] and blurs it there, sharply in one and widely in another as the material's frost
+ * asks, then draws them together at full size through the Liquid Glass program, over a soft shadow; the outline, the
+ * fold and the rim keep the screen's full resolution.
  *
  * @param graphics The graphics context the layers are created in and released to.
  */
@@ -62,6 +63,7 @@ private object LiquidGlassProbe {
 internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
 
     private val backdrop: GraphicsLayer = graphics.createGraphicsLayer()
+    private val wideBackdrop: GraphicsLayer = graphics.createGraphicsLayer()
     private val layer: GraphicsLayer = graphics.createGraphicsLayer()
     private val shader = LiquidGlassShader.Shared
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShadowFill }
@@ -87,21 +89,25 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         seeThrough: Boolean = false,
     ) {
         val forms = surfaces.map(GlassSurface::form)
-        // One blur serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
-        val radius = style.blurFor(forms.maxOf { it.rect.minDimension }, this)
-        val region = glassRegion(forms, glassMargin(forms, radius, style.zoom))
+        // One frost serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
+        val frost = style.frostFor(forms.maxOf { it.rect.minDimension }, this)
+        val sharpSigma = frost.sharp.toPx()
+        val wideSigma = frost.wide.toPx()
+        val wideShare = if (wideSigma > sharpSigma) frost.share.coerceIn(0f, 1f) else 0f
+        val reach = if (wideShare > 0f) wideSigma else sharpSigma
+        val region = glassRegion(forms, glassMargin(forms, reach * MarginPerSigma, style.zoom))
         val regionOrigin = Offset(region.left.toFloat(), region.top.toFloat())
         val share = style.backdropScale.coerceIn(MinBackdropScale, 1f)
-        backdrop.record(IntSize(ceil(region.width * share).toInt(), ceil(region.height * share).toInt())) {
-            scale(share, share, pivot = Offset.Zero) {
-                translate(-(sourceOffset.x + regionOrigin.x), -(sourceOffset.y + regionOrigin.y)) { drawLayer(source) }
-            }
-        }
-        val blur = radius * share
-        backdrop.renderEffect = if (blur < MinBlur) null else BlurEffect(blur, blur, TileMode.Clamp)
-        backdrop.clip = true
+        val wideScale = if (wideSigma * share > CoarseSigma) MinBackdropScale else share
+        val origin = sourceOffset + regionOrigin
+        if (wideShare < 1f) recordBlurred(backdrop, source, origin, region.size, share, sharpSigma)
+        if (wideShare > 0f) recordBlurred(wideBackdrop, source, origin, region.size, wideScale, wideSigma)
         layer.record(IntSize(region.width, region.height)) {
-            scale(1f / share, 1f / share, pivot = Offset.Zero) { drawLayer(backdrop) }
+            if (wideShare < 1f) scale(1f / share, 1f / share, pivot = Offset.Zero) { drawLayer(backdrop) }
+            if (wideShare > 0f) {
+                wideBackdrop.alpha = wideShare
+                scale(1f / wideScale, 1f / wideScale, pivot = Offset.Zero) { drawLayer(wideBackdrop) }
+            }
         }
         val local = surfaces.map { surface ->
             surface.copy(form = surface.form.translate(-regionOrigin), pill = surface.pill?.translate(-regionOrigin))
@@ -118,6 +124,18 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
     fun release() {
         graphics.releaseGraphicsLayer(layer)
         graphics.releaseGraphicsLayer(backdrop)
+        graphics.releaseGraphicsLayer(wideBackdrop)
+    }
+
+    // Records into [target] what the source shows from [origin], at [share] of its size, blurred by [sigma] pixels of the
+    // screen.
+    private fun DrawScope.recordBlurred(target: GraphicsLayer, source: GraphicsLayer, origin: Offset, size: IntSize, share: Float, sigma: Float) {
+        target.record(IntSize(ceil(size.width * share).toInt(), ceil(size.height * share).toInt())) {
+            scale(share, share, pivot = Offset.Zero) { translate(-origin.x, -origin.y) { drawLayer(source) } }
+        }
+        val radius = blurRadius(sigma * share)
+        target.renderEffect = if (radius < MinBlur) null else BlurEffect(radius, radius, TileMode.Clamp)
+        target.clip = true
     }
 
     // Glass that lets the page show through it casts its shadow only outside itself, or the page would darken under it.
@@ -155,5 +173,22 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         const val ShadowDrop = 0.3f
         const val MinBlur = 0.5f
         const val MinBackdropScale = 0.25f
+
+        // The margin a frost reads beyond the glass, in standard deviations; [glassMargin] doubles it.
+        const val MarginPerSigma = 1.25f
+
+        // The standard deviation, in the recorded layer's pixels, past which a quarter of the screen's size serves.
+        const val CoarseSigma = 12f
     }
 }
+
+/**
+ * Returns the radius that gives a [BlurEffect] a Gaussian of [sigma] pixels, as Android turns a radius into one.
+ *
+ * @param sigma The standard deviation, in pixels.
+ * @return The radius, or 0 where no radius gives so small a blur.
+ */
+internal fun blurRadius(sigma: Float): Float = ((sigma - SigmaBias) / SigmaPerRadius).coerceAtLeast(0f)
+
+private const val SigmaPerRadius = 0.57735f
+private const val SigmaBias = 0.5f

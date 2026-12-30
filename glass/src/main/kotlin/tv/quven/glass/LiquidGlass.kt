@@ -46,8 +46,8 @@ import kotlinx.coroutines.launch
 /**
  * Draws Liquid Glass of [style] under this node's content: the [backdrop] seen through glass of [shape] that folds it
  * towards the rim, blurs it, parts its colours along the rim, tones it and catches the light on its rim. A press on
- * [interactionSource] swells the glass on a spring; thin glass over a bright backdrop turns light, as [appearance]
- * tells the content.
+ * [interactionSource] swells the glass on a spring; where the material adapts, thin glass over a bright backdrop turns
+ * light, as [appearance] tells the content.
  *
  * Inside a [QuvenGlassContainer] standing over the same backdrop, the container draws this surface, joined with its
  * neighbours. Without a backdrop, or below Android 13, the node draws [quvenGlassTrack].
@@ -196,7 +196,6 @@ internal class LiquidGlassNode(
     }
     private val ownAppearance = QuvenGlassAppearance()
     private val tracker = GlassAppearanceTracker(::backdropReading, ::canTurn, ::isWindowShown)
-    private val veil = Animatable(DefaultVeil, VeilConverter)
     private var following = false
     private var probe: GlassBrightnessProbe? = null
     private var container: GlassContainerState? = null
@@ -372,17 +371,17 @@ internal class LiquidGlassNode(
         val touch = touchGlow.value.takeIf { it > 0f && style.followsFinger }?.let { amount ->
             TouchLight(touchAt + offset, with(requireDensity()) { style.touchLightSpread.toPx() }, amount)
         } ?: TouchLight.None
-        return GlassSurface(form.inflate(swell).scaled(grown).translate(offset), lift, pill, shownAppearance().lightness, veil.value, glow, style.pressWhite, touch)
+        return GlassSurface(form.inflate(swell).scaled(grown).translate(offset), lift, pill, shownAppearance().lightness, glow, style.pressWhite, touch)
     }
 
     private fun shownAppearance(): QuvenGlassAppearance = appearance ?: ownAppearance
 
-    // Glass reads the backdrop while it may turn light or its tone follows the backdrop's luminance.
+    // Glass reads the backdrop while it may turn light over it.
     private fun follow() {
-        val wanted = adapts || style.followsBrightness
+        val wanted = adapts && style.adaptation != null
         if (wanted == following) return
         following = wanted
-        if (wanted) tracker.start(coroutineScope, ::shownAppearance, veil) { style.adaptation } else tracker.stop()
+        if (wanted) tracker.start(coroutineScope, ::shownAppearance) { style.adaptation } else tracker.stop()
     }
 
     private fun isWindowShown(): Boolean = currentValueOf(LocalView).windowVisibility == View.VISIBLE
@@ -390,23 +389,20 @@ internal class LiquidGlassNode(
     // Only thin glass turns light.
     private fun canTurn(): Boolean {
         val own = coordinates?.takeIf { it.isAttached } ?: return false
-        return adapts && own.size.toSize().minDimension < with(requireDensity()) { style.thickSize.toPx() }
+        return adapts && style.adaptation != null && own.size.toSize().minDimension < with(requireDensity()) { style.thickSize.toPx() }
     }
 
-    // The backdrop's brightness is read under the surface and AdaptationReach around it, its colour TintReach around it,
-    // as far as the backdrop goes, and only where the glass turns light or its tone follows the backdrop at its size: a
-    // probe per surface is not free.
-    private suspend fun backdropReading(): GlassBackdropReading? {
+    // The backdrop's brightness is read under the surface and AdaptationReach around it, as far as the backdrop goes: a
+    // probe per surface is not free, and only glass that may turn light asks for one.
+    private suspend fun backdropReading(): Float? {
         val own = coordinates?.takeIf { it.isAttached && !painter.isInsideSource } ?: return null
         val density = requireDensity()
-        if (!canTurn() && style.adaptationFor(own.size.toSize().minDimension, density) == 0f) return null
         val source = backdrop.layer ?: return null
         val origin = backdrop.origin.takeUnless { it.isUnspecified } ?: return null
         val surface = Rect(own.positionInRoot() - origin, own.size.toSize())
         val area = surface.inflate(with(density) { AdaptationReach.toPx() }).intersect(Rect(Offset.Zero, source.size.toSize()))
-        val tinted = surface.inflate(with(density) { TintReach.toPx() }).intersect(area)
         val probe = probe ?: GlassBrightnessProbe().also { probe = it }
-        return probe.sample(source, area, tinted, density)
+        return probe.sample(source, area, density)
     }
 
     private fun register() {
@@ -430,11 +426,8 @@ internal class LiquidGlassNode(
     }
 }
 
-// Measured on an iPad: a tone follows the brightness of the backdrop this far around its surface as well as under it.
+// Measured on an iPad: glass turns light on the brightness of the backdrop this far around its surface as well as under it.
 private val AdaptationReach = 40.dp
-
-// Measured on an iPad: a tone takes its colour from the backdrop this far around its surface as well as under it.
-private val TintReach = 12.dp
 
 // Measured on Apple's interactive glass on an iPhone.
 private val TouchLightRise = tween<Float>(80)

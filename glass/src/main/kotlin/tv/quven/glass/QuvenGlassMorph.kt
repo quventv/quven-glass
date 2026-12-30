@@ -575,8 +575,8 @@ internal fun morphGeometry(
 private fun QuvenGlassStyle.frosted(frost: Float): QuvenGlassStyle = if (frost >= 1f) this else copy(
     thickTone = lerpTone(thinTone, thickTone, frost),
     largeTone = lerpTone(thinTone, largeTone, frost),
-    blur = lerp(ClearBlur.value, blur.value, frost).dp,
-    thickBlur = lerp(ClearBlur.value, thickBlur.value, frost).dp,
+    thickFrost = lerpFrost(thinFrost, thickFrost, frost),
+    largeFrost = lerpFrost(thinFrost, largeFrost, frost),
     tint = tint.copy(alpha = tint.alpha * frost),
     backdropDim = backdropDim * frost,
 )
@@ -656,7 +656,6 @@ private const val FrostStart = 0.75f
 private const val LandingStretch = 0.07f
 private const val LandingStiffness = 156f
 private const val LandingKick = 34f
-private val ClearBlur = QuvenGlassStyle.Standard.blur
 private const val CloseMillis = 165
 private val CloseEasing = CubicBezierEasing(0.1f, 0f, 1f, 1f)
 private const val CornerSettleStart = 0.6f

@@ -106,7 +106,7 @@ internal class GlassLensThumb(
 
     companion object {
         /** How far the frosted lens blurs the track while the thumb turns into it. */
-        val LensFrost: Dp = 6.dp
+        val LensFrost: Dp = 4.dp
 
         /** The shadow of the thumb at rest, measured on Apple's slider over a light card. */
         val RestingShadow: Shadow = Shadow(radius = 8.dp, color = Color.Black, offset = DpOffset(0.dp, 2.dp), alpha = 0.12f)
@@ -128,8 +128,9 @@ internal class GlassLensThumb(
 
         /** The clear glass of the lens, measured on Apple's switch. */
         val LensMaterial: QuvenGlassStyle = QuvenGlassStyle.Clear.copy(
-            blur = 0.dp,
-            thickBlur = 0.dp,
+            thinFrost = QuvenGlassFrost.None,
+            thickFrost = QuvenGlassFrost.None,
+            largeFrost = QuvenGlassFrost.None,
             backdropScale = 1f,
             zoom = LensZoom,
             brighten = 0.03f,

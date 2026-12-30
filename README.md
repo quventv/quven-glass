@@ -11,8 +11,8 @@
 ![Last commit](https://img.shields.io/github/last-commit/quventv/quven-glass)
 
 Apple's Liquid Glass for Jetpack Compose: one AGSL program over `GraphicsLayer` and `RenderEffect`, with no other effect
-library. Its constants were [measured on an iPad](docs/measured-model.md); across 111 scrolled scenes the inside of a
-bar differs from the iPad's by 1.2/255.
+library. Its material was [measured on an iPhone with iOS 27](docs/measured-model.md), at the three levels of Apple's
+Liquid Glass opacity, and its motion and controls on an iPad and an iPhone.
 
 ## Requirements
 
@@ -35,7 +35,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:2.36.0")
+implementation("tv.quven.glass:glass:3.0.0")
 ```
 
 To commit the artefact to your app instead, publish with
@@ -168,24 +168,25 @@ if (removing) {
 
 ## Styling
 
-Start from `QuvenGlassStyle.Standard`, or `Clear` for glass over bright media, and adapt it with `tinted(color)`,
-`forButtons()`, `forMenus()`, `interactive()` (light follows the finger) or `copy(...)`. Pass the system's reduce motion
-setting as `reduceMotion`.
+Start from `QuvenGlassStyle.Standard`, Apple's regular glass at its default opacity, or `Clear` for glass over bright media,
+and adapt it with `withOpacity(0f..1f)` (Apple's slider, 0.5 by default), `tinted(color)`, `forButtons()`, `forMenus()`,
+`interactive()` (light follows the finger) or `copy(...)`. Pass the system's reduce motion setting as `reduceMotion`.
 
-Over a bright backdrop thin glass turns light. Colour its content from the glass so it stays
-readable:
+Since iOS 27 Apple's glass keeps its dark appearance over a bright page, so no glass turns light unless its material asks
+for it with a `QuvenGlassAdaptation`; colour its content from the glass then:
 
 ```kotlin
 val appearance = rememberQuvenGlassAppearance()
-Box(Modifier.quvenLiquidGlass(backdrop, shape = CircleShape, appearance = appearance)) {
+val style = QuvenGlassStyle.Standard.copy(adaptation = QuvenGlassAdaptation())
+Box(Modifier.quvenLiquidGlass(backdrop, style, shape = CircleShape, appearance = appearance)) {
     Text("A", color = appearance.contentColor(onDark = Color.White, onLight = Color.Black))
 }
 ```
 
 ## Cost
 
-Whenever the content under it changes or it moves, a surface blurs a half-resolution copy of the backdrop and draws it
-through one shader pass; a container does this once for all its surfaces. Glass whose tone follows the backdrop also
+Whenever the content under it changes or it moves, a surface blurs one or two reduced copies of the backdrop, one nearly
+sharp and one wide, and draws them through one shader pass; a container does this once for all its surfaces. Glass that turns light over its backdrop also
 reads it twice a second into 16×16 pixels with a renderer of its own, and stops while the window is hidden.
 
 ## Licence

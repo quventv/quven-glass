@@ -1,0 +1,68 @@
+import XCTest
+
+/// Drives an installed app through the steps of `DRIVER_STEPS` and keeps a screenshot at each `shot`.
+///
+/// Steps are separated by `;` and their fields by `|`, with coordinates in points from the top-left corner:
+/// `launch|bundle|KEY=VALUE...`, `activate|bundle`, `tap|label`, `tapat|x|y`, `press|x|y|seconds`,
+/// `drag|x1|y1|x2|y2|hold`, `wait|seconds`, `shot|name`, `dump|name`.
+final class Driver: XCTestCase {
+    private var app: XCUIApplication!
+
+    @MainActor
+    func testDrive() throws {
+        continueAfterFailure = true
+        let steps = try XCTUnwrap(ProcessInfo.processInfo.environment["DRIVER_STEPS"], "DRIVER_STEPS names no step.")
+        for step in steps.split(separator: ";") {
+            let fields = step.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "|").map(String.init)
+            if let verb = fields.first { run(verb, Array(fields.dropFirst())) }
+        }
+    }
+
+    @MainActor
+    private func run(_ verb: String, _ fields: [String]) {
+        let numbers = fields.compactMap(Double.init)
+        switch verb {
+        case "launch":
+            app = XCUIApplication(bundleIdentifier: fields[0])
+            app.launchEnvironment = Dictionary(uniqueKeysWithValues: fields.dropFirst().map { field in
+                let pair = field.split(separator: "=", maxSplits: 1).map(String.init)
+                return (pair[0], pair.count > 1 ? pair[1] : "1")
+            })
+            app.launch()
+        case "activate":
+            app = XCUIApplication(bundleIdentifier: fields[0])
+            app.activate()
+        case "tap":
+            let match = NSPredicate(format: "label == %@ OR identifier == %@", fields[0], fields[0])
+            let button = app.buttons.matching(match).firstMatch
+            let element = button.exists ? button : app.descendants(matching: .any).matching(match).firstMatch
+            if element.waitForExistence(timeout: 5) { element.tap() } else { XCTFail("No element reads \(fields[0]).") }
+        case "tapat":
+            at(numbers[0], numbers[1]).tap()
+        case "press":
+            at(numbers[0], numbers[1]).press(forDuration: numbers[2])
+        case "drag":
+            at(numbers[0], numbers[1]).press(
+                forDuration: 0.05, thenDragTo: at(numbers[2], numbers[3]), withVelocity: .default, thenHoldForDuration: numbers[4])
+        case "wait":
+            Thread.sleep(forTimeInterval: numbers[0])
+        case "shot":
+            keep(XCTAttachment(screenshot: XCUIScreen.main.screenshot()), as: fields[0])
+        case "dump":
+            keep(XCTAttachment(string: app.debugDescription), as: fields[0])
+        default:
+            XCTFail("\(verb) is no step.")
+        }
+    }
+
+    @MainActor
+    private func at(_ x: Double, _ y: Double) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+    }
+
+    private func keep(_ attachment: XCTAttachment, as name: String) {
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

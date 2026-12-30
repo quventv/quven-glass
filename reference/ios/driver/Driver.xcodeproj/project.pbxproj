@@ -1,0 +1,64 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		A00000000000000000000008 = {isa = PBXBuildFile; fileRef = A00000000000000000000004; };
+		A00000000000000000000009 = {isa = PBXBuildFile; fileRef = A00000000000000000000005; };
+		A00000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Host.swift; sourceTree = "<group>"; };
+		A00000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Driver.swift; sourceTree = "<group>"; };
+		A00000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = DriverHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = Driver.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000002 = {isa = PBXGroup; children = (A00000000000000000000004, A00000000000000000000005, A00000000000000000000003, ); sourceTree = "<group>"; };
+		A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000006, A00000000000000000000007, ); name = Products; sourceTree = "<group>"; };
+		A0000000000000000000000A = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000008, ); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000B = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000009, ); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000014 = {isa = PBXContainerItemProxy; containerPortal = A00000000000000000000001; proxyType = 1; remoteGlobalIDString = A0000000000000000000000C; remoteInfo = DriverHost; };
+		A00000000000000000000015 = {isa = PBXTargetDependency; target = A0000000000000000000000C; targetProxy = A00000000000000000000014; };
+		A0000000000000000000000C = {isa = PBXNativeTarget; buildConfigurationList = A0000000000000000000000F; buildPhases = (A0000000000000000000000A, ); buildRules = (); dependencies = (); name = DriverHost; productName = DriverHost; productReference = A00000000000000000000006; productType = "com.apple.product-type.application"; };
+		A0000000000000000000000D = {isa = PBXNativeTarget; buildConfigurationList = A00000000000000000000010; buildPhases = (A0000000000000000000000B, ); buildRules = (); dependencies = (A00000000000000000000015, ); name = Driver; productName = Driver; productReference = A00000000000000000000007; productType = "com.apple.product-type.bundle.ui-testing"; };
+		A00000000000000000000001 = {isa = PBXProject; attributes = {TargetAttributes = {A0000000000000000000000D = {TestTargetID = A0000000000000000000000C; }; }; }; buildConfigurationList = A0000000000000000000000E; compatibilityVersion = "Xcode 14.0"; mainGroup = A00000000000000000000002; productRefGroup = A00000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (A0000000000000000000000C, A0000000000000000000000D, ); };
+		A00000000000000000000011 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		A00000000000000000000012 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 6.0;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				PRODUCT_BUNDLE_IDENTIFIER = tv.quven.glass.driver;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+			};
+			name = Debug;
+		};
+		A00000000000000000000013 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SWIFT_VERSION = 6.0;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				PRODUCT_BUNDLE_IDENTIFIER = tv.quven.glass.driver.tests;
+				TEST_TARGET_NAME = DriverHost;
+			};
+			name = Debug;
+		};
+		A0000000000000000000000E = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000011, ); defaultConfigurationName = Debug; };
+		A0000000000000000000000F = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000012, ); defaultConfigurationName = Debug; };
+		A00000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000013, ); defaultConfigurationName = Debug; };
+	};
+	rootObject = A00000000000000000000001;
+}

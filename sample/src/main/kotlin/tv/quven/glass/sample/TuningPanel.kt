@@ -42,15 +42,15 @@ internal class Knob(
 
 /** Gets the material's tunable parameters. */
 internal val Knobs = listOf(
-    Knob("thickLean", "Thick glass lean", 0f..1f, { it.thickTone.lean }, { copy(thickTone = thickTone.copy(lean = it)) }),
-    Knob("thickSaturation", "Thick glass saturation", 0f..4f, { it.thickTone.saturation }, { copy(thickTone = thickTone.copy(saturation = it)) }),
-    Knob("thinLean", "Thin glass lean", 0f..1f, { it.thinTone.lean }, { copy(thinTone = thinTone.copy(lean = it)) }),
-    Knob("thinLeanSlope", "Thin lean per luminance", 0f..1f, { it.thinTone.leanSlope }, { copy(thinTone = thinTone.copy(leanSlope = it)) }),
-    Knob("thinSaturation", "Thin glass saturation", 0f..4f, { it.thinTone.saturation }, { copy(thinTone = thinTone.copy(saturation = it)) }),
+    Knob("thinDepth", "Thin glass depth", 0f..1f, { it.thinTone.depth }, { copy(thinTone = thinTone.copy(depth = it)) }),
+    Knob("thickDepth", "Thick glass depth", 0f..1f, { it.thickTone.depth }, { copy(thickTone = thickTone.copy(depth = it)) }),
+    Knob("largeDepth", "Large glass depth", 0f..1f, { it.largeTone.depth }, { copy(largeTone = largeTone.copy(depth = it)) }),
+    Knob("lift", "Black lift", 0f..0.5f, { it.thinTone.lift }, { copy(thinTone = thinTone.copy(lift = it), thickTone = thickTone.copy(lift = it), largeTone = largeTone.copy(lift = it)) }),
+    Knob("saturation", "Glass saturation", 0f..4f, { it.thinTone.saturation }, { copy(thinTone = thinTone.copy(saturation = it), thickTone = thickTone.copy(saturation = it), largeTone = largeTone.copy(saturation = it)) }),
     Knob("thinSize", "Thin glass up to (dp)", 16f..120f, { it.thinSize.value }, { copy(thinSize = it.dp) }),
     Knob("thickSize", "Thick glass from (dp)", 16f..160f, { it.thickSize.value }, { copy(thickSize = it.dp) }),
     Knob("tintAlpha", "Tint alpha", 0f..0.8f, { it.tint.alpha }, { copy(tint = Color.Black.copy(alpha = it)) }),
-    Knob("blur", "Blur (dp)", 0f..24f, { it.blur.value }, { copy(blur = it.dp) }),
+    Knob("opacity", "Liquid Glass opacity", 0f..1f, { it.largeTone.depth.let { depth -> ((depth - 0.561f) / (0.82f - 0.561f)).coerceIn(0f, 1f) } }, { withOpacity(it) }),
     Knob("refraction", "Edge fold (dp)", 0f..60f, { it.refraction.value }, { copy(refraction = it.dp) }),
     Knob("edgeWidth", "Edge band (dp)", 1f..40f, { it.edgeWidth.value }, { copy(edgeWidth = it.dp) }),
     Knob("cornerRefraction", "Corner fold (× radius)", 0f..3f, { it.cornerRefraction }, { copy(cornerRefraction = it) }),

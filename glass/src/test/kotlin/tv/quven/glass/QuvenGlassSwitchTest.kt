@@ -211,8 +211,8 @@ class QuvenGlassSwitchTest {
         assertEquals(36f, thumb.frame(density, Offset(40f, 14f), GlassLensThumb.GrowthStart).width, 0.001f)
         assertEquals(1f, thumb.thumbOpacity(0f), 0f)
         assertEquals(0f, thumb.thumbOpacity(GlassLensThumb.ThumbGone), 0f)
-        assertEquals(GlassLensThumb.LensFrost, thumb.material(GlassLensThumb.FrostClearStart).blur)
-        assertEquals(0.dp, thumb.material(1f).blur)
+        assertEquals(GlassLensThumb.LensFrost, thumb.material(GlassLensThumb.FrostClearStart).thinFrost.sharp)
+        assertEquals(0.dp, thumb.material(1f).thinFrost.sharp)
         assertEquals(GlassLensThumb.LensZoom, thumb.material(1f).zoom, 0f)
     }
 

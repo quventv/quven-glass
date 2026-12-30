@@ -15,8 +15,9 @@ import androidx.compose.ui.util.lerp
  * backdrop from Android 13.
  *
  * Liquid Glass folds the backdrop towards the rim by the outline's corner radius, blurs it and tones it by the
- * surface's thickness: [thinTone] up to [thinSize], [thickTone] from [thickSize], blended between; thin glass over a
- * bright backdrop turns to [lightTone] as [adaptation] decides. A thin rim catches the light.
+ * surface's thickness: [thinTone] up to [thinSize], [thickTone] from [thickSize], [largeTone] from [largeSize], blended
+ * between; where [adaptation] is given, thin glass over a bright backdrop turns to [lightTone]. A thin rim catches the
+ * light. [Standard] is regular glass at Apple's default opacity; [withOpacity] takes another level of it.
  *
  * @property ground The colour under the frost of the static material, transparent where the surface stands on one of
  * its own.
@@ -35,12 +36,12 @@ import androidx.compose.ui.util.lerp
  * @property thinSize The shorter side at and below which a surface is thin glass.
  * @property thickSize The shorter side at and above which a surface is thick glass.
  * @property lightTone The tone of thin glass turned light over a bright backdrop.
- * @property adaptation When thin glass turns light and back.
+ * @property adaptation When thin glass turns light over a bright backdrop and back, or `null`, as Apple's glass in its
+ * dark appearance never does since iOS 27.
  * @property tint The colour laid over the toned backdrop, by its alpha; [tinted] sets it at the material's own strength.
  * @property tintStrength How much of a tint [tinted] lays over the glass, from 0 to 1.
  * @property brighten The share of white added to everything the glass shows, as clear glass lightens what it stands over.
- * @property blur The radius of the blur applied to the backdrop under a surface whose shorter side is no longer than
- * [thinSize].
+ * @property thinFrost The blur of the backdrop under a surface whose shorter side is no longer than [thinSize].
  * @property backdropScale The resolution the backdrop is recorded and blurred at, as a share of the screen's, from 0.25
  * to 1; the outline, the fold and the rim are always drawn at full resolution.
  * @property refraction The least distance in from the rim from which the lens takes what the rim shows: the bevel folds
@@ -56,6 +57,7 @@ import androidx.compose.ui.util.lerp
  * @property lightAngle The direction the rim's light comes from, in degrees clockwise from the top.
  * @property platter The colour of the pill marking the held option on Liquid Glass.
  * @property lightPlatter The colour of that pill on glass turned light.
+ * @property tabPlatter The colour of the pill marking the chosen tab of a tab bar, which Apple draws darker than the bar.
  * @property pressGrowth The share of its shorter side by which a pressed surface swells.
  * @property pressGlow How brightly a pressed surface lights its backdrop: fully pressed, the glass shows the backdrop
  * this many times brighter and untoned, as a glass button lights under the finger; 0 keeps the toned glass.
@@ -94,10 +96,12 @@ import androidx.compose.ui.util.lerp
  * @property touchSaturation The saturation of the colours [touchGlow] brightens, 1 leaving it unchanged.
  * @property touchPassesThrough Whether a press on glass that lights under the finger also reaches what lies under it, as
  * on Apple's interactive glass holding no controls of its own; `false` keeps the press for what stands on the glass.
- * @property thickBlur The radius of the blur under a surface whose shorter side is at least [thickBlurSize]; between
- * [thinSize] and [thickBlurSize] the blur grows from [blur] in proportion, as Apple's glass frosts more deeply the larger
- * it stands.
- * @property thickBlurSize The shorter side from which a surface takes [thickBlur].
+ * @property thickFrost The blur under a surface whose shorter side is [thickFrostSize]; between [thinSize] and it the
+ * blur passes from [thinFrost] in proportion, as Apple's glass frosts more deeply the larger it stands.
+ * @property thickFrostSize The shorter side at which a surface takes [thickFrost].
+ * @property largeFrost The blur under a surface whose shorter side is at least [largeFrostSize], passing from
+ * [thickFrost] in proportion from [thickFrostSize].
+ * @property largeFrostSize The shorter side from which a surface takes [largeFrost].
  * @property largeTone The tone of a surface whose shorter side is no shorter than [largeSize], as a panel, a sheet or a
  * sidebar, which Apple's glass veils more deeply than a bar.
  * @property largeFromSize The shorter side from which thick glass begins to turn into large glass.
@@ -121,11 +125,11 @@ public data class QuvenGlassStyle(
     val thinSize: Dp = 63.dp,
     val thickSize: Dp = 66.dp,
     val lightTone: QuvenGlassTone = QuvenGlassTone.Light,
-    val adaptation: QuvenGlassAdaptation = QuvenGlassAdaptation(),
+    val adaptation: QuvenGlassAdaptation? = null,
     val tint: Color = Color.Transparent,
     val tintStrength: Float = 0.95f,
     val brighten: Float = 0f,
-    val blur: Dp = 3.6.dp,
+    val thinFrost: QuvenGlassFrost = GlassOpacityLevels[1].thinFrost,
     val backdropScale: Float = 0.5f,
     val refraction: Dp = 22.dp,
     val edgeWidth: Dp = 12.dp,
@@ -137,6 +141,8 @@ public data class QuvenGlassStyle(
     val lightAngle: Float = 0f,
     val platter: Color = Color(0x1CFFFFFF),
     val lightPlatter: Color = Color(0x12000000),
+    // Measured on the system's tab bar on an iPhone with iOS 27: black at 52%.
+    val tabPlatter: Color = Color(0x85000000),
     val pressGrowth: Float = 0.12f,
     val pressGlow: Float = 0f,
     val rimGlow: Float = 0f,
@@ -158,53 +164,69 @@ public data class QuvenGlassStyle(
     val touchGlow: Float = 0f,
     val touchSaturation: Float = 1f,
     val touchPassesThrough: Boolean = false,
-    val thickBlur: Dp = 8.4.dp,
-    val thickBlurSize: Dp = 136.dp,
+    val thickFrost: QuvenGlassFrost = GlassOpacityLevels[1].thickFrost,
+    val thickFrostSize: Dp = 112.dp,
+    val largeFrost: QuvenGlassFrost = GlassOpacityLevels[1].largeFrost,
+    val largeFrostSize: Dp = 200.dp,
     val largeTone: QuvenGlassTone = QuvenGlassTone.Large,
-    val largeFromSize: Dp = 100.dp,
-    val largeSize: Dp = 124.dp,
+    val largeFromSize: Dp = 90.dp,
+    val largeSize: Dp = 112.dp,
 ) {
 
     /**
-     * Returns the radius of the blur under a surface whose shorter side is [shorterSide]: [blur] up to [thinSize],
-     * [thickBlur] from [thickBlurSize], in proportion between.
+     * Returns the blur under a surface whose shorter side is [shorterSide]: [thinFrost] up to [thinSize], [thickFrost]
+     * at [thickFrostSize], [largeFrost] from [largeFrostSize], in proportion between.
      *
      * @param shorterSide The surface's shorter side, in pixels.
      * @param density The density the sizes are read at.
-     * @return The radius, in pixels.
+     * @return The blur.
      */
-    internal fun blurFor(shorterSide: Float, density: Density): Float = with(density) {
-        val start = thinSize.toPx()
-        val end = thickBlurSize.toPx()
-        val share = if (end > start) ((shorterSide - start) / (end - start)).coerceIn(0f, 1f) else if (shorterSide >= end) 1f else 0f
-        blur.toPx() + (thickBlur.toPx() - blur.toPx()) * share
+    internal fun frostFor(shorterSide: Float, density: Density): QuvenGlassFrost = with(density) {
+        val thin = thinSize.toPx()
+        val thick = thickFrostSize.toPx().coerceAtLeast(thin)
+        val large = largeFrostSize.toPx().coerceAtLeast(thick)
+        when {
+            shorterSide <= thin -> thinFrost
+            shorterSide < thick -> lerpFrost(thinFrost, thickFrost, (shorterSide - thin) / (thick - thin))
+            shorterSide < large -> lerpFrost(thickFrost, largeFrost, (shorterSide - thick) / (large - thick))
+            else -> largeFrost
+        }
     }
 
     /**
-     * Returns how far the shade of a surface whose shorter side is [shorterSide] lightens with the mean luminance around
-     * it, its tones blended by size as the program blends them.
+     * Returns this material blurring the backdrop by [sigma] whatever its size.
      *
-     * @param shorterSide The surface's shorter side, in pixels.
-     * @param density The density the sizes are read at.
-     * @return The adaptation; 0 for a surface whose tone holds.
-     */
-    internal fun adaptationFor(shorterSide: Float, density: Density): Float = with(density) {
-        val thickness = smoothstep(thinSize.toPx(), thickSize.toPx(), shorterSide)
-        val largeness = smoothstep(largeFromSize.toPx(), largeSize.toPx(), shorterSide)
-        lerp(lerp(thinTone.adaptation, thickTone.adaptation, thickness), largeTone.adaptation, largeness)
-    }
-
-    /** Gets whether any of the tones lightens with the brightness of the backdrop around its surface. */
-    internal val followsBrightness: Boolean
-        get() = thinTone.adaptation != 0f || thickTone.adaptation != 0f || largeTone.adaptation != 0f || lightTone.adaptation != 0f
-
-    /**
-     * Returns this material blurring the backdrop by [radius] whatever its size.
-     *
-     * @param radius The radius of the blur.
+     * @param sigma The standard deviation of the blur.
      * @return The material.
      */
-    internal fun withBlur(radius: Dp): QuvenGlassStyle = copy(blur = radius, thickBlur = radius)
+    internal fun withBlur(sigma: Dp): QuvenGlassStyle = withFrost(QuvenGlassFrost.uniform(sigma))
+
+    /**
+     * Returns this material blurring the backdrop by [frost] whatever its size.
+     *
+     * @param frost The blur.
+     * @return The material.
+     */
+    internal fun withFrost(frost: QuvenGlassFrost): QuvenGlassStyle = copy(thinFrost = frost, thickFrost = frost, largeFrost = frost)
+
+    /**
+     * Returns this material at [opacity] of Apple's Liquid Glass opacity, from 0, fully translucent, to 1, fully opaque;
+     * [Standard] is 0.5, Apple's default. It replaces the tones and blurs of thin, thick and large glass.
+     *
+     * @param opacity The level, from 0 to 1.
+     * @return The material.
+     */
+    public fun withOpacity(opacity: Float): QuvenGlassStyle {
+        val level = glassOpacityAt(opacity)
+        return copy(
+            thinTone = level.thinTone,
+            thickTone = level.thickTone,
+            largeTone = level.largeTone,
+            thinFrost = level.thinFrost,
+            thickFrost = level.thickFrost,
+            largeFrost = level.largeFrost,
+        )
+    }
 
     /**
      * Returns the spring the pill slides on between options: quick, passing its place a little before it settles.
@@ -256,39 +278,35 @@ public data class QuvenGlassStyle(
         }
 
     /**
-     * Returns this material as a menu draws it: frosted alike at every size, veiled more deeply, its rim lit by what lies
-     * just outside it, and still lit by the press of the control it grows from, as Apple's system menus are.
+     * Returns this material as a menu draws it: its rim lit by what lies just outside it, and still lit by the press of
+     * the control it grows from, as Apple's system menus are. Its tone and blur are those of its size.
      *
      * @return The menu's material.
      */
-    public fun forMenus(): QuvenGlassStyle =
-        copy(blur = MenuBlur, thickBlur = MenuBlur, largeTone = QuvenGlassTone.Menu, pressGlow = MenuPressGlow, rimGlow = MenuRimGlow)
+    public fun forMenus(): QuvenGlassStyle = copy(pressGlow = MenuPressGlow, rimGlow = MenuRimGlow)
 
     /**
      * Returns this material as a split view's sidebar draws it, as iPadOS draws its own: blurring what lies around it so
-     * deeply that the detail beside it glows in from its edge, veiled less than a panel, its rim lit.
+     * deeply that the detail beside it glows in from its edge, its rim lit.
      *
      * @return The sidebar's material.
      */
-    internal fun forSidebars(): QuvenGlassStyle =
-        copy(blur = SidebarBlur, thickBlur = SidebarBlur, largeTone = QuvenGlassTone.Sidebar, rimLight = SidebarRimLight)
+    internal fun forSidebars(): QuvenGlassStyle = withBlur(SidebarBlur).copy(rimLight = SidebarRimLight)
 
     /**
-     * Returns this material as a context menu draws it over the screen it dims, as Apple's: a menu's glass, a shade
-     * lighter.
+     * Returns this material as a context menu draws it over the screen it dims, as Apple's.
      *
      * @return The context menu's material.
      */
-    internal fun forContextMenus(): QuvenGlassStyle = dimmed(ScreenDim).copy(largeTone = QuvenGlassTone.ContextMenu)
+    internal fun forContextMenus(): QuvenGlassStyle = dimmed(ScreenDim)
 
     /**
-     * Returns this material as an alert draws it over the screen it dims, as Apple's alerts: a menu's glass, letting more
-     * of the screen's colours through, its rim faintly lit.
+     * Returns this material as an alert draws it over the screen it dims, as Apple's alerts: a menu's glass, its rim
+     * faintly lit.
      *
      * @return The alert's material.
      */
-    internal fun forAlerts(): QuvenGlassStyle =
-        forMenus().dimmed(ScreenDim).copy(largeTone = QuvenGlassTone.Alert, rimLight = AlertRimLight)
+    internal fun forAlerts(): QuvenGlassStyle = forMenus().dimmed(ScreenDim).copy(rimLight = AlertRimLight)
 
     /** Gets whether this material lights under the finger, which makes its glass follow the finger. */
     internal val followsFinger: Boolean
@@ -327,7 +345,7 @@ public data class QuvenGlassStyle(
 
     /**
      * Returns this material as a tab bar's track of options draws it: the whole track grows under the finger and lights
-     * around it, and the chosen option's platter is brighter, as Apple's tab bar does.
+     * around it, and the chosen option stands on [tabPlatter], as Apple's tab bar does.
      *
      * @return The track's material.
      */
@@ -336,7 +354,7 @@ public data class QuvenGlassStyle(
         pressExpansion = TrackPressExpansion,
         touchLight = TrackTouchLight,
         touchLightSpread = TrackTouchSpread,
-        platter = TrackPlatter,
+        platter = tabPlatter,
     )
 
     /**
@@ -349,7 +367,10 @@ public data class QuvenGlassStyle(
         if (reduceMotion && (pressExpansion != 0.dp || pressGrowth != 0f)) copy(pressExpansion = 0.dp, pressGrowth = 0f) else this
 
     public companion object {
-        /** Gets the material of a surface standing over content of its own, Apple's regular glass in its dark appearance. */
+        /**
+         * Gets the material of a surface standing over content of its own: Apple's regular glass in its dark appearance, at
+         * the default opacity.
+         */
         public val Standard: QuvenGlassStyle = QuvenGlassStyle(rimGlow = StandardRimGlow)
 
         /**
@@ -363,8 +384,9 @@ public data class QuvenGlassStyle(
             lightTone = QuvenGlassTone.Clear,
             tintStrength = 0.8f,
             brighten = 0.086f,
-            blur = 2.dp,
-            thickBlur = 2.dp,
+            thinFrost = QuvenGlassFrost.uniform(1.2.dp),
+            thickFrost = QuvenGlassFrost.uniform(1.2.dp),
+            largeFrost = QuvenGlassFrost.uniform(1.2.dp),
             zoom = 0.8f,
             specular = 0.75f,
         )
@@ -384,8 +406,6 @@ public data class QuvenGlassStyle(
         private val TrackPressExpansion = 16.dp
         private const val TrackTouchLight = 0.137f
         private val TrackTouchSpread = 104.dp
-        // Measured on the system's tab bar on an iPad: the chosen tab's platter is white at 15%.
-        private val TrackPlatter = Color(0x26FFFFFF)
         // Measured on a physical iPad: the rim of still glass shows what lies just outside it, as it is.
         private const val StandardRimGlow = 1f
         private const val MenuPressGlow = 3.6f
@@ -399,10 +419,9 @@ public data class QuvenGlassStyle(
         private const val ButtonRimLight = 0.3f
         private val ButtonPressExpansion = 16.dp
         private const val MenuRimGlow = 1.7f
-        private val MenuBlur = 7.2.dp
 
         // Measured on a split view's sidebar on an iPad: what lies around it blurs by σ about 145 pt.
-        private val SidebarBlur = 250.dp
+        private val SidebarBlur = 145.dp
         private const val SidebarRimLight = 0.2f
         private const val AlertRimLight = 0.06f
     }

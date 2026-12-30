@@ -2,6 +2,14 @@
 
 Versions follow Semantic Versioning.
 
+## [3.0.0] - 2026-12-30
+
+### Changed
+- The material is Apple's Liquid Glass of iOS 27, measured on an iPhone: a tone that lifts dark content and holds bright content down while keeping its colour, and a near-sharp blur under a wide one. `QuvenGlassStyle.Standard` is Apple's default opacity, and `withOpacity` takes any level of the system's slider.
+- `QuvenGlassTone` is now `lift`, `depth`, `power` and `saturation`, and `blur` and `thickBlur` of `QuvenGlassStyle` became the frosts of thin, thick and large glass. Code that copied a tone or a blur needs the new properties.
+- Glass no longer turns light over a bright page unless its material carries a `QuvenGlassAdaptation`, as iOS 27 keeps its dark appearance.
+- A tab bar's chosen entry stands on a black platter, as iOS 27 draws it, also in a bar with Search beside it. `tabPlatter` of `QuvenGlassStyle` sets its colour.
+
 ## [2.36.0] - 2026-12-28
 
 ### Changed

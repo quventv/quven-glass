@@ -177,7 +177,7 @@ public fun QuvenGlassSheetHost(
                 Modifier
                     .liquidGlass(
                         backdrop = backdrop,
-                        style = remember(style) { style.forMenus().withBlur(SheetBlur).dimmed(ScreenDim) },
+                        style = remember(style) { style.forMenus().dimmed(ScreenDim) },
                         shape = SheetShape,
                         interactionSource = null,
                         reduceMotion = reduceMotion,
@@ -523,6 +523,3 @@ private val FloatingMediumHeight = 357.5.dp
 private val FloatingLargeTop = 84.5.dp
 private const val SettleStiffness = 450f
 private val SettleSpring = spring<Float>(dampingRatio = 0.9f, stiffness = SettleStiffness)
-
-// A sheet frosts a little more deeply than a menu: σ 5.2 pt on the iPad against the menu's 4.7.
-private val SheetBlur = 8.1.dp

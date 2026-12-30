@@ -5,14 +5,18 @@ the cable, and the blur probe's still screenshots.
 
 | Property | Value |
 |---|---|
-| Thickness | Thin up to a shorter side of 63 pt, thick from 66 pt, turning large from 100 pt to 124 pt; interactive or still alike |
-| Thick tone | Lean 0.77 towards `0x27`, saturation 2.49, sRGB; the same over dark and bright content |
-| Thin tone | Lean 0.7 towards `0x1A`, which picks up 0.48 times as much as the luminance of the mean colour of what lies under the surface and 12 pt around it, taken in linear light, passes 0.25, a quarter in that colour and the rest grey, saturation 2; over black it reads 19 levels until the content under it is bright; read over a palette at four brightnesses |
-| Large tone | Lean 0.86, less 0.05 per unit of luminance, towards `0x17`, which picks up 0.144 times the mean colour under it and 12 pt around in linear light, saturation 2.6; a panel or a sidebar veils more than a bar |
-| Menu tone | Lean 0.88, less 0.05 per unit of luminance, towards `0x0C`, which picks up 0.185 times the mean colour under it and 12 pt around in linear light as the screen shows it, dimmed or not, saturation 2.6; a menu or a sheet veils more than a panel; a context menu leans towards `0x19` |
-| Platter | White at 11%; black at 7% on light glass; a tab bar's white at 15% |
+| Opacity levels | iOS 27 sets the material with the Liquid Glass opacity slider; 50% is the default of a fresh system, 0% fully translucent, 100% fully opaque; measured on an iPhone Air with iOS 27.0.1, dark appearance |
+| Tone | A pixel of luminance L shows with luminance L + lift - depth x L^power, its colour scaled by the saturation about that luminance; fitted to circles of 40, 56, 90 and 112 pt over white, grey, black, red, green, blue and yellow, within 1.4 to 3.5 levels of 255 |
+| Lift | 0.125 at every level and size (32 of 255 over black); 0.129 on large glass |
+| Depth and power up to 50% | power 1.9, saturation 1; depth 0.404 on thin glass (up to 63 pt) at any level, 0.50 (0%) and 0.567 (50%) on thick (90 pt), 0.561 and 0.66 on large (112 pt and more) |
+| Depth and power at 100% | power 1.25 to 1.3, saturation 0.56; depth 0.70, 0.78 and 0.82 |
+| Blur | A near-sharp Gaussian and a wide one over it, read from a white and black edge under circles of 40 to 300 pt; 50%: thin sigma 1 and 14 pt with 0.6 of the wide, thick 3 and 17.5 pt with 0.5, large (200 pt) 3 and 33 pt with 0.5 |
+| Blur at 0% and 100% | 0%: thin 1.3 and 14 pt with none of the wide, thick 2.5 and 19 pt with 0.1, large 3 and 34 pt with 0.38; 100%: thin 0.5 and 14 pt with all of it, thick 3 and 16 pt with 0.93, large 3 and 35 pt with 0.72 |
+| Menu, sheet and alert | The large tone; the screen around a sheet or an alert dims by 0.48 and the glass reads it dimmed |
+| Light glass | None in the dark appearance: over white, content stays white and no glass turns light |
+| Platter | White at 11% on a control; a tab bar's is black at 52% over the bar |
+| Thickness | Thin up to a shorter side of 63 pt, thick from 66 pt, large from 90 to 112 pt |
 | Fold | 1.43 × corner radius over a band of 0.46 × radius, the radius counted up to 32 pt, at least 22 over 12 pt, power 2.5 |
-| Blur | Gaussian, σ 2.5 pt up to a shorter side of 63 pt, building up in proportion to σ 5.3 pt at 136 pt and levelling off there |
 | Rim | Lit from above, falling off with the square of the facing, 0.15 underneath; the tint lies over its light; still glass shows what lies just outside it there, as it is |
 | Tap lens | On an iPad: a press grows the whole bar 17.5 pt along its length on a spring of damping 0.7 and stiffness 625, lights it 35 levels over black under the finger, falling as a Gaussian of about 104 pt, and lifts the platter into a lens of clear glass over the bar, 31.5 pt wider and 19 pt taller than the entry, which keeps its width as it crosses to the pressed entry on a spring of damping 0.96 and stiffness 324, shows the entries under it a quarter larger in the held colour and the bar's own glass through it, its rim lit and faintly parting its colours; a tap lifts it three fifths as far, so it is narrower and magnifies less, and it settles once the pill has nine tenths of its way behind it; the platter is gone within 40 ms and comes back over about 120 ms once the lens has been gone 50 ms; released, the bar shrinks on a spring of damping 0.71 and stiffness 400, passing a little below its size; a finger held on an entry takes the held colour from the entry held until then |
 | Drag | The lens follows the finger, only the entry under it in the held colour, and settles on the nearest option |
@@ -22,12 +26,11 @@ the cable, and the blur probe's still screenshots.
 | Scroll edge | Under a 56 pt bar on an iPhone: soft, the content blurs about 3.5 pt at the edge, gone by 80% of the reach, and darkens 0.29 toward black over 1.78 times the bar's height, with a lip of about 0.66 along the first 10% that ends by 17%; hard, an opaque band of `#212121` as tall as the bar, 0.45 darker at its very top, ends on a sharp line |
 | Touch light | Interactive glass on an iPad: its own colours 1.45 times as bright and 1.2 times as saturated under the finger, falling as a Gaussian with σ about 90 pt, in within about 80 ms, following the finger, gone about 450 ms after it lifts; glass holding no controls lets the press through, so a drag across it scrolls what it stands over |
 | Toolbar | On an iPhone: groups 44 pt tall, a circle for one button and 59 pt wider for each further one, 13 pt apart, their symbols about 22 pt across, which a 26 dp stock icon matches; a press swells the whole group 16 pt along its longer side and lights it toward white, 11% all over and 0.5 more at the finger, falling as a Gaussian of about 45 pt, so a swollen group joins its neighbour |
-| Light glass | Thin glass only: lean 0.82 towards `0xF5`, saturation 3.27; turns light above a mean channel of 0.74 and dark below 0.64, smoothed over 2 s |
 | Press on a glass button | The button grows 16 pt along its longer side on a spring that passes its size by about 12%; once the finger lifts it springs back on a looser one, damping 0.375 and stiffness 250, passing below its size by about a quarter before it settles, and a tap turns it back at once; plain glass shows what lies under it untoned, softened over about 8 pt, its saturation raised 1.3 times and lit 1.5 times, with up to 0.4 added over black that falls steeply as the backdrop brightens, within about 70 ms, and dies away over about 450 ms after release; a tap lights it all the way before it fades; a prominent button's tint lightens 1.15 times |
 | Menu | 223 × 38 pt rows on iPad, 247 × 42 pt on iPhone; 25 pt corners; glyph centred at 32.5 or 37 pt, name from 55 or 62 pt |
 | Menu choices | Check centred at 21 or 24 pt, name from 32 or 36 pt; a menu holding one widens by 12 or 14 pt and moves its glyphs as far |
 | Menu placement | Over its button, hanging when the room below suffices, otherwise rising with untitled rows reversed |
-| Menu glass | The tone of its size, the menu tone once its shorter side passes 124 pt, blur σ 4.7 pt at every size, no dimming behind it; a rim about 1 pt wide shows the backdrop just outside it 1.5–1.9 times brighter |
+| Menu glass | The tone and blur of its size, no dimming behind it; a rim about 1 pt wide shows the backdrop just outside it 1.5–1.9 times brighter |
 | Menu opening | The button's glass stays as a cap, lit by the press for about 40 ms, while a drop of clear glass falls from its middle and joins it: its length on a spring with damping 0.68 and stiffness 380, its width on a slower one with damping 0.72 and stiffness 300; the near edge leaves the button last, the frost and the corners settle last, the rows come into focus from 40% of the width |
 | Menu closing | Back into its button in about 150–165 ms on an almost even ease, with no bounce; the button then stretches about 7% the way the glass came back and settles within about 250 ms |
 | Menu press | The whole menu washes about 15% whiter within 50 ms; the held row's capsule, 13 pt in from the sides, follows after 150 ms, fills in over 180 ms and goes the moment the finger lifts |
@@ -44,7 +47,6 @@ the cable, and the blur probe's still screenshots.
 | Glass button | Capsules 28, 34.5 and 50.5 pt tall; a prominent button's tint covers regular glass at 95% and clear glass at 80% |
 | Clear glass | No tone, lightened by about 0.086; blurred about 2 pt and shown 1.25 times larger, its rim lit nearly white |
 | Context menu | The card grows about 6% while held; once the long press has held half a second, or the system's long press if longer, the screen darkens to 52% and the card lifts to 110% on an iPhone and an iPad alike, or a preview of its own lifts at its own size in corners of 22 pt, and the menu's glass flows out of the card's edge to stand 22 pt below it wherever it fits there and above it otherwise, aligned with its side nearer the screen's edge, in about 200 ms; it closes back into the card |
-| Content on light glass | Resolved in the light colour scheme: primary black, secondary black at 55%, tertiary black at 32%; explicit colours stay; `QuvenGlassAppearance` reports the turn |
 
 Android screenshots may be Display P3 while ReplayKit frames are sRGB, so convert them before you compare anything, or a
 whole channel drifts by a few levels and reads as a difference in the glass when it is only a difference in the colour

@@ -1,63 +1,95 @@
 package tv.quven.glass
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuvenGlassStyleTest {
 
     private val density = Density(2f)
-    private val style = QuvenGlassStyle(blur = 4.dp, thickBlur = 8.dp, thinSize = 60.dp, thickBlurSize = 140.dp)
+    private val style = QuvenGlassStyle(
+        thinFrost = QuvenGlassFrost(sharp = 1.dp, wide = 10.dp, share = 0.6f),
+        thickFrost = QuvenGlassFrost(sharp = 3.dp, wide = 20.dp, share = 0.4f),
+        largeFrost = QuvenGlassFrost(sharp = 3.dp, wide = 30.dp, share = 0.2f),
+        thinSize = 60.dp,
+        thickFrostSize = 100.dp,
+        largeFrostSize = 200.dp,
+    )
 
     @Test
-    fun theBlur_holdsUpToThinGlass_growsInProportion_andHoldsFromTheThickBlursSize() {
-        assertEquals(8f, style.blurFor(80f, density), 0.001f)
-        assertEquals(8f, style.blurFor(120f, density), 0.001f)
-        assertEquals(12f, style.blurFor(200f, density), 0.001f)
-        assertEquals(16f, style.blurFor(280f, density), 0.001f)
-        assertEquals(16f, style.blurFor(900f, density), 0.001f)
+    fun theFrost_holdsUpToThinGlass_passesInProportion_andHoldsFromLargeGlass() {
+        assertEquals(style.thinFrost, style.frostFor(80f, density))
+        assertEquals(style.thinFrost, style.frostFor(120f, density))
+        assertEquals(15.dp, style.frostFor(160f, density).wide)
+        assertEquals(style.thickFrost, style.frostFor(200f, density))
+        assertEquals(25.dp, style.frostFor(300f, density).wide)
+        assertEquals(style.largeFrost, style.frostFor(400f, density))
+        assertEquals(style.largeFrost, style.frostFor(900f, density))
     }
 
     @Test
-    fun aMaterialOfOneBlur_blursAlikeAtEverySize_asAMenuDoes() {
-        val menu = QuvenGlassStyle.Standard.forMenus()
+    fun aMaterialOfOneBlur_blursAlikeAtEverySize_asASidebarDoes() {
+        val one = style.withBlur(3.dp)
 
-        assertEquals(menu.blurFor(40f, density), menu.blurFor(900f, density), 0.001f)
-        assertEquals(6f, style.withBlur(3.dp).blurFor(900f, density), 0.001f)
+        assertEquals(one.frostFor(40f, density), one.frostFor(900f, density))
+        assertEquals(3.dp, one.frostFor(900f, density).sharp)
+        assertEquals(0f, one.frostFor(900f, density).share, 0f)
     }
 
     @Test
-    fun aContextMenu_isAMenuOverTheScreenItDims_aShadeLighter() {
+    fun aContextMenu_isAMenuOverTheScreenItDims() {
         val menu = QuvenGlassStyle.Standard.forMenus()
         val context = menu.forContextMenus()
 
-        assertEquals(menu.blurFor(400f, density), context.blurFor(400f, density), 0.001f)
+        assertEquals(menu.frostFor(400f, density), context.frostFor(400f, density))
         assertEquals(ScreenDim, context.backdropDim, 0f)
-        assertEquals(QuvenGlassTone.ContextMenu, context.largeTone)
-        assertEquals(QuvenGlassTone.Menu.lean, context.largeTone.lean, 0f)
-        assertTrue(context.largeTone.shade.red > QuvenGlassTone.Menu.shade.red)
+        assertEquals(menu.largeTone, context.largeTone)
     }
 
     @Test
-    fun aSidebar_blursDeeplyAtEverySize_withItsOwnToneAndALitRim() {
+    fun aSidebar_blursDeeplyAtEverySize_withALitRim() {
         val sidebar = QuvenGlassStyle.Standard.forSidebars()
 
-        assertEquals(sidebar.blurFor(40f, density), sidebar.blurFor(900f, density), 0.001f)
-        assertEquals(500f, sidebar.blurFor(640f, density), 0.001f)
-        assertEquals(QuvenGlassTone.Sidebar, sidebar.largeTone)
+        assertEquals(sidebar.frostFor(40f, density), sidebar.frostFor(900f, density))
+        assertEquals(145.dp, sidebar.frostFor(640f, density).sharp)
         assertEquals(0.2f, sidebar.rimLight, 0f)
     }
 
     @Test
-    fun theShade_followsTheBrightnessOnThinAndLargeGlass_andHoldsOnABar() {
+    fun theStandardMaterial_isRegularGlassAtApplesDefaultOpacity_whichNeverTurnsLight() {
         val standard = QuvenGlassStyle.Standard
 
-        assertEquals(QuvenGlassTone.Thin.adaptation, standard.adaptationFor(44f, density), 0.001f)
-        assertEquals(0f, standard.adaptationFor(160f, density), 0.001f)
-        assertEquals(QuvenGlassTone.Large.adaptation, standard.adaptationFor(260f, density), 0.001f)
-        assertEquals(QuvenGlassTone.Large.adaptation / 2f, standard.adaptationFor(224f, density), 0.001f)
+        assertEquals(standard, standard.withOpacity(0.5f))
+        assertNull(standard.adaptation)
+    }
+
+    @Test
+    fun aMoreOpaqueGlass_holdsWhiteLowerAndAMoreTranslucentOneLessSo() {
+        val standard = QuvenGlassStyle.Standard
+
+        assertTrue(standard.withOpacity(1f).largeTone.depth > standard.largeTone.depth)
+        assertTrue(standard.withOpacity(0f).largeTone.depth < standard.largeTone.depth)
+        assertEquals(1f, standard.withOpacity(1f).thinFrost.share, 0f)
+        assertEquals(0f, standard.withOpacity(0f).thinFrost.share, 0f)
+    }
+
+    @Test
+    fun anOpacityBetweenTwoLevels_takesEachInProportion_andOneBeyondTheScaleIsHeldToIt() {
+        val between = glassOpacityAt(0.75f)
+
+        assertEquals((GlassOpacityLevels[1].largeTone.depth + GlassOpacityLevels[2].largeTone.depth) / 2f, between.largeTone.depth, 0.0001f)
+        assertEquals(glassOpacityAt(1f).thickTone, glassOpacityAt(3f).thickTone)
+        assertEquals(glassOpacityAt(0f).thickFrost, glassOpacityAt(-1f).thickFrost)
+    }
+
+    @Test
+    fun aBlurRadius_givesTheGaussianAsked_andNoneWhereNoneIsSmallEnough() {
+        assertEquals(0f, blurRadius(0.4f), 0f)
+        assertEquals(10f, blurRadius(10f * 0.57735f + 0.5f), 0.001f)
     }
 
     @Test
@@ -68,7 +100,9 @@ class QuvenGlassStyleTest {
         assertEquals(16.dp, track.pressExpansion)
         assertEquals(0.137f, track.touchLight, 0f)
         assertEquals(104.dp, track.touchLightSpread)
-        assertEquals(0.15f, track.platter.alpha, 0.005f)
+        assertEquals(0.52f, track.platter.alpha, 0.005f)
+        assertEquals(0f, track.platter.red, 0f)
+        assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTracks().platter)
     }
 
     @Test

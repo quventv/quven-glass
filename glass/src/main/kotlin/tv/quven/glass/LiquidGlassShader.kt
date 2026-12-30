@@ -24,7 +24,6 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     ShapeLift("shapeLift", MaxGlassSurfaces),
     ShapeWedge("shapeWedge", MaxGlassSurfaces),
     ShapeLight("shapeLight", MaxGlassSurfaces),
-    ShapeVeil("shapeVeil", 4 * MaxGlassSurfaces),
     ShapeGlow("shapeGlow", MaxGlassSurfaces),
     ShapeWhite("shapeWhite", MaxGlassSurfaces),
     ShapeTouch("shapeTouch", 4 * MaxGlassSurfaces),
@@ -37,16 +36,10 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     Detail("detail", 2),
     ThinTone("thinTone", 4),
     ThickTone("thickTone", 4),
-    Leans("leans", 4),
     ToneSizes("toneSizes", 2),
     LargeTone("largeTone", 4),
-    LargeLean("largeLean", 2),
     LargeSizes("largeSizes", 2),
-    Adapts("adapts", 4),
-    Knees("knees", 4),
-    VeilColours("veilColours", 4),
     LightTone("lightTone", 4),
-    LightLean("lightLean", 2),
     Tint("tint", 4),
     Platter("platter", 4),
     LightPlatter("lightPlatter", 4),
@@ -78,15 +71,11 @@ internal const val LiquidGlassContent = "content"
  * and blue part by `detail.x` of the fold; `detail.y` is the pixels in a density-independent pixel.
  *
  * The thickness of the nearest surface runs from thin to thick as its shorter side runs from `toneSizes.x` to
- * `toneSizes.y`; thin glass leans towards `thinTone.rgb` by `leans.z + leans.w × luminance`, thick glass towards
- * `thickTone.rgb` by `leans.x + leans.y × luminance`, and as the shorter side runs on from `largeSizes.x` to
- * `largeSizes.y` thick glass turns into large glass, leaning towards `largeTone.rgb` by `largeLean.x + largeLean.y ×
- * luminance`; the saturation scales by the tone's alpha. Each shade lightens by `adapts` (thin, thick, large, light) times
- * how far the luminance of the nearest surface's `shapeVeil`, the mean colour of the backdrop under and about it, passes
- * `knees`, taking `veilColours` of the veil's colour, grey for the rest.
- * Thin glass turned light by `shapeLight` takes `lightTone`, `lightLean` and `lightPlatter` instead. Last come the rim's light,
- * brighter where it faces the light, the tint over it, and the pill's platter, which clears into a lens while the pill
- * is lifted. Where `pressGlow` is positive, a surface lit by `shapeGlow` turns towards the untoned backdrop lit
+ * `toneSizes.y`, and from thick to large from `largeSizes.x` to `largeSizes.y`; each tone is `(lift, depth, power,
+ * saturation)`, a pixel of luminance `L` showing with luminance `L + lift - depth * L^power` and its colour scaled by
+ * `saturation` about it. Thin glass turned light by `shapeLight` takes `lightTone` and `lightPlatter` instead. Last come
+ * the rim's light, brighter where it faces the light, the tint over it, and the pill's platter, which clears into a lens
+ * while the pill is lifted. Where `pressGlow` is positive, a surface lit by `shapeGlow` turns towards the untoned backdrop lit
  * `pressGlow` times, its saturation scaled by `pressSaturation` and up to `pressBrighten` added, the more the darker it is,
  * blurred `pressBlur` further, while it
  * reads the backdrop `pressZoom` times further from its centre, and where `pressLighten` is, it turns towards white by `pressLighten` times the mean luminance of the
@@ -107,7 +96,6 @@ uniform float4 shapeRadii[4];
 uniform float shapeLift[4];
 uniform float shapeWedge[4];
 uniform float shapeLight[4];
-uniform float4 shapeVeil[4];
 uniform float shapeGlow[4];
 uniform float shapeWhite[4];
 uniform float4 shapeTouch[4];
@@ -120,16 +108,10 @@ uniform float4 lens;
 uniform float2 detail;
 uniform float4 thinTone;
 uniform float4 thickTone;
-uniform float4 leans;
 uniform float2 toneSizes;
 uniform float4 largeTone;
-uniform float2 largeLean;
 uniform float2 largeSizes;
-uniform float4 adapts;
-uniform float4 knees;
-uniform float4 veilColours;
 uniform float4 lightTone;
-uniform float2 lightLean;
 uniform float4 tint;
 uniform float4 platter;
 uniform float4 lightPlatter;
@@ -334,22 +316,6 @@ float3 softBackdropAt(float2 p, float r) {
     return sum / 18.0;
 }
 
-// The mean colour of the backdrop under and just about the surface nearest p.
-float3 veilAt(float2 p) {
-    float3 veil = float3(0.0);
-    float closest = FAR;
-    for (int i = 0; i < 4; i++) {
-        if (i < shapeCount) {
-            float d = shapeDistance(p, shapeRect[i], shapeRadii[i], shapeWedge[i]);
-            if (d < closest) {
-                closest = d;
-                veil = shapeVeil[i].rgb;
-            }
-        }
-    }
-    return veil;
-}
-
 // The mean luminance of the backdrop under the surface holding p, read on a grid of three by three inside it.
 float surfaceLuma(float2 p) {
     for (int i = 0; i < 4; i++) {
@@ -433,22 +399,9 @@ half4 main(float2 coord) {
     float largeness = smoothstep(largeSizes.x, largeSizes.y, size);
     float lightShare = light * (1.0 - thickness);
     float4 tone = mix(mix(mix(thinTone, thickTone, thickness), largeTone, largeness), lightTone, lightShare);
-    float adapt = mix(mix(mix(adapts.x, adapts.y, thickness), adapts.z, largeness), adapts.w, lightShare);
-    if (adapt != 0.0) {
-        // The veil is read from the screen undimmed, so glass over a dimmed screen reads it dimmed as well.
-        float knee = mix(mix(mix(knees.x, knees.y, thickness), knees.z, largeness), knees.w, lightShare);
-        // The shade lightens by how far the veil's luminance passes the knee, taking the veil's colour by veilColours.
-        float colourShare = mix(mix(mix(veilColours.x, veilColours.y, thickness), veilColours.z, largeness), veilColours.w, lightShare);
-        float3 veil = veilAt(coord) * (1.0 - backdropDim);
-        float veilLuma = luma(veil);
-        float3 hue = mix(float3(1.0), veil / max(veilLuma, 0.0001), colourShare);
-        tone.rgb = clamp(tone.rgb + adapt * max(veilLuma - knee, 0.0) * hue, 0.0, 1.0);
-    }
-    float darkLean = mix(mix(leans.z + leans.w * lit, leans.x + leans.y * lit, thickness), largeLean.x + largeLean.y * lit, largeness);
-    float lean = clamp(mix(darkLean, lightLean.x + lightLean.y * lit, lightShare), 0.0, 1.0);
-    rgb = mix(rgb, tone.rgb, lean);
-    float own = luma(rgb);
-    rgb = clamp(mix(float3(own), rgb, tone.a) + brighten, 0.0, 1.0);
+    // Apple's glass lifts the dark and holds the bright down, keeping each pixel's colour about its luminance.
+    float shown = lit + tone.x - tone.y * pow(max(lit, 0.0), max(tone.z, 0.001));
+    rgb = clamp(float3(shown) + tone.a * (rgb - float3(lit)) + brighten, 0.0, 1.0);
     // The rim catches its light under the tint, so a strong tint all but hides it.
     float white = glow > 0.0 ? pressWhiteAt(coord) : 0.0;
     float touched = touchLightAt(coord);
@@ -531,7 +484,6 @@ internal data class GlassPill(val rect: Rect, val radius: Float, val alpha: Floa
  * @property lift How far the surface is pressed, from 0 to 1.
  * @property pill The pill inside the surface, or `null` for none.
  * @property light How light the surface has turned, from 0 to 1.
- * @property veil The mean colour of the backdrop under and just about the surface, which its tone follows.
  * @property glow How brightly the surface lights under the finger, from 0 to 1; as far as it is pressed unless a press
  * lights it on a timing of its own.
  * @property white The share of white the surface turns towards at least while lit, its material's
@@ -543,7 +495,6 @@ internal data class GlassSurface(
     val lift: Float,
     val pill: GlassPill?,
     val light: Float = 0f,
-    val veil: Color = DefaultVeil,
     val glow: Float = lift,
     val white: Float = 0f,
     val touch: TouchLight = TouchLight.None,
@@ -582,7 +533,6 @@ internal class LiquidGlassShader private constructor() {
     private val lifts = FloatArray(LiquidGlassUniform.ShapeLift.floats)
     private val wedges = FloatArray(LiquidGlassUniform.ShapeWedge.floats)
     private val lights = FloatArray(LiquidGlassUniform.ShapeLight.floats)
-    private val veils = FloatArray(LiquidGlassUniform.ShapeVeil.floats)
     private val glows = FloatArray(LiquidGlassUniform.ShapeGlow.floats)
     private val whites = FloatArray(LiquidGlassUniform.ShapeWhite.floats)
     private val touches = FloatArray(LiquidGlassUniform.ShapeTouch.floats)
@@ -607,7 +557,6 @@ internal class LiquidGlassShader private constructor() {
         lifts.fill(0f)
         wedges.fill(0f)
         lights.fill(0f)
-        veils.fill(0f)
         glows.fill(0f)
         whites.fill(0f)
         touches.fill(0f)
@@ -628,9 +577,6 @@ internal class LiquidGlassShader private constructor() {
             lifts[index] = surface.lift
             wedges[index] = form.wedge
             lights[index] = surface.light
-            veils[at] = surface.veil.red
-            veils[at + 1] = surface.veil.green
-            veils[at + 2] = surface.veil.blue
             glows[index] = surface.glow
             whites[index] = surface.white
             touches[at] = surface.touch.at.x
@@ -655,7 +601,6 @@ internal class LiquidGlassShader private constructor() {
             setFloatUniform(LiquidGlassUniform.ShapeLift.uniform, lifts)
             setFloatUniform(LiquidGlassUniform.ShapeWedge.uniform, wedges)
             setFloatUniform(LiquidGlassUniform.ShapeLight.uniform, lights)
-            setFloatUniform(LiquidGlassUniform.ShapeVeil.uniform, veils)
             setFloatUniform(LiquidGlassUniform.ShapeGlow.uniform, glows)
             setFloatUniform(LiquidGlassUniform.ShapeWhite.uniform, whites)
             setFloatUniform(LiquidGlassUniform.ShapeTouch.uniform, touches)
@@ -678,28 +623,10 @@ internal class LiquidGlassShader private constructor() {
             )
             setTone(LiquidGlassUniform.ThinTone, style.thinTone)
             setTone(LiquidGlassUniform.ThickTone, style.thickTone)
-            setFloatUniform(LiquidGlassUniform.Leans.uniform, style.thickTone.lean, style.thickTone.leanSlope, style.thinTone.lean, style.thinTone.leanSlope)
             setFloatUniform(LiquidGlassUniform.ToneSizes.uniform, style.thinSize.value * density, style.thickSize.value * density)
             setTone(LiquidGlassUniform.LargeTone, style.largeTone)
-            setFloatUniform(LiquidGlassUniform.LargeLean.uniform, style.largeTone.lean, style.largeTone.leanSlope)
             setFloatUniform(LiquidGlassUniform.LargeSizes.uniform, style.largeFromSize.value * density, style.largeSize.value * density)
-            setFloatUniform(
-                LiquidGlassUniform.Adapts.uniform,
-                style.thinTone.adaptation,
-                style.thickTone.adaptation,
-                style.largeTone.adaptation,
-                style.lightTone.adaptation,
-            )
-            setFloatUniform(LiquidGlassUniform.Knees.uniform, style.thinTone.knee, style.thickTone.knee, style.largeTone.knee, style.lightTone.knee)
-            setFloatUniform(
-                LiquidGlassUniform.VeilColours.uniform,
-                style.thinTone.veilColour,
-                style.thickTone.veilColour,
-                style.largeTone.veilColour,
-                style.lightTone.veilColour,
-            )
             setTone(LiquidGlassUniform.LightTone, style.lightTone)
-            setFloatUniform(LiquidGlassUniform.LightLean.uniform, style.lightTone.lean, style.lightTone.leanSlope)
             setColor(LiquidGlassUniform.Tint, style.tint)
             setColor(LiquidGlassUniform.Platter, style.platter)
             setColor(LiquidGlassUniform.LightPlatter, style.lightPlatter)
@@ -725,7 +652,7 @@ internal class LiquidGlassShader private constructor() {
         shader.setFloatUniform(uniform.uniform, color.red, color.green, color.blue, color.alpha)
 
     private fun setTone(uniform: LiquidGlassUniform, tone: QuvenGlassTone) =
-        shader.setFloatUniform(uniform.uniform, tone.shade.red, tone.shade.green, tone.shade.blue, tone.saturation)
+        shader.setFloatUniform(uniform.uniform, tone.lift, tone.depth, tone.power, tone.saturation)
 
     companion object {
         /**

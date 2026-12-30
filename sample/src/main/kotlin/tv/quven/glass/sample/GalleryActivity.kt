@@ -79,6 +79,7 @@ class GalleryActivity : ComponentActivity() {
     private var backdropOffset by mutableStateOf(DpOffset.Zero)
     private var probe by mutableStateOf<String?>(null)
     private var probeScale by mutableFloatStateOf(1f)
+    private var probeSizes by mutableStateOf(DefaultProbeSizes)
     private var reducedMotion by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,7 +94,7 @@ class GalleryActivity : ComponentActivity() {
                 MaterialTheme(colorScheme = darkColorScheme()) {
                     // Text keeps its font's own line height and spacing, as the reference's system text does.
                     CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
-                        probe?.let {
+                        probe?.takeIf { it != ProbeFlat && it != ProbeEdge }?.let {
                             BlurProbe(
                                 bare = it.endsWith(ProbeBare),
                                 palette = it.startsWith(ProbePalette),
@@ -102,7 +103,11 @@ class GalleryActivity : ComponentActivity() {
                                 menu = it.startsWith(ProbeMenu),
                                 sheet = it.startsWith(ProbeSheet),
                             )
-                        } ?: GalleryScreen(shown, reducedMotion)
+                        } ?: when (probe) {
+                            ProbeFlat -> MaterialProbe(probeSizes)
+                            ProbeEdge -> EdgeProbe()
+                            else -> GalleryScreen(shown, reducedMotion)
+                        }
                     }
                 }
             }
@@ -131,6 +136,8 @@ class GalleryActivity : ComponentActivity() {
         backdropOffset = if (offset?.size == 2) DpOffset(offset[0].dp, offset[1].dp) else DpOffset.Zero
         probe = intent.getStringExtra(ExtraProbe)
         probeScale = intent.getFloatExtra(ExtraProbeScale, 1f)
+        probeSizes = intent.getStringExtra(ExtraProbeSizes)?.split(',')?.mapNotNull(String::toFloatOrNull)?.map { it.dp }
+            ?: DefaultProbeSizes
         reducedMotion = intent.getBooleanExtra(ExtraReduceMotion, false)
     }
 
@@ -157,6 +164,12 @@ class GalleryActivity : ComponentActivity() {
         const val ProbeThin = "thin"
         const val ProbeMenu = "menu"
         const val ProbeSheet = "sheet"
+
+        // The material probe in place of the gallery: "flat", its circles of the sizes named, in dp.
+        const val ProbeFlat = "flat"
+        const val ProbeEdge = "edge"
+        const val ExtraProbeSizes = "probeSizes"
+        val DefaultProbeSizes = listOf(40.dp, 56.dp, 90.dp, 112.dp)
 
         // The factor the probe's palette is scaled by, 1 unless named.
         const val ExtraProbeScale = "probeScale"
@@ -312,7 +325,7 @@ private fun ExhibitRow(exhibit: Exhibit, chosen: Boolean, onClick: () -> Unit) {
 private fun ExhibitPage(exhibit: Exhibit, tuning: SampleTuning, modifier: Modifier) {
     Column(modifier.padding(PagePadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(exhibit.title, color = SampleColors.TextHigh, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(exhibit.title, color = SampleColors.TextHigh, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
             Text(
                 exhibit.status.label,
                 color = exhibit.status.color,

@@ -77,11 +77,11 @@ class QuvenGlassButtonTest {
     fun clearGlass_leansTowardsNoShade_lightensWhatItStandsOver_andShowsItLargerAndSharper() {
         val clear = QuvenGlassStyle.Clear
 
-        assertEquals(0f, clear.thinTone.lean, 0f)
-        assertEquals(0f, clear.thickTone.lean, 0f)
-        assertEquals(0f, clear.lightTone.lean, 0f)
+        assertEquals(QuvenGlassTone.Clear, clear.thinTone)
+        assertEquals(QuvenGlassTone.Clear, clear.thickTone)
+        assertEquals(QuvenGlassTone.Clear, clear.lightTone)
         assertEquals(0.086f, clear.brighten, 0.001f)
-        assertTrue(clear.blur < QuvenGlassStyle.Standard.blur)
+        assertTrue(clear.thinFrost.wide < QuvenGlassStyle.Standard.thinFrost.wide)
         assertEquals(0.8f, clear.zoom, 0f)
     }
 
@@ -151,8 +151,7 @@ class QuvenGlassButtonTest {
         assertEquals(0.3f, prominent.rimLight, 0f)
         assertEquals(3.6f, menus.pressGlow, 0f)
         assertEquals(1.7f, menus.rimGlow, 0f)
-        assertEquals(7.2.dp, menus.blur)
-        assertEquals(QuvenGlassTone.Menu, menus.largeTone)
+        assertEquals(QuvenGlassStyle.Standard.largeFrost, menus.largeFrost)
         assertEquals(menus, menus.forMenus())
     }
 
