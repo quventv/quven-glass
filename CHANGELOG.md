@@ -2,13 +2,19 @@
 
 Versions follow Semantic Versioning.
 
-## [Unreleased]
+## [4.1.5] - 2026-12-30
 
 ### Added
 - `glyph` of `QuvenGlassMenuColors` colours the glyphs of a menu's rows, as an application's accent does on an iPhone.
 
 ### Fixed
 - A phone's menu keeps its 250 dp whatever its names, and a long one runs on to a second line.
+
+### Changed
+- The largest widgets are split into smaller ones, and the minimizing bar and the bar with Search share the code that places the accessory. The public API is unchanged but for the new colour.
+
+### Performance
+- A bar composes as it leaves its rest and as it comes back to it, and never on the way.
 
 ## [4.1.4] - 2026-12-30
 

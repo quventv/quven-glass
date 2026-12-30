@@ -35,7 +35,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.4")
+implementation("tv.quven.glass:glass:4.1.5")
 ```
 
 To commit the artefact to your app instead, publish with
