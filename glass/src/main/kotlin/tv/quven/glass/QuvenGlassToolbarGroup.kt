@@ -5,20 +5,26 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -27,18 +33,63 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
+ * One member of a [QuvenGlassToolbarGroup]: a [QuvenGlassToolbarItem] acts, a [QuvenGlassToolbarMenu] opens.
+ *
+ * @property icon The member's glyph.
+ * @property contentDescription The member's name.
+ */
+@Immutable
+public sealed class QuvenGlassToolbarEntry(
+    public val icon: Painter,
+    public val contentDescription: String,
+) {
+    /** The entries of the menu the member opens, or `null` for one that opens none. */
+    internal abstract val menu: (@Composable ColumnScope.() -> Unit)?
+
+    /**
+     * Answers a press.
+     *
+     * @param open Opens the member's menu out of the group.
+     */
+    internal abstract fun press(open: () -> Unit)
+}
+
+/**
  * One button of a [QuvenGlassToolbarGroup].
  *
- * @property icon The button's glyph.
- * @property contentDescription The button's name.
+ * @param icon The button's glyph.
+ * @param contentDescription The button's name.
  * @property onClick Invoked when the button is pressed.
  */
 @Immutable
 public class QuvenGlassToolbarItem(
-    public val icon: Painter,
-    public val contentDescription: String,
+    icon: Painter,
+    contentDescription: String,
     public val onClick: () -> Unit,
-)
+) : QuvenGlassToolbarEntry(icon, contentDescription) {
+    internal override val menu: (@Composable ColumnScope.() -> Unit)? get() = null
+
+    internal override fun press(open: () -> Unit): Unit = onClick()
+}
+
+/**
+ * A button of a [QuvenGlassToolbarGroup] that opens a menu. The menu grows out of the whole group, whose glyphs fade inside its glass, as
+ * the menu of a grouped toolbar button does since iOS 27.
+ *
+ * @param icon The button's glyph.
+ * @param contentDescription The button's name.
+ * @property entries The menu's entries, as those of a [QuvenGlassDropdown].
+ */
+@Immutable
+public class QuvenGlassToolbarMenu(
+    icon: Painter,
+    contentDescription: String,
+    public val entries: @Composable ColumnScope.() -> Unit,
+) : QuvenGlassToolbarEntry(icon, contentDescription) {
+    internal override val menu: (@Composable ColumnScope.() -> Unit) get() = entries
+
+    internal override fun press(open: () -> Unit): Unit = open()
+}
 
 /**
  * Draws a group of toolbar buttons on one capsule of glass, as Apple's toolbars group their items: a single button
@@ -47,7 +98,9 @@ public class QuvenGlassToolbarItem(
  * [QuvenGlassContainer]. Lay groups out in a row, [QuvenGlassToolbarGap] apart, inside a container whose spacing is
  * [QuvenGlassToolbarJoin].
  *
- * @param items The buttons, from the start.
+ * A [QuvenGlassToolbarMenu] needs the [QuvenGlassMenuHost] the screen provides through [LocalQuvenGlassMenuHost].
+ *
+ * @param items The members, from the start.
  * @param modifier Modifier applied to the capsule.
  * @param style The material.
  * @param ink The colour of the glyphs.
@@ -56,7 +109,7 @@ public class QuvenGlassToolbarItem(
  */
 @Composable
 public fun QuvenGlassToolbarGroup(
-    items: List<QuvenGlassToolbarItem>,
+    items: List<QuvenGlassToolbarEntry>,
     modifier: Modifier = Modifier,
     style: QuvenGlassStyle = QuvenGlassStyle.Standard,
     ink: Color = Color.White,
@@ -66,27 +119,70 @@ public fun QuvenGlassToolbarGroup(
     require(items.isNotEmpty()) { "A toolbar group holds at least one item." }
     val presses = remember { MutableInteractionSource() }
     val material = remember(style) { style.forToolbarItems() }
+    val opening = remember { ToolbarOpening() }
+    val opensMenus = items.any { it.menu != null }
     GlassButton(
         onClick = null,
-        modifier = modifier.height(ToolbarItemHeight).width(groupWidth(items.size)),
+        modifier = modifier.height(ToolbarItemHeight).width(groupWidth(items.size)).then(if (opensMenus) opening.control else Modifier),
         material = material,
         ink = ink,
         backdrop = backdrop,
         reduceMotion = reduceMotion,
         interactionSource = presses,
     ) { shownInk ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = endInset(items.size)), Arrangement.SpaceBetween) {
-            items.forEach { item ->
-                Box(
-                    Modifier
-                        .width(ToolbarItemHeight)
-                        .fillMaxHeight()
-                        .semantics { contentDescription = item.contentDescription }
-                        .clickable(interactionSource = presses, indication = null, role = Role.Button, onClick = item.onClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(item.icon, contentDescription = null, colorFilter = ColorFilter.tint(shownInk), modifier = Modifier.size(ToolbarGlyph))
-                }
+        ToolbarGlyphs(items, shownInk) { index, item ->
+            Modifier
+                .semantics { contentDescription = item.contentDescription }
+                .clickable(interactionSource = presses, indication = null, role = Role.Button) { item.press { opening.open(index) } }
+        }
+    }
+    if (opensMenus) {
+        QuvenGlassDropdown(opening.morph, opening.isOpen, opening::close, face = { ToolbarGlyphs(items, ink) { _, _ -> Modifier } }) {
+            items.getOrNull(opening.index)?.menu?.invoke(this)
+        }
+    }
+}
+
+/** The menu open out of a toolbar group, and the member it belongs to. */
+@Stable
+private class ToolbarOpening {
+    /** The opening of the menu. */
+    val morph = QuvenGlassMorphState()
+
+    /** Whether the menu is open. */
+    var isOpen by mutableStateOf(false)
+        private set
+
+    /** The place of the member whose menu opened last, kept while the menu closes. */
+    var index by mutableIntStateOf(0)
+        private set
+
+    /** Marks the group the menu grows out of, which hides while the menu's glass stands in for it. */
+    val control: Modifier = Modifier.quvenGlassAnchor(morph).graphicsLayer { alpha = if (morph.isShown) 0f else 1f }
+
+    /**
+     * Opens the menu of a member.
+     *
+     * @param at The member's place in the group.
+     */
+    fun open(at: Int) {
+        index = at
+        isOpen = true
+    }
+
+    /** Closes the menu. */
+    fun close() {
+        isOpen = false
+    }
+}
+
+/** Draws the glyphs of a group where its members stand, each in a box taking [modifierOf] its place and member. */
+@Composable
+private fun ToolbarGlyphs(items: List<QuvenGlassToolbarEntry>, ink: Color, modifierOf: (Int, QuvenGlassToolbarEntry) -> Modifier) {
+    Row(Modifier.size(groupWidth(items.size), ToolbarItemHeight).padding(horizontal = endInset(items.size)), Arrangement.SpaceBetween) {
+        items.forEachIndexed { index, item ->
+            Box(Modifier.width(ToolbarItemHeight).fillMaxHeight().then(modifierOf(index, item)), contentAlignment = Alignment.Center) {
+                Image(item.icon, contentDescription = null, colorFilter = ColorFilter.tint(ink), modifier = Modifier.size(ToolbarGlyph))
             }
         }
     }

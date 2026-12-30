@@ -42,7 +42,7 @@ class GlassOverlaysTest {
                 Box(Modifier.size(40.dp).quvenGlassSource(page).background(Color.Red))
                 // Drawn over the page and no part of it, as a bar of glass is.
                 Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green)) {
-                    Box(Modifier.size(40.dp).quvenGlassSource(together, beneath = listOf(page))) { Box(Modifier.size(20.dp).background(Color.Blue)) }
+                    Box(Modifier.size(40.dp).quvenGlassSource(together, over = page)) { Box(Modifier.size(20.dp).background(Color.Blue)) }
                 }
                 Box(Modifier.offset(x = 60.dp).testTag(Recorded).size(40.dp).drawBehind { together.layer?.let { drawLayer(it) } })
             }

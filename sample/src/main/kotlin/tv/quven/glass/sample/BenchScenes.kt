@@ -91,6 +91,7 @@ import tv.quven.glass.QuvenGlassSwitch
 import tv.quven.glass.QuvenGlassTextField
 import tv.quven.glass.QuvenGlassToolbarGroup
 import tv.quven.glass.QuvenGlassToolbarItem
+import tv.quven.glass.QuvenGlassToolbarMenu
 import tv.quven.glass.QuvenGlassWheelPicker
 import tv.quven.glass.quvenEvenInk
 import tv.quven.glass.quvenGlassAnchor
@@ -114,6 +115,7 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "calendar" to { BenchCalendar() },
     "menus" to { BenchMenus() },
     "submenus" to { BenchSubmenus() },
+    "groupmenu" to { BenchGroupMenu() },
     "context" to { BenchContext() },
     "dialogs" to { BenchDialogs() },
     "presses" to { BenchPresses() },
@@ -439,6 +441,19 @@ private fun BoxScope.BenchBars() {
         }
     }
     BasicText("Library", Modifier.align(Alignment.TopStart).padding(start = 76.dp, top = 80.dp), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk())
+}
+
+// Where the iPhone's navigation bar stands its trailing group.
+@Composable
+private fun BoxScope.BenchGroupMenu() {
+    var chosen by remember { mutableIntStateOf(0) }
+    QuvenGlassToolbarGroup(
+        listOf(
+            QuvenGlassToolbarMenu(barGlyph("share"), "Day") { repeat(4) { day -> QuvenGlassMenuChoice("Day ${day + 1}", selected = day == chosen, onClick = { chosen = day }) } },
+            QuvenGlassToolbarItem(barGlyph("heart"), "Like") {},
+        ),
+        Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 20.dp),
+    )
 }
 
 @Composable

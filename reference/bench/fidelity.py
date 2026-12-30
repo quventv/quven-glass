@@ -60,7 +60,7 @@ SCENES = {
     'bars': {'back': (8, 60, 64, 60), 'title': (150, 60, 90, 60), 'group': (240, 60, 180, 60)},
     'list': {'rows': (0, 60, 420, 800)},
     'menu': {'menu': (24, 90, 262, 142)}, 'options': {'options menu': (144, 90, 256, 352)}, 'timer': {'timer menu': (24, 308, 262, 188)},
-    'rising': {'rising menu': (24, 710, 262, 142)}, 'nested': {'menu with a submenu': (146, 392, 254, 102)}, 'submenu-hanging-second': {'submenu hanging, second row': (24, 90, 262, 182)},
+    'rising': {'rising menu': (24, 710, 262, 142)}, 'grouped': {'menu of a toolbar group': (144, 60, 272, 202)}, 'nested': {'menu with a submenu': (146, 392, 254, 102)}, 'submenu-hanging-second': {'submenu hanging, second row': (24, 90, 262, 182)},
     'submenu-hanging-last': {'submenu hanging, last row': (146, 90, 256, 272)}, 'submenu-rising-second': {'submenu rising, second row': (24, 654, 262, 202)},
     'submenu-rising-last': {'submenu rising, last row': (146, 594, 256, 262)},
     'alert': {'alert': (44, 394, 332, 162)}, 'confirm': {'confirmation': (74, 154, 272, 192)}, 'popover': {'popover': (64, 314, 282, 162)},

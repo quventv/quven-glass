@@ -68,6 +68,17 @@ class QuvenGlassStyleTest {
     }
 
     @Test
+    fun cloudedGlass_hasOneBlurAndOneToneAtEverySize_andKeepsItsLens() {
+        val tone = QuvenGlassTone(lift = 0.06f, depth = 0f, gain = 0.6f, saturation = 0.81f)
+        val clouded = QuvenGlassStyle.Standard.clouded(4.5.dp, tone)
+
+        assertEquals(clouded.frostFor(40f, density), clouded.frostFor(900f, density))
+        assertEquals(4.5.dp, clouded.frostFor(40f, density).sharp)
+        assertEquals(listOf(tone, tone, tone), listOf(clouded.thinTone, clouded.thickTone, clouded.largeTone))
+        assertEquals(QuvenGlassStyle.Standard.lens, clouded.lens)
+    }
+
+    @Test
     fun aSidebar_blursDeeplyAtEverySize_withALitRim() {
         val sidebar = QuvenGlassStyle.Standard.forSidebars()
 

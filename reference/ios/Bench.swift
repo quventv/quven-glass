@@ -377,6 +377,7 @@ struct BenchScene: View {
         case "search": BenchSearch()
         case "bars": BenchBars()
         case "groups": BenchGroups()
+        case "groupmenu": BenchGroupMenu()
         case "list": BenchList()
         default:
             ZStack(alignment: .topLeading) {
@@ -772,6 +773,28 @@ struct BenchGroups: View {
                         Button {} label: { BenchIcon("share", 24) }
                         Button {} label: { BenchIcon("heart", 24) }
                         Button {} label: { BenchIcon("more", 24) }
+                    }
+                }
+        }
+    }
+}
+
+/// A toolbar's group of two whose first button opens a menu, as a day is chosen beside another press.
+struct BenchGroupMenu: View {
+    @State private var chosen = 0
+
+    var body: some View {
+        NavigationStack {
+            BenchBackdrop()
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Menu {
+                            Picker("Day", selection: $chosen) {
+                                ForEach(0..<4, id: \.self) { Text("Day \($0 + 1)").tag($0) }
+                            }
+                        } label: { BenchIcon("share", 24) }
+                        Button {} label: { BenchIcon("heart", 24) }
                     }
                 }
         }

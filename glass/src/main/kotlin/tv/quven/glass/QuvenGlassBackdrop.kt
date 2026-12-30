@@ -177,6 +177,17 @@ public val LocalQuvenGlassBackdrop: ProvidableCompositionLocal<QuvenGlassBackdro
 public fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop): Modifier = quvenGlassSource(backdrop, beneath = emptyList())
 
 /**
+ * Records this node's content into [backdrop] together with the page it stands on, so glass drawn after it stands over both: a lens over a
+ * bar of glass sees the page through the bar. The page is recorded and not drawn again; this node reads it as its own backdrop, and what is
+ * drawn over the node reads [backdrop].
+ *
+ * @param backdrop The backdrop to record into.
+ * @param over The page's backdrop, which this node's own glass stands over.
+ * @return The decorated modifier.
+ */
+public fun Modifier.quvenGlassSource(backdrop: QuvenGlassBackdrop, over: QuvenGlassBackdrop): Modifier = quvenGlassSource(backdrop, beneath = listOf(over))
+
+/**
  * Records this node's content into [backdrop], over what [beneath] holds, so glass drawn after both stands over the two of them
  * together, as a menu stands over the card it lifted off the page or the lens of a bar over the bar. What lies beneath is recorded
  * and not drawn again.

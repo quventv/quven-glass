@@ -2,6 +2,13 @@
 
 Versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+- `quvenGlassSource(backdrop, over)` records a node together with the page it stands on, so a second piece of glass can stand over the first.
+- `QuvenGlassToolbarMenu` stands in a `QuvenGlassToolbarGroup` beside its buttons and opens a menu out of the whole group.
+- `clouded` gives a style one blur and one tone at every size, for glass that has to be read over text.
+
 ## [4.1.6] - 2026-12-30
 
 ### Added

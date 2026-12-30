@@ -3,9 +3,11 @@ package tv.quven.glass
 import android.app.Application
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -60,5 +62,25 @@ class QuvenGlassToolbarGroupTest {
         assertEquals(44f, (share.right - share.left).value, 0.01f)
         assertEquals(54f, (favorite.left - share.left).value, 1f)
         assertEquals(share.left.value, 101f - favorite.right.value, 1f)
+    }
+
+    @Test
+    fun aMenuOfTheGroup_opensOutOfTheWholeGroup_andLeavesItsButtonsToTheirOwnPresses() {
+        var pressed = 0
+        val glyph = ColorPainter(Color.White)
+        compose.setMenuContent {
+            QuvenGlassToolbarGroup(
+                listOf(QuvenGlassToolbarMenu(glyph, "Day") { QuvenGlassMenuItem("Monday", onClick = {}) }, QuvenGlassToolbarItem(glyph, "Favorite") { pressed++ }),
+                backdrop = null,
+            )
+        }
+        compose.onNodeWithContentDescription("Favorite").performClick()
+        compose.onNodeWithText("Monday").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Day").performClick()
+
+        compose.onNodeWithText("Monday").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Monday").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, pressed) }
     }
 }

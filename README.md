@@ -142,7 +142,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 | Search bar | `QuvenGlassSearchMorph` | The tab bar turns into a search field |
 | Minimizing bar | `QuvenGlassMinimizingBar` | The tab bar folds into a circle on scroll, with an optional accessory above |
 | Scroll edge | `Modifier.quvenGlassScrollEdge` | Soft or hard edge under bars. The soft blur needs Android 12 |
-| Toolbar | `QuvenGlassToolbarGroup` | One circle or a shared capsule of buttons |
+| Toolbar | `QuvenGlassToolbarGroup` | One circle or a shared capsule of buttons and menus |
 | Split view | `QuvenGlassSplitView`, `QuvenGlassSidebar` | Floating glass sidebar, 320 dp wide |
 | Buttons | `QuvenGlassButton`, `QuvenGlassIconButton` | Plain or tinted, in four sizes |
 | Switch, slider | `QuvenGlassSwitch`, `QuvenGlassSlider` | The thumb lifts into a lens. The slider moves only by its thumb or the arrow keys |

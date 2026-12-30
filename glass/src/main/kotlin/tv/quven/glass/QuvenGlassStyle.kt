@@ -199,6 +199,16 @@ public data class QuvenGlassStyle(
     }
 
     /**
+     * Returns this material as glass of one blur and one tone at every size, for a surface whose content has to be read whatever passes under
+     * it: a deeper blur and a lower [QuvenGlassTone.gain] than the material's own hold a page of text back.
+     *
+     * @param blur The standard deviation of the blur, or 0 for glass that does not blur.
+     * @param tone The tone.
+     * @return The material.
+     */
+    public fun clouded(blur: Dp, tone: QuvenGlassTone): QuvenGlassStyle = withBlur(blur).withTone(tone)
+
+    /**
      * Returns this material blurring the backdrop by [sigma] whatever its size.
      *
      * @param sigma The standard deviation of the blur.
