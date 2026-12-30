@@ -157,8 +157,8 @@ private const val LensRimLight = 0.35f
 /** How far the lens's rim parts red from blue, as the tab bar's lens shows a faint rainbow. */
 private const val LensDispersion = 0.06f
 
-/** How far the lens's rim bends what it shows: less than a control's thumb, so a glyph near the rim never smears. */
-private val LensRefraction = 4.dp
+/** The lens's glass, which bends what its rim shows less than a control's thumb, so a glyph there never smears. */
+private val LensGlass = QuvenGlassLens(bevelShare = 0.32f, reach = 5.dp)
 
 /**
  * The clear glass of the lens: a control thumb's lens which leaves what lies beyond the track as dark as it is and casts
@@ -166,7 +166,7 @@ private val LensRefraction = 4.dp
  */
 private val LensMaterial: QuvenGlassStyle = GlassLensThumb.LensMaterial.copy(
     brighten = 0f,
-    refraction = LensRefraction,
+    lens = LensGlass,
     dispersion = LensDispersion,
     shadow = Color.Transparent,
     rimLight = LensRimLight,

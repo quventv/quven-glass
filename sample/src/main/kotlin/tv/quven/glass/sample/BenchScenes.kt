@@ -1,0 +1,476 @@
+package tv.quven.glass.sample
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import tv.quven.glass.LocalQuvenGlassBackdrop
+import tv.quven.glass.QuvenGlassActivityIndicator
+import tv.quven.glass.QuvenGlassActivityIndicatorSize
+import tv.quven.glass.QuvenGlassAlert
+import tv.quven.glass.QuvenGlassAlertAction
+import tv.quven.glass.QuvenGlassAlertRole
+import tv.quven.glass.QuvenGlassButton
+import tv.quven.glass.QuvenGlassButtonSize
+import tv.quven.glass.QuvenGlassCircularGauge
+import tv.quven.glass.QuvenGlassConfirmationDialog
+import tv.quven.glass.QuvenGlassContextMenuBox
+import tv.quven.glass.QuvenGlassDatePicker
+import tv.quven.glass.QuvenGlassDisclosureGroup
+import tv.quven.glass.QuvenGlassGauge
+import tv.quven.glass.QuvenGlassGaugeStyle
+import tv.quven.glass.QuvenGlassIconButton
+import tv.quven.glass.QuvenGlassMenuBox
+import tv.quven.glass.QuvenGlassMenuChoice
+import tv.quven.glass.QuvenGlassMenuChoices
+import tv.quven.glass.QuvenGlassMenuDivider
+import tv.quven.glass.QuvenGlassMenuItem
+import tv.quven.glass.QuvenGlassMenuTitle
+import tv.quven.glass.QuvenGlassPageControl
+import tv.quven.glass.QuvenGlassPopover
+import tv.quven.glass.QuvenGlassProgressBar
+import tv.quven.glass.QuvenGlassPullToRefresh
+import tv.quven.glass.QuvenGlassSegmentedControl
+import tv.quven.glass.QuvenGlassSegmentedTrack
+import tv.quven.glass.QuvenGlassSheet
+import tv.quven.glass.QuvenGlassSlider
+import tv.quven.glass.QuvenGlassStepper
+import tv.quven.glass.QuvenGlassStyle
+import tv.quven.glass.QuvenGlassSubmenu
+import tv.quven.glass.QuvenGlassSwipeAction
+import tv.quven.glass.QuvenGlassSwipeActions
+import tv.quven.glass.QuvenGlassSwitch
+import tv.quven.glass.QuvenGlassTextField
+import tv.quven.glass.QuvenGlassToolbarGroup
+import tv.quven.glass.QuvenGlassToolbarItem
+import tv.quven.glass.QuvenGlassWheelPicker
+import tv.quven.glass.quvenGlassAnchor
+import tv.quven.glass.quvenLiquidGlass
+import tv.quven.glass.rememberQuvenGlassMorphState
+
+/** Draws the scene of the bench named [scene], each control where the iOS reference's bench places the system's. */
+@Composable
+internal fun BenchScene(scene: String) {
+    Box(Modifier.fillMaxSize()) {
+        when (scene) {
+            "bare" -> Unit
+            "glass" -> BenchGlass(QuvenGlassStyle.Standard)
+            "clear" -> BenchGlass(QuvenGlassStyle.Clear)
+            "tinted" -> BenchGlass(QuvenGlassStyle.Standard.tinted(Accent))
+            "buttons" -> BenchButtons()
+            "values" -> BenchValues()
+            "fields" -> BenchFields()
+            "wheel" -> BenchWheel()
+            "calendar" -> BenchCalendar()
+            "menus" -> BenchMenus()
+            "context" -> BenchContext()
+            "dialogs" -> BenchDialogs()
+            "presses" -> BenchPresses()
+            "tabs" -> BenchTabs()
+            "bars" -> BenchBars()
+            "list" -> BenchList()
+            else -> error("No scene is named $scene.")
+        }
+    }
+}
+
+private fun Modifier.at(x: Float, y: Float): Modifier = offset(x.dp, y.dp).wrapContentSize(Alignment.TopStart, unbounded = true)
+
+private fun Modifier.at(x: Int, y: Int): Modifier = at(x.toFloat(), y.toFloat())
+
+@Composable
+private fun BenchGlass(style: QuvenGlassStyle) {
+    val disc: @Composable (Int, Int, Int) -> Unit = { side, x, y -> Glass(style, CircleShape, DpSize(side.dp, side.dp), x, y) }
+    disc(36, 24, 90)
+    disc(51, 84, 82)
+    disc(70, 159, 73)
+    disc(100, 253, 58)
+    Glass(style, CircleShape, DpSize(240.dp, 62.dp), 24, 190)
+    disc(62, 290, 190)
+    Glass(style, RoundedCornerShape(28.dp), DpSize(372.dp, 170.dp), 24, 282)
+    Glass(style, CircleShape, DpSize(372.dp, 48.dp), 24, 482)
+    disc(140, 24, 560)
+    Glass(style, RoundedCornerShape(20.dp), DpSize(190.dp, 140.dp), 200, 560)
+    Glass(style, CircleShape, DpSize(150.dp, 34.dp), 24, 740)
+    Glass(style, CircleShape, DpSize(110.dp, 28.dp), 200, 743)
+    disc(44, 340, 735)
+}
+
+@Composable
+private fun Glass(style: QuvenGlassStyle, shape: Shape, size: DpSize, x: Int, y: Int) {
+    Box(Modifier.offset(x.dp, y.dp).size(size).quvenLiquidGlass(LocalQuvenGlassBackdrop.current, style, shape))
+}
+
+@Composable
+private fun BenchButtons() {
+    val play = benchGlyph("play")
+    val heart = benchGlyph("heart")
+    QuvenGlassButton({}, "Mini", Modifier.at(24, 90), size = QuvenGlassButtonSize.Mini, textStyle = BenchText)
+    QuvenGlassButton({}, "Small", Modifier.at(110, 90), size = QuvenGlassButtonSize.Small, textStyle = BenchText)
+    QuvenGlassButton({}, "Regular", Modifier.at(210, 86), textStyle = BenchText)
+    QuvenGlassButton({}, "Large", Modifier.at(24, 140), size = QuvenGlassButtonSize.Large, textStyle = BenchText)
+    QuvenGlassButton({}, "Extra large", Modifier.at(150, 140), size = QuvenGlassButtonSize.Large, textStyle = BenchText)
+    QuvenGlassButton({}, "Play", Modifier.at(24, 220), icon = play, textStyle = BenchText)
+    QuvenGlassIconButton({}, heart, "Like", Modifier.at(140, 220))
+    QuvenGlassIconButton({}, heart, "Like", Modifier.at(210, 220))
+    QuvenGlassButton({}, "Disabled", Modifier.at(270, 220), enabled = false, textStyle = BenchText)
+    QuvenGlassButton({}, "Buy", Modifier.at(24, 290), tint = SystemBlue, textStyle = BenchText)
+    QuvenGlassButton({}, "Play", Modifier.at(100, 290), icon = play, tint = Accent, textStyle = BenchText)
+    QuvenGlassButton({}, "Delete", Modifier.at(220, 290), tint = SystemRed, textStyle = BenchText)
+    QuvenGlassButton({}, "Large", Modifier.at(24, 344), size = QuvenGlassButtonSize.Large, tint = SystemBlue, textStyle = BenchText)
+    QuvenGlassButton({}, "Disabled", Modifier.at(140, 344), size = QuvenGlassButtonSize.Large, tint = SystemBlue, enabled = false, textStyle = BenchText)
+    Disc("play", 46.dp, 20.dp, Modifier.at(24, 430))
+    Disc("heart", 56.dp, 24.dp, Modifier.at(100, 425))
+    Disc("share", 69.dp, 28.dp, Modifier.at(190, 418))
+}
+
+@Composable
+private fun Disc(glyph: String, diameter: Dp, size: Dp, modifier: Modifier = Modifier, shown: Boolean = true, onClick: () -> Unit = {}) {
+    QuvenGlassButton(onClick, modifier.size(diameter).graphicsLayer { alpha = if (shown) 1f else 0f }) { ink -> BenchGlyph(glyph, size, ink) }
+}
+
+@Composable
+private fun BenchValues() {
+    var on by remember { mutableStateOf(true) }
+    var off by remember { mutableStateOf(false) }
+    var level by remember { mutableFloatStateOf(0.4f) }
+    var stars by remember { mutableFloatStateOf(3f) }
+    var segment by remember { mutableIntStateOf(1) }
+    var count by remember { mutableIntStateOf(3) }
+    var page by remember { mutableIntStateOf(1) }
+    QuvenGlassSwitch(on, { on = it }, Modifier.at(24, 80))
+    QuvenGlassSwitch(off, { off = it }, Modifier.at(110, 80))
+    QuvenGlassSwitch(true, {}, Modifier.at(196, 80), enabled = false)
+    Box(Modifier.offset(24.dp, 130.dp).width(372.dp)) { QuvenGlassSlider(level, { level = it }) }
+    Box(Modifier.offset(24.dp, 180.dp).width(372.dp)) { QuvenGlassSlider(stars, { stars = it }, valueRange = 0f..5f, steps = 4) }
+    // The library's control keeps 8 of room above and below its track for the finger.
+    BenchSegments(segment, { segment = it }, Modifier.at(24, 232), 372.dp)
+    QuvenGlassStepper({ count-- }, { count++ }, "Fewer", "More", Modifier.at(24, 300))
+    Box(Modifier.offset(150.dp, 300.dp).size(160.dp, 30.dp), contentAlignment = Alignment.Center) { QuvenGlassPageControl(5, page, { page = it }) }
+    Box(Modifier.offset(24.dp, 356.dp).width(372.dp)) { QuvenGlassProgressBar({ 0.4f }) }
+    Box(Modifier.offset(24.dp, 376.dp).width(372.dp)) { QuvenGlassProgressBar({ 0.7f }, color = Accent) }
+    Box(Modifier.offset(24.dp, 410.dp).width(372.dp)) { QuvenGlassGauge(0.4f, label = "Disk", valueLabel = "40%", textStyle = BenchText) }
+    QuvenGlassCircularGauge(0.4f, "40", Modifier.at(24, 500), label = "CPU", textStyle = BenchText)
+    QuvenGlassCircularGauge(0.7f, "70", Modifier.at(110, 500), style = QuvenGlassGaugeStyle.Capacity, textStyle = BenchText)
+}
+
+@Composable
+private fun BenchSegments(held: Int, onHold: (Int) -> Unit, modifier: Modifier, width: Dp) {
+    val names = listOf("Titles", "Actors", "Places")
+    QuvenGlassSegmentedControl(names, held, { onHold(names.indexOf(it)) }, modifier, optionWidth = (width - 4.dp) / 3) { name, chosen ->
+        BasicText(name, style = BenchText.copy(color = Color.White, fontSize = 14.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium))
+    }
+}
+
+@Composable
+private fun BoxScope.BlackPage() = Box(Modifier.matchParentSize().background(Color.Black))
+
+@Composable
+private fun BoxScope.BenchFields() {
+    var empty by remember { mutableStateOf("") }
+    var full by remember { mutableStateOf("Living room") }
+    var closed by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(true) }
+    BlackPage()
+    Box(Modifier.offset(24.dp, 90.dp).width(372.dp)) { QuvenGlassTextField(empty, { empty = it }, "Server name", textStyle = BenchText) }
+    Box(Modifier.offset(24.dp, 140.dp).width(372.dp)) { QuvenGlassTextField(full, { full = it }, "Server name", textStyle = BenchText) }
+    Box(Modifier.offset(24.dp, 200.dp).width(372.dp)) { QuvenGlassDisclosureGroup("Advanced", closed, { closed = it }, textStyle = BenchText) {} }
+    Box(Modifier.offset(24.dp, 260.dp).width(372.dp)) {
+        QuvenGlassDisclosureGroup("General", open, { open = it }, textStyle = BenchText) { BasicText("Shown", style = BenchText.copy(color = Color.White, fontSize = 17.sp)) }
+    }
+    QuvenGlassActivityIndicator(Modifier.at(24, 360))
+    QuvenGlassActivityIndicator(Modifier.at(80, 350), QuvenGlassActivityIndicatorSize.Large)
+    QuvenGlassActivityIndicator(Modifier.at(150, 362), QuvenGlassActivityIndicatorSize.Small)
+}
+
+@Composable
+private fun BoxScope.BenchWheel() {
+    var hour by remember { mutableIntStateOf(7) }
+    BlackPage()
+    Box(Modifier.offset(60.dp, 100.dp).width(300.dp)) { QuvenGlassWheelPicker((0..23).toList(), hour, { hour = it }, textStyle = BenchText) }
+}
+
+@Composable
+private fun BoxScope.BenchCalendar() {
+    var day by remember { mutableStateOf(LocalDate.of(2026, 12, 17)) }
+    BlackPage()
+    Box(Modifier.offset(40.dp, 100.dp).width(340.dp)) { QuvenGlassDatePicker(day, { day = it }, "Previous", "Next", textStyle = BenchText) }
+}
+
+@Composable
+private fun BenchMenus() {
+    var order by remember { mutableIntStateOf(1) }
+    var ascending by remember { mutableStateOf(true) }
+    val orders = listOf("Title", "Year", "Added")
+    MenuDisc("list", Modifier.at(24, 90)) {
+        Entry("Collection", "list")
+        Entry("Favorites", "heart")
+        Entry("Saved", "bookmark")
+    }
+    MenuDisc("more", Modifier.at(340, 90)) {
+        QuvenGlassMenuTitle("Sort by")
+        QuvenGlassMenuChoices(orders, orders[order], label = { it }, onSelect = { order = orders.indexOf(it) })
+        QuvenGlassMenuChoice("Ascending", ascending, { ascending = !ascending }, role = Role.Checkbox)
+        QuvenGlassMenuDivider()
+        Entry("Share", "share")
+        QuvenGlassMenuItem("Unavailable", {}, icon = benchGlyph("info"), enabled = false)
+        QuvenGlassMenuItem("Remove", {}, icon = benchGlyph("trash"), destructive = true)
+    }
+    MenuDisc("moon", Modifier.at(24, 440)) {
+        QuvenGlassMenuItem("15 minutes", {})
+        QuvenGlassMenuItem("30 minutes", {})
+        QuvenGlassMenuItem("End of chapter", {})
+        QuvenGlassMenuItem("Off", {}, destructive = true)
+    }
+    MenuDisc("plus", Modifier.at(24, 800)) {
+        Entry("Collection", "list")
+        Entry("Message", "mail")
+        Entry("Order", "star")
+    }
+    MenuDisc("info", Modifier.at(340, 440)) {
+        Entry("Download", "bookmark")
+        QuvenGlassSubmenu("Share", icon = benchGlyph("share")) {
+            Entry("Message", "mail")
+            Entry("Mail", "mail")
+        }
+    }
+}
+
+@Composable
+private fun Entry(name: String, glyph: String) = QuvenGlassMenuItem(name, {}, icon = benchGlyph(glyph))
+
+@Composable
+private fun MenuDisc(glyph: String, modifier: Modifier, entries: @Composable ColumnScope.() -> Unit) {
+    QuvenGlassMenuBox(menu = entries, face = { Box(Modifier.fillMaxSize(), Alignment.Center) { BenchGlyph(glyph, 24.dp, Color.White) } }) {
+        Disc(glyph, 56.dp, 24.dp, modifier.menuAnchor(), shown = !isMenuShown, onClick = ::openMenu)
+    }
+}
+
+@Composable
+private fun BenchContext() {
+    Card(Color(0xFFFF9230), 24, 200)
+    Card(Color(0xFF0091FF), 246, 560)
+}
+
+@Composable
+private fun Card(colour: Color, x: Int, y: Int) {
+    QuvenGlassContextMenuBox(
+        menu = {
+            Entry("Play", "play")
+            Entry("Save", "bookmark")
+            QuvenGlassMenuItem("Remove", {}, icon = benchGlyph("trash"), destructive = true)
+        },
+        onClick = {},
+        modifier = Modifier.at(x, y),
+    ) { Box(Modifier.size(150.dp, 200.dp).background(colour, RoundedCornerShape(14.dp))) }
+}
+
+@Composable
+private fun BenchDialogs() {
+    var alert by remember { mutableStateOf(false) }
+    var confirmation by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf(false) }
+    var popover by remember { mutableStateOf(false) }
+    val point = rememberQuvenGlassMorphState()
+    Opener("Alert", Modifier.at(24, 90)) { alert = true }
+    Opener("Confirm", Modifier.at(150, 90)) { confirmation = true }
+    Opener("Sheet", Modifier.at(280, 90)) { sheet = true }
+    Opener("Popover", Modifier.at(150, 440).quvenGlassAnchor(point, stretches = false)) { popover = true }
+    if (alert) {
+        QuvenGlassAlert(
+            title = "Remove this collection?",
+            message = "Its titles stay in the library.",
+            actions = listOf(
+                QuvenGlassAlertAction("Cancel", { alert = false }, QuvenGlassAlertRole.Cancel),
+                QuvenGlassAlertAction("Remove", { alert = false }, QuvenGlassAlertRole.Destructive),
+            ),
+            onDismissRequest = { alert = false },
+        )
+    }
+    if (confirmation) {
+        QuvenGlassConfirmationDialog(
+            title = "Remove this collection?",
+            message = "Its titles stay in the library.",
+            actions = listOf(QuvenGlassAlertAction("Remove", { confirmation = false }, QuvenGlassAlertRole.Destructive)),
+            onDismissRequest = { confirmation = false },
+        )
+    }
+    if (sheet) {
+        QuvenGlassSheet(onDismissRequest = { sheet = false }) {
+            Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BasicText("Sheet", style = BenchText.copy(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold))
+                BasicText("Drag it up to full height.", style = BenchText.copy(color = Secondary, fontSize = 17.sp))
+            }
+        }
+    }
+    QuvenGlassPopover(point, popover, { popover = false }, Modifier.width(280.dp)) {
+        Column(Modifier.padding(20.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicText("Popover", style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
+                BasicText("A panel that points at its control.", style = BenchText.copy(color = Secondary, fontSize = 17.sp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Opener(name: String, modifier: Modifier, onClick: () -> Unit) =
+    QuvenGlassButton(onClick, name, modifier, size = QuvenGlassButtonSize.Large, textStyle = BenchText)
+
+@Composable
+private fun BenchPresses() {
+    var on by remember { mutableStateOf(false) }
+    var level by remember { mutableFloatStateOf(0.4f) }
+    var segment by remember { mutableIntStateOf(0) }
+    Disc("heart", 56.dp, 24.dp, Modifier.at(40, 100))
+    QuvenGlassButton({}, "Large", Modifier.at(180, 100), size = QuvenGlassButtonSize.Large, textStyle = BenchText)
+    QuvenGlassButton({}, "Buy", Modifier.at(180, 200), size = QuvenGlassButtonSize.Large, tint = Accent, textStyle = BenchText)
+    QuvenGlassSwitch(on, { on = it }, Modifier.at(40, 300))
+    Box(Modifier.offset(40.dp, 380.dp).width(340.dp)) { QuvenGlassSlider(level, { level = it }) }
+    BenchSegments(segment, { segment = it }, Modifier.at(40, 452), 340.dp)
+    Glass(QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(28.dp), DpSize(340.dp, 160.dp), 40, 560)
+}
+
+@Composable
+private fun BoxScope.BenchTabs() {
+    var held by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Home" to "home", "Films" to "play", "Saved" to "heart", "More" to "more")
+    QuvenGlassSegmentedTrack(
+        options = tabs,
+        held = held,
+        optionSize = DpSize(84.dp, 54.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 21.dp),
+        inset = 4.dp,
+        onDraggedTo = { held = tabs.indexOf(it) },
+    ) { (name, glyph), chosen ->
+        val ink = if (chosen) SystemBlue else Color.White
+        Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+            BenchGlyph(glyph, 25.dp, ink)
+            BasicText(name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = FontWeight.Medium))
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.BenchBars() {
+    Row(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 68.dp, end = 16.dp).fillMaxWidth(), Arrangement.SpaceBetween) {
+        QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(benchGlyph("back"), "Back") {}))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(benchGlyph("share"), "Share") {}, QuvenGlassToolbarItem(benchGlyph("heart"), "Like") {}))
+            QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(benchGlyph("more"), "More") {}))
+        }
+    }
+    BasicText("Library", Modifier.align(Alignment.TopCenter).padding(top = 80.dp), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
+}
+
+@Composable
+private fun BoxScope.BenchList() {
+    var reading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    BlackPage()
+    QuvenGlassPullToRefresh(reading, { reading = true; scope.launch { delay(2000); reading = false } }, "Reading", Modifier.fillMaxSize().padding(top = 68.dp)) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(20) { row ->
+                QuvenGlassSwipeActions(
+                    listOf(QuvenGlassSwipeAction("Delete", SystemRed) {}, QuvenGlassSwipeAction("Share", Color(0xFF8E8E93)) {}),
+                    Modifier.height(52.dp),
+                    textStyle = BenchText,
+                ) {
+                    Box(Modifier.fillMaxSize().background(Color.Black).padding(start = 20.dp), Alignment.CenterStart) {
+                        BasicText("Row ${row + 1}", style = BenchText.copy(color = Color.White, fontSize = 17.sp))
+                    }
+                    Box(Modifier.align(Alignment.BottomStart).padding(start = 20.dp).fillMaxWidth().height(0.34.dp).background(Color(0xFF3A3A3C)))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BenchGlyph(name: String, size: Dp, colour: Color) {
+    androidx.compose.foundation.Image(benchGlyph(name), null, Modifier.size(size), colorFilter = ColorFilter.tint(colour))
+}
+
+/** Returns the glyph named in the file both benches read. */
+@Composable
+private fun benchGlyph(name: String): Painter {
+    val context = LocalContext.current
+    return rememberVectorPainter(remember(name) { readGlyph(context, name) })
+}
+
+private fun readGlyph(context: Context, name: String): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+        context.assets.open("glyphs.txt").bufferedReader().useLines { lines ->
+            lines.filter { it.startsWith("$name|") }.forEach { line ->
+                val (_, width, path) = line.split('|')
+                val nodes = PathParser().parsePathString(path).toNodes()
+                val stroke = width.toFloat()
+                if (stroke == 0f) addPath(nodes, fill = SolidColor(Color.Black))
+                else addPath(nodes, stroke = SolidColor(Color.Black), strokeLineWidth = stroke, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+            }
+        }
+    }.build()
+
+private val Accent = Color(0xFFE8540E)
+private val SystemBlue = Color(0xFF0091FF)
+private val SystemRed = Color(0xFFFF4245)
+private val Secondary = Color.White.copy(alpha = 0.6f)
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private val Inter = FontFamily((1..9).map { step ->
+    Font(R.font.inter_variable, FontWeight(step * 100), variationSettings = FontVariation.Settings(FontVariation.weight(step * 100)))
+})
+
+/** The face of the bench's words, the one the iOS bench hands the system's controls. */
+internal val BenchText = TextStyle(fontFamily = Inter)

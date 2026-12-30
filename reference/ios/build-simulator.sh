@@ -7,6 +7,8 @@ mkdir -p build/GlassReference.app
 plutil -replace CFBundleSupportedPlatforms -json '["iPhoneSimulator"]' -o build/GlassReference.app/Info.plist Info.plist
 xcrun --sdk iphonesimulator swiftc -parse-as-library -O \
     -target "$(uname -m)-apple-ios26.0-simulator" \
-    GlassReference.swift -o build/GlassReference.app/GlassReference
-cp ../../fonts/res/font/inter_variable.ttf build/GlassReference.app/
+    GlassReference.swift Bench.swift -o build/GlassReference.app/GlassReference
+cp ../../fonts/res/font/inter_variable.ttf ../bench/assets/glyphs.txt build/GlassReference.app/
+# The bench's pictures are drawn by ../bench/backdrops.py into ../bench/build; without them its scenes stand over black.
+for picture in ../bench/build/*.png(N); do cp $picture build/GlassReference.app/; done
 codesign --force --sign - build/GlassReference.app

@@ -1,23 +1,24 @@
 # Measured model
 
-Reference: iPad A16, iOS 26.5, Liquid Glass set to Glass; `reference/ios` frames through ReplayKit, the screen taken over
-the cable, and the blur probe's still screenshots.
+The material is measured on an iPhone Air with iOS 27.0.1 in the dark appearance, through the bench both sample apps share; the
+controls and their motion on an iPad A16 with iOS 26.5 unless a row names an iPhone.
 
 | Property | Value |
 |---|---|
 | Opacity levels | iOS 27 sets the material with the Liquid Glass opacity slider; 50% is the default of a fresh system, 0% fully translucent, 100% fully opaque; measured on an iPhone Air with iOS 27.0.1, dark appearance |
-| Tone | A pixel of luminance L shows with luminance L + lift - depth x L^power, its colour scaled by the saturation about that luminance; fitted to circles of 40, 56, 90 and 112 pt over white, grey, black, red, green, blue and yellow, within 1.4 to 3.5 levels of 255 |
-| Lift | 0.125 at every level and size (32 of 255 over black); 0.129 on large glass |
-| Depth and power up to 50% | power 1.9, saturation 1; depth 0.404 on thin glass (up to 63 pt) at any level, 0.50 (0%) and 0.567 (50%) on thick (90 pt), 0.561 and 0.66 on large (112 pt and more) |
-| Depth and power at 100% | power 1.25 to 1.3, saturation 0.56; depth 0.70, 0.78 and 0.82 |
-| Blur | A near-sharp Gaussian and a wide one over it, read from a white and black edge under circles of 40 to 300 pt; 50%: thin sigma 1 and 14 pt with 0.6 of the wide, thick 3 and 17.5 pt with 0.5, large (200 pt) 3 and 33 pt with 0.5 |
-| Blur at 0% and 100% | 0%: thin 1.3 and 14 pt with none of the wide, thick 2.5 and 19 pt with 0.1, large 3 and 34 pt with 0.38; 100%: thin 0.5 and 14 pt with all of it, thick 3 and 16 pt with 0.93, large 3 and 35 pt with 0.72 |
+| Lens | The edge is a quarter of a circle: a pixel at a depth d inside it shows the backdrop r (1 - sqrt(1 - (1 - d / w)^2)) further in. Clear glass: w 0.36 and r 0.65 of the shorter side, at most 20 and 60 pt, within 0.06 pt of the reading at every size from 36 to 170 pt. Regular glass: w 0.24 and r 0.54, with the same limits. Read from the phase of grey sines of 32, 72 and 110 pt |
+| Refraction and colour | Red, green and blue land in the same place to within 0.02 pt: iOS 27 parts no colours along the edge |
+| Picture and aura | Two copies of the backdrop: a near-sharp picture, which the lens bends, and an aura, a Gaussian of sigma 15 pt at every size and level, which stays in place. The picture's sigma is 0.2 pt up to a shorter side of 62 pt, 2.2 at 100 and 5.7 from 170 |
+| Colour | With the picture x of luminance X and the aura h of luminance H: lift + gain ((1 - share) X + share H) + saturation ((1 - colour) (x - X) + colour (h - H)) - depth ((1 - shade) X x + shade H h) - contrast (X - H) (x - h). Fitted to 48 flat colours, grey sines from 6 to 110 pt and six pictures; the residue is 1.3 to 2 levels of 255 over the flats, 0.7 to 1.3 over the sines and 2.2 to 3.4 over the pictures |
+| Colour at 50% | Thin (62 pt): lift 0.124, gain 0.968, depth 0.362, saturation 1.272, share 0.56, colour 0.646, shade 0.29, contrast 0.111; at 100 pt: 0.117, 1, 0.615, 1.282, 0.754, 0.759, 0.782, 0.248; at 170 pt: 0.114, 0.978, 0.613, 1.243, 0.851, 0.911, 0.871, 0.274 |
+| Colour at 0% and 100% | 0%: no aura in thin glass, depth 0.368 thin and 0.514 large; fitted to flats and sines alone. 100%: the aura alone, gain 0.504 to 0.517, saturation 0.65 to 0.76, depth 0.205 thin and 0.319 large |
+| Rim | Two lights, above and below. Over any backdrop they add 67, 47 and 31 levels in the first three pixels at three pixels a point, then a sheen of 13 fading over about 2.6 pt; round a disc the light falls as 0.6 cos^2 + 0.4 cos^16 of the angle from the vertical. At the sides, where neither reaches, a line half a point wide stands outside the edge, 82 levels darker than the glass |
+| Shadow | Black at 17%, sigma 16 pt, 9 pt down from a shorter side of 170 pt; at 62 pt and below 2% and sigma 6 pt. None under clear glass |
+| Tint | Covers the glass: its colour, turned 9% of the way to white for a white backdrop and by nothing for a black one; the rim's light lies over it |
+| Clear glass | lift 0.125, gain 0.955, saturation 1.055, at every size; blurred by sigma 1.35 pt, shown at its own size, without an aura or a shadow |
 | Menu, sheet and alert | The large tone; the screen around a sheet or an alert dims by 0.48 and the glass reads it dimmed |
 | Light glass | None in the dark appearance: over white, content stays white and no glass turns light |
 | Platter | White at 11% on a control; a tab bar's is black at 52% over the bar |
-| Thickness | Thin up to a shorter side of 63 pt, thick from 66 pt, large from 90 to 112 pt |
-| Fold | 1.43 × corner radius over a band of 0.46 × radius, the radius counted up to 32 pt, at least 22 over 12 pt, power 2.5 |
-| Rim | Lit from above, falling off with the square of the facing, 0.15 underneath; the tint lies over its light; still glass shows what lies just outside it there, as it is |
 | Tap lens | On an iPad: a press grows the whole bar 17.5 pt along its length on a spring of damping 0.7 and stiffness 625, lights it 35 levels over black under the finger, falling as a Gaussian of about 104 pt, and lifts the platter into a lens of clear glass over the bar, 31.5 pt wider and 19 pt taller than the entry, which keeps its width as it crosses to the pressed entry on a spring of damping 0.96 and stiffness 324, shows the entries under it a quarter larger in the held colour and the bar's own glass through it, its rim lit and faintly parting its colours; a tap lifts it three fifths as far, so it is narrower and magnifies less, and it settles once the pill has nine tenths of its way behind it; the platter is gone within 40 ms and comes back over about 120 ms once the lens has been gone 50 ms; released, the bar shrinks on a spring of damping 0.71 and stiffness 400, passing a little below its size; a finger held on an entry takes the held colour from the entry held until then |
 | Drag | The lens follows the finger, only the entry under it in the held colour, and settles on the nearest option |
 | Search | On an iPhone: a press grows the Search circle 9 pt and turns it 41% of the way to white whatever lies under it, within about 70 ms; the tabs fold into a circle at the start and the circle stretches into the field on a spring with damping 0.82 and stiffness 380, both sinking 7.25 pt into the bar, the room between them growing from 8 to 14.5 pt; closing, they come within 4 pt and join while the tabs unfold, their faces scaled with their capsule |
@@ -53,8 +54,7 @@ the cable, and the blur probe's still screenshots.
 | Switch | 62 × 28 pt track, `#30D158` while on and a pale fill (`#DFDFEC` at 31%) while off; a 36 × 24 pt white thumb 2 pt in from the ends, casting a shadow of black at 12% blurred 8 pt and dropped 2 pt |
 | Switch lens | 57 × 37.5 pt of clear glass about the thumb's centre, showing the track 1.25 times smaller and folding it at the rim; the thumb blurs into it in about 60 ms, it travels about 150 ms while the track's colour fades, and blurs back into a white thumb over about 200 ms once it rests |
 | Slider | 31 pt tall; a 6 pt track, `#0091FF` up to the thumb and white at 13% past it; the switch's thumb and lens, moved only by a drag that starts on the thumb |
-| Glass button | Capsules 28, 34.5 and 50.5 pt tall; a prominent button's tint covers regular glass at 95% and clear glass at 80% |
-| Clear glass | No tone, lightened by about 0.086; blurred about 2 pt and shown 1.25 times larger, its rim lit nearly white |
+| Glass button | Capsules 28, 34.5 and 50.5 pt tall; a prominent button's tint covers regular glass whole and clear glass at 80% |
 | Context menu | The card grows about 6% while held; once the long press has held half a second, or the system's long press if longer, the screen darkens to 52% and the card lifts to 110% on an iPhone and an iPad alike, or a preview of its own lifts at its own size in corners of 22 pt, and the menu's glass flows out of the card's edge to stand 22 pt below it wherever it fits there and above it otherwise, aligned with its side nearer the screen's edge, in about 200 ms; it closes back into the card |
 
 Android screenshots may be Display P3 while ReplayKit frames are sRGB, so convert them before you compare anything, or a

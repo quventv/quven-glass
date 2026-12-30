@@ -14,7 +14,7 @@ import androidx.compose.ui.util.lerp
  * Describes the glass material: the frosted look every API level draws, and the Liquid Glass optics drawn over a live
  * backdrop from Android 13.
  *
- * Liquid Glass folds the backdrop towards the rim by the outline's corner radius, blurs it and tones it by the
+ * Liquid Glass bends the backdrop towards the rim as a [lens] does, blurs it and tones it by the
  * surface's thickness: [thinTone] up to [thinSize], [thickTone] from [thickSize], [largeTone] from [largeSize], blended
  * between; where [adaptation] is given, thin glass over a bright backdrop turns to [lightTone]. A thin rim catches the
  * light. [Standard] is regular glass at Apple's default opacity; [withOpacity] takes another level of it.
@@ -44,16 +44,11 @@ import androidx.compose.ui.util.lerp
  * @property thinFrost The blur of the backdrop under a surface whose shorter side is no longer than [thinSize].
  * @property backdropScale The resolution the backdrop is recorded and blurred at, as a share of the screen's, from 0.25
  * to 1; the outline, the fold and the rim are always drawn at full resolution.
- * @property refraction The least distance in from the rim from which the lens takes what the rim shows: the bevel folds
- * the inside of the glass back towards the edge.
- * @property edgeWidth The least width of the band inside the rim where the lens folds the backdrop.
- * @property cornerRefraction How far in the lens reaches at the rim, as a share of the outline's corner radius, where that
- * is more than [refraction].
- * @property cornerWidth The width of the band where the lens folds the backdrop, as a share of the outline's corner
- * radius, where that is more than [edgeWidth].
- * @property lensCurve The power the fold falls off with across the band: the higher, the more it gathers at the rim.
- * @property dispersion The share of the bend by which red and blue part along the edge, from 0 to 1.
- * @property specular The strength of the light caught by the rim, from 0 to 1.
+ * @property lens The lens the glass makes of its edge, which bends the backdrop towards the rim.
+ * @property dispersion The share of the bend by which red and blue part along the edge, from 0, as Apple's glass since iOS 27,
+ * to 1.
+ * @property specular The strength of the light caught by the rim, 1 for regular glass: it brightens the rim where it faces the
+ * light or turns its back on it, and draws a dark line outside it at the sides.
  * @property lightAngle The direction the rim's light comes from, in degrees clockwise from the top.
  * @property platter The colour of the pill marking the held option on Liquid Glass.
  * @property lightPlatter The colour of that pill on glass turned light.
@@ -63,8 +58,9 @@ import androidx.compose.ui.util.lerp
  * this many times brighter and untoned, as a glass button lights under the finger; 0 keeps the toned glass.
  * @property rimGlow How brightly the rim shows what lies just outside the glass: the backdrop there, this many times
  * brighter and untoned, as the rim of a system menu shows it; 0 keeps the toned rim.
- * @property shadow The colour of the soft shadow under a Liquid Glass surface.
- * @property shadowRadius The blur radius of the shadow under a Liquid Glass surface.
+ * @property shadow The colour of the soft shadow under a Liquid Glass surface at its deepest, from [largeFrostSize]; smaller
+ * glass, thinner, casts less of it.
+ * @property shadowRadius The blur radius of the shadow from [largeFrostSize].
  * @property zoom How much smaller Liquid Glass shows what lies under its body: 1 shows it at its own size, and 1.25 a
  * fifth smaller, as the lens a control's thumb lifts into shows its track.
  * @property backdropDim The share of black Liquid Glass sees laid over its backdrop before it tones it, from 0 to 1, as
@@ -122,22 +118,18 @@ public data class QuvenGlassStyle(
     val slideStiffness: Float = 520f,
     val thinTone: QuvenGlassTone = QuvenGlassTone.Thin,
     val thickTone: QuvenGlassTone = QuvenGlassTone.Thick,
-    val thinSize: Dp = 63.dp,
-    val thickSize: Dp = 66.dp,
+    val thinSize: Dp = 62.dp,
+    val thickSize: Dp = 70.dp,
     val lightTone: QuvenGlassTone = QuvenGlassTone.Light,
     val adaptation: QuvenGlassAdaptation? = null,
     val tint: Color = Color.Transparent,
-    val tintStrength: Float = 0.95f,
+    val tintStrength: Float = 1f,
     val brighten: Float = 0f,
     val thinFrost: QuvenGlassFrost = GlassOpacityLevels[1].thinFrost,
     val backdropScale: Float = 0.5f,
-    val refraction: Dp = 22.dp,
-    val edgeWidth: Dp = 12.dp,
-    val cornerRefraction: Float = 1.43f,
-    val cornerWidth: Float = 0.46f,
-    val lensCurve: Float = 2.5f,
-    val dispersion: Float = 0.015f,
-    val specular: Float = 0.2f,
+    val lens: QuvenGlassLens = QuvenGlassLens(),
+    val dispersion: Float = 0f,
+    val specular: Float = 1f,
     val lightAngle: Float = 0f,
     val platter: Color = Color(0x1CFFFFFF),
     val lightPlatter: Color = Color(0x12000000),
@@ -146,8 +138,8 @@ public data class QuvenGlassStyle(
     val pressGrowth: Float = 0.12f,
     val pressGlow: Float = 0f,
     val rimGlow: Float = 0f,
-    val shadow: Color = Color(0x14000000),
-    val shadowRadius: Dp = 14.dp,
+    val shadow: Color = Color(0x2B000000),
+    val shadowRadius: Dp = 27.4.dp,
     val zoom: Float = 1f,
     val backdropDim: Float = 0f,
     val pressExpansion: Dp = 0.dp,
@@ -165,12 +157,12 @@ public data class QuvenGlassStyle(
     val touchSaturation: Float = 1f,
     val touchPassesThrough: Boolean = false,
     val thickFrost: QuvenGlassFrost = GlassOpacityLevels[1].thickFrost,
-    val thickFrostSize: Dp = 112.dp,
+    val thickFrostSize: Dp = 100.dp,
     val largeFrost: QuvenGlassFrost = GlassOpacityLevels[1].largeFrost,
-    val largeFrostSize: Dp = 200.dp,
+    val largeFrostSize: Dp = 170.dp,
     val largeTone: QuvenGlassTone = QuvenGlassTone.Large,
-    val largeFromSize: Dp = 90.dp,
-    val largeSize: Dp = 112.dp,
+    val largeFromSize: Dp = 70.dp,
+    val largeSize: Dp = 102.dp,
 ) {
 
     /**
@@ -237,8 +229,8 @@ public data class QuvenGlassStyle(
     public fun <T> slideSpring(): SpringSpec<T> = spring(dampingRatio = slideDamping, stiffness = slideStiffness)
 
     /**
-     * Returns this material tinted with [color], as Apple's glass takes a tint: nearly opaque on regular glass, letting
-     * a fifth of the backdrop through on clear glass.
+     * Returns this material tinted with [color], as Apple's glass takes a tint: opaque on regular glass, letting a
+     * fifth of the backdrop through on clear glass.
      *
      * @param color The tint; its own alpha is replaced by the material's [tintStrength].
      * @return The tinted material.
@@ -255,16 +247,14 @@ public data class QuvenGlassStyle(
      */
     public fun forButtons(tint: Color = Color.Unspecified): QuvenGlassStyle =
         if (tint.isSpecified) {
-            // A prominent button covers its glass whole with the tint, which its rim lightens.
+            // A prominent button covers its glass whole with the tint.
             copy(
                 tint = tint.copy(alpha = 1f),
                 pressGrowth = 0f,
                 pressExpansion = ButtonPressExpansion,
                 pressTintGlow = ButtonTintGlow,
-                rimLight = ButtonRimLight,
             )
         } else {
-            // Plain glass shows at its rim what lies just outside it, as it is.
             copy(
                 pressGlow = ButtonPressGlow,
                 pressSaturation = ButtonPressSaturation,
@@ -273,7 +263,6 @@ public data class QuvenGlassStyle(
                 pressBrighten = ButtonPressBrighten,
                 pressGrowth = 0f,
                 pressExpansion = ButtonPressExpansion,
-                rimGlow = ButtonRimGlow,
             )
         }
 
@@ -379,11 +368,11 @@ public data class QuvenGlassStyle(
          * Gets the material of a surface standing over content of its own: Apple's regular glass in its dark appearance, at
          * the default opacity.
          */
-        public val Standard: QuvenGlassStyle = QuvenGlassStyle(rimGlow = StandardRimGlow)
+        public val Standard: QuvenGlassStyle = QuvenGlassStyle()
 
         /**
-         * Gets Apple's clear glass: the fold of [Standard] without its tone, lightening what it stands over, which it
-         * blurs less and shows a fifth larger, as a lens does, its rim lit white, for glass standing over bright media.
+         * Gets Apple's clear glass: a deeper lens than [Standard]'s, a light lift and a trace of blur, with neither its tone, its aura
+         * nor its shadow, for glass standing over bright media.
          */
         public val Clear: QuvenGlassStyle = QuvenGlassStyle(
             thinTone = QuvenGlassTone.Clear,
@@ -391,12 +380,11 @@ public data class QuvenGlassStyle(
             largeTone = QuvenGlassTone.Clear,
             lightTone = QuvenGlassTone.Clear,
             tintStrength = 0.8f,
-            brighten = 0.086f,
-            thinFrost = QuvenGlassFrost.uniform(1.2.dp),
-            thickFrost = QuvenGlassFrost.uniform(1.2.dp),
-            largeFrost = QuvenGlassFrost.uniform(1.2.dp),
-            zoom = 0.8f,
-            specular = 0.75f,
+            thinFrost = QuvenGlassFrost.uniform(1.35.dp),
+            thickFrost = QuvenGlassFrost.uniform(1.35.dp),
+            largeFrost = QuvenGlassFrost.uniform(1.35.dp),
+            lens = QuvenGlassLens(bevelShare = 0.36f, reachShare = 0.65f),
+            shadow = Color.Transparent,
         )
 
         private const val BarItemPressWhite = 0.41f
@@ -414,8 +402,6 @@ public data class QuvenGlassStyle(
         private val TrackPressExpansion = 16.dp
         private const val TrackTouchLight = 0.137f
         private val TrackTouchSpread = 104.dp
-        // Measured on a physical iPad: the rim of still glass shows what lies just outside it, as it is.
-        private const val StandardRimGlow = 1f
         private const val MenuPressGlow = 3.6f
         private const val ButtonTintGlow = 1.15f
         private const val ButtonPressGlow = 1.5f
@@ -423,8 +409,6 @@ public data class QuvenGlassStyle(
         private const val ButtonPressZoom = 1f
         private val ButtonPressBlur = 8.dp
         private const val ButtonPressBrighten = 0.4f
-        private const val ButtonRimGlow = 1f
-        private const val ButtonRimLight = 0.3f
         private val ButtonPressExpansion = 16.dp
         private const val MenuRimGlow = 1.7f
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -67,22 +68,23 @@ class QuvenGlassButtonTest {
     }
 
     @Test
-    fun aTint_coversRegularGlassNearlyWhole_andClearGlassLessSo() {
-        assertEquals(0.95f, QuvenGlassStyle.Standard.tinted(Color.Red).tint.alpha, 0.001f)
+    fun aTint_coversRegularGlassWhole_andClearGlassLessSo() {
+        assertEquals(1f, QuvenGlassStyle.Standard.tinted(Color.Red).tint.alpha, 0.001f)
         assertEquals(0.8f, QuvenGlassStyle.Clear.tinted(Color.Red).tint.alpha, 0.001f)
         assertEquals(Color.Red.copy(alpha = 0.8f), QuvenGlassStyle.Clear.tinted(Color.Red).tint)
     }
 
     @Test
-    fun clearGlass_leansTowardsNoShade_lightensWhatItStandsOver_andShowsItLargerAndSharper() {
+    fun clearGlass_lightensWhatItStandsOver_andShowsItSharp_atItsOwnSize_withoutAShadow() {
         val clear = QuvenGlassStyle.Clear
 
         assertEquals(QuvenGlassTone.Clear, clear.thinTone)
         assertEquals(QuvenGlassTone.Clear, clear.thickTone)
         assertEquals(QuvenGlassTone.Clear, clear.lightTone)
-        assertEquals(0.086f, clear.brighten, 0.001f)
-        assertTrue(clear.thinFrost.wide < QuvenGlassStyle.Standard.thinFrost.wide)
-        assertEquals(0.8f, clear.zoom, 0f)
+        assertTrue(clear.thinTone.lift > 0f)
+        assertFalse(clear.thinFrost.glows)
+        assertEquals(1f, clear.zoom, 0f)
+        assertEquals(0f, clear.shadow.alpha, 0f)
     }
 
     @Test
@@ -143,12 +145,12 @@ class QuvenGlassButtonTest {
         assertEquals(0.4f, buttons.pressBrighten, 0f)
         assertEquals(0f, buttons.pressLighten, 0f)
         assertEquals(16.dp, buttons.pressExpansion)
-        assertEquals(1f, buttons.rimGlow, 0f)
+        assertEquals(0f, buttons.rimGlow, 0f)
         assertEquals(0f, buttons.rimLight, 0f)
         assertEquals(Color.Blue, prominent.tint)
         assertEquals(1.15f, prominent.pressTintGlow, 0f)
         assertEquals(0f, prominent.pressGlow, 0f)
-        assertEquals(0.3f, prominent.rimLight, 0f)
+        assertEquals(0f, prominent.rimLight, 0f)
         assertEquals(3.6f, menus.pressGlow, 0f)
         assertEquals(1.7f, menus.rimGlow, 0f)
         assertEquals(QuvenGlassStyle.Standard.largeFrost, menus.largeFrost)

@@ -71,10 +71,10 @@ class QuvenGlassStyleTest {
     fun aMoreOpaqueGlass_holdsWhiteLowerAndAMoreTranslucentOneLessSo() {
         val standard = QuvenGlassStyle.Standard
 
-        assertTrue(standard.withOpacity(1f).largeTone.depth > standard.largeTone.depth)
-        assertTrue(standard.withOpacity(0f).largeTone.depth < standard.largeTone.depth)
-        assertEquals(1f, standard.withOpacity(1f).thinFrost.share, 0f)
-        assertEquals(0f, standard.withOpacity(0f).thinFrost.share, 0f)
+        assertTrue(whiteThrough(standard.withOpacity(1f).largeTone) < whiteThrough(standard.largeTone))
+        assertTrue(whiteThrough(standard.withOpacity(0f).largeTone) > whiteThrough(standard.largeTone))
+        assertTrue(standard.withOpacity(1f).thinFrost.glowsAlone)
+        assertEquals(0f, standard.withOpacity(0f).thinFrost.colour, 0f)
     }
 
     @Test
@@ -117,4 +117,6 @@ class QuvenGlassStyleTest {
         assertEquals(track.touchLight, still.touchLight, 0f)
         assertEquals(track, track.growingUnless(reduceMotion = false))
     }
+
+    private fun whiteThrough(tone: QuvenGlassTone): Float = tone.lift + tone.gain - tone.depth
 }

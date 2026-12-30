@@ -29,6 +29,8 @@ android {
     }
     // Inter, shared with the iOS reference, draws the backdrop's text on both.
     sourceSets["main"].res.srcDir("../fonts/res")
+    // The glyphs the bench draws on both.
+    sourceSets["main"].assets.srcDir("../reference/bench/assets")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

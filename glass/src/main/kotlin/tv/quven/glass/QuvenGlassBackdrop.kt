@@ -46,6 +46,10 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
     internal var layer: GraphicsLayer? = null
         private set
 
+    /** Gets the wide blur of the source, which every glass over the backdrop shares, or `null` while no source is attached. */
+    internal var aura: BackdropAura? = null
+        private set
+
     /** Gets the position of the source in the root, or [Offset.Unspecified] before it is placed. */
     internal var origin: Offset = Offset.Unspecified
         private set
@@ -70,9 +74,11 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
      * Attaches a source, which records its content into [layer].
      *
      * @param layer The layer the source records into.
+     * @param aura The wide blur of what the source records.
      */
-    internal fun attach(layer: GraphicsLayer) {
+    internal fun attach(layer: GraphicsLayer, aura: BackdropAura) {
         this.layer = layer
+        this.aura = aura
         notifyReaders()
     }
 
@@ -84,6 +90,7 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
     internal fun detach(layer: GraphicsLayer) {
         if (this.layer !== layer) return
         this.layer = null
+        aura = null
         origin = Offset.Unspecified
         notifyReaders()
     }
@@ -186,18 +193,22 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop) :
     fun records(backdrop: QuvenGlassBackdrop): Boolean = this.backdrop === backdrop
 
     private var layer: GraphicsLayer? = null
+    private var aura: BackdropAura? = null
 
     fun update(backdrop: QuvenGlassBackdrop) {
         if (this.backdrop === backdrop) return
         layer?.let(this.backdrop::detach)
         this.backdrop = backdrop
-        layer?.let(backdrop::attach)
+        layer?.let { own -> aura?.let { backdrop.attach(own, it) } }
     }
 
     override fun onAttach() {
-        val created = requireGraphicsContext().createGraphicsLayer()
+        val graphics = requireGraphicsContext()
+        val created = graphics.createGraphicsLayer()
+        val glowing = BackdropAura(graphics, created)
         layer = created
-        backdrop.attach(created)
+        aura = glowing
+        backdrop.attach(created, glowing)
     }
 
     override fun onDetach() {
@@ -206,6 +217,8 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop) :
             backdrop.detach(it)
             requireGraphicsContext().releaseGraphicsLayer(it)
         }
+        aura?.release()
+        aura = null
         layer = null
     }
 

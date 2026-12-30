@@ -128,16 +128,17 @@ internal class GlassLensThumb(
 
         /** The clear glass of the lens, measured on Apple's switch. */
         val LensMaterial: QuvenGlassStyle = QuvenGlassStyle.Clear.copy(
+            thinTone = QuvenGlassTone.None,
+            thickTone = QuvenGlassTone.None,
+            largeTone = QuvenGlassTone.None,
+            lightTone = QuvenGlassTone.None,
             thinFrost = QuvenGlassFrost.None,
             thickFrost = QuvenGlassFrost.None,
             largeFrost = QuvenGlassFrost.None,
             backdropScale = 1f,
             zoom = LensZoom,
             brighten = 0.03f,
-            refraction = 10.dp,
-            edgeWidth = 6.dp,
-            cornerRefraction = 0.4f,
-            cornerWidth = 0.32f,
+            lens = QuvenGlassLens(bevelShare = 0.32f, reachShare = 0.4f),
             specular = 0.8f,
             dispersion = 0.04f,
             shadow = Color(0x1F000000),

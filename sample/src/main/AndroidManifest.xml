@@ -17,5 +17,9 @@
         <activity
             android:name=".SampleActivity"
             android:exported="true" />
+        <activity
+            android:name=".BenchActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
 </manifest>

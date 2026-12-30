@@ -7,17 +7,16 @@ import org.junit.Test
 class LiquidGlassShaderContractTest {
 
     @Test
-    fun everyUniformTheBinderSetsOnTheGlass_isDeclaredWithTheFloatsItIsGiven() {
-        val declared = declaredIn(LiquidGlassShaderSource)
+    fun everyUniformTheBinderSets_isDeclaredWithTheFloatsItIsGiven() {
+        val wanted = LiquidGlassUniform.entries.associate { it.uniform to it.floats } + (LiquidGlassContent to 0)
 
-        assertTrue(declared.isNotEmpty())
-        assertEquals(LiquidGlassUniform.entries.associate { it.uniform to it.floats } + (LiquidGlassContent to 0), declared)
+        LiquidGlassForm.entries.forEach { form -> assertEquals("in the form $form", wanted, declaredIn(form.source)) }
     }
 
     @Test
     fun theArraysHoldAsManySurfacesAsAContainerDraws() {
-        assertEquals(4 * MaxGlassSurfaces, declaredIn(LiquidGlassShaderSource).getValue("shapeRect"))
-        assertTrue(LiquidGlassShaderSource.contains("i < $MaxGlassSurfaces;"))
+        assertEquals(4 * MaxGlassSurfaces, declaredIn(LiquidGlassForm.Joined.source).getValue("shapeRect"))
+        assertTrue(LiquidGlassForm.Joined.source.contains("i < $MaxGlassSurfaces;"))
     }
 
     private fun declaredIn(source: String): Map<String, Int> = Regex("""uniform\s+(\w+)\s+(\w+)\s*(?:\[(\d+)])?\s*;""")

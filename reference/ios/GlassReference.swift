@@ -9,11 +9,14 @@ import UIKit
 struct GlassReferenceApp: App {
     init() {
         KeepAwake.start()
+        if Bench.scene != nil { BenchFont.takeOverSystemFonts() }
     }
 
     var body: some Scene {
         WindowGroup {
-            if ReferenceLaunch.blurProbe {
+            if let scene = Bench.scene {
+                BenchScreen(scene: scene)
+            } else if ReferenceLaunch.blurProbe {
                 BlurProbe()
             } else if let page = ReferenceLaunch.widgets {
                 WidgetsProbe(page: page)

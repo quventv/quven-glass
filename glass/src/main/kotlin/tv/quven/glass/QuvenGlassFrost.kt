@@ -7,15 +7,33 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 
 /**
- * Describes how glass blurs the backdrop: a near-sharp blur and a wide one laid over it, as Apple's glass keeps an edge
- * readable under a soft glow of what lies around it.
+ * Describes how glass blurs the backdrop: a near-sharp picture of it, which the lens bends, under the glow of what lies
+ * around each point, which stays in place, as Apple's glass keeps an edge readable under a soft light.
  *
- * @property sharp The standard deviation of the near-sharp blur.
- * @property wide The standard deviation of the wide blur.
- * @property share How much of the wide blur the glass shows, from 0, the sharp blur alone, to 1, the wide one alone.
+ * @property sharp The standard deviation of the picture's blur.
+ * @property wide The standard deviation of the glow's.
+ * @property share How much of the luminance the glass passes is the glow's, from 0, the picture alone, to 1, the glow alone.
+ * @property colour How much of the colour is the glow's.
+ * @property shade How much of [QuvenGlassTone.depth] is taken for the glow's luminance, the rest for the picture's.
+ * @property contrast How far a detail that stands out from its glow, brighter or darker, is held down.
  */
 @Immutable
-public data class QuvenGlassFrost(val sharp: Dp, val wide: Dp, val share: Float) {
+public data class QuvenGlassFrost(
+    val sharp: Dp,
+    val wide: Dp,
+    val share: Float,
+    val colour: Float = share,
+    val shade: Float = share,
+    val contrast: Float = 0f,
+) {
+
+    /** Gets a value indicating whether the glass shows any of the glow. */
+    internal val glows: Boolean
+        get() = share != 0f || colour != 0f || shade != 0f || contrast != 0f
+
+    /** Gets a value indicating whether the glass shows the glow alone. */
+    internal val glowsAlone: Boolean
+        get() = share == 1f && colour == 1f && shade == 1f && contrast == 0f
 
     public companion object {
         /** Gets glass that does not blur. */
@@ -43,4 +61,7 @@ internal fun lerpFrost(start: QuvenGlassFrost, stop: QuvenGlassFrost, fraction: 
     sharp = lerp(start.sharp, stop.sharp, fraction),
     wide = lerp(start.wide, stop.wide, fraction),
     share = lerp(start.share, stop.share, fraction),
+    colour = lerp(start.colour, stop.colour, fraction),
+    shade = lerp(start.shade, stop.shade, fraction),
+    contrast = lerp(start.contrast, stop.contrast, fraction),
 )

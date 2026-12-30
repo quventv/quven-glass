@@ -14,7 +14,7 @@ Judge motion on this release build: a debuggable one runs Compose interpreted an
 The launcher opens the gallery. `SampleActivity` is the bench used for measuring:
 
 ```bash
-adb shell am start -n tv.quven.glass.sample/.SampleActivity --ef scroll 224 --ef shift 21 --ez panel false --ei tab 2 --ef gap 8 --ez liquid true --ef refraction 22
+adb shell am start -n tv.quven.glass.sample/.SampleActivity --ef scroll 224 --ef shift 21 --ez panel false --ei tab 2 --ef gap 8 --ez liquid true --ef reach 60
 ```
 
 Every `Knob.key` of the tuning panel is also an extra.
@@ -33,6 +33,23 @@ The gallery takes these, and a later intent reaches the one already running:
 | `--ef window 3 --es region 270,400,110,140` | Records that region, in dp, at two pixels per dp |
 | `--ef scale 1` | Lower resolution, so a large region fits in memory |
 | `--es backdropOffset dx,dy` | Moves each stage's content, to match the iPad's larger stage |
+
+## The bench
+
+Both apps also open on a bench: the same controls at the same places of a phone's canvas, 420 by 912 points, over the same
+picture and in the same typeface, so a capture of one is compared with the other pixel by pixel.
+
+```bash
+python reference/bench/backdrops.py reference/bench/build
+adb shell mkdir -p /data/local/tmp/quven-bench
+adb push reference/bench/build/. /data/local/tmp/quven-bench/
+adb shell wm size 1260x2736 && adb shell wm density 480
+adb shell am start -S -W -n tv.quven.glass.sample/.BenchActivity --es scene glass --es backdrop hard --ef offset 0
+```
+
+The script needs `numpy`, `pillow` and `scipy`; run it before building the iOS reference, which takes the pictures along. There,
+`GLASS_BENCH`, `GLASS_BACKDROP` and `GLASS_OFFSET` name the same three. `flat_RRGGBB` and `wave_x_32_90` are pictures drawn on the
+spot, for reading a colour and a displacement. `adb shell wm size reset` and `wm density reset` give the phone its own screen back.
 
 ## iOS reference
 

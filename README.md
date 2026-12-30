@@ -35,7 +35,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:3.1.2")
+implementation("tv.quven.glass:glass:4.0.0")
 ```
 
 To commit the artefact to your app instead, publish with
@@ -192,8 +192,9 @@ Box(Modifier.quvenLiquidGlass(backdrop, style, shape = CircleShape, appearance =
 
 ## Cost
 
-Whenever the content under it changes or it moves, a surface blurs one or two reduced copies of the backdrop, one nearly
-sharp and one wide, and draws them through one shader pass; a container does this once for all its surfaces. Glass that turns light over its backdrop also
+Whenever the content under it changes, the backdrop is blurred once at a quarter of its size, for every surface over it. A
+surface records the part of the backdrop it covers, blurs it a little from 62 dp up, and draws both through one shader pass;
+a container does this once for all its surfaces. Glass that turns light over its backdrop also
 reads it twice a second into 16×16 pixels with a renderer of its own, and stops while the window is hidden.
 
 ## Licence

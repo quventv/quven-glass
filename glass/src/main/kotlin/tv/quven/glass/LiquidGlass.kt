@@ -371,7 +371,8 @@ internal class LiquidGlassNode(
         val touch = touchGlow.value.takeIf { it > 0f && style.followsFinger }?.let { amount ->
             TouchLight(touchAt + offset, with(requireDensity()) { style.touchLightSpread.toPx() }, amount)
         } ?: TouchLight.None
-        return GlassSurface(form.inflate(swell).scaled(grown).translate(offset), lift, pill, shownAppearance().lightness, glow, style.pressWhite, touch)
+        val live = interactionSource != null || liftSource != null || glowSource != null || pillSource != null || style.followsFinger || form.wedge != 0f
+        return GlassSurface(form.inflate(swell).scaled(grown).translate(offset), lift, pill, shownAppearance().lightness, glow, style.pressWhite, touch, live)
     }
 
     private fun shownAppearance(): QuvenGlassAppearance = appearance ?: ownAppearance

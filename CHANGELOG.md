@@ -2,6 +2,18 @@
 
 Versions follow Semantic Versioning.
 
+## [4.0.0] - 2026-12-30
+
+### Changed
+- The edge bends the backdrop as Apple's glass does since iOS 27: a quarter of a circle, up to 20 dp wide, whose rim shows what lies up to 60 dp further in. `lens` of `QuvenGlassStyle`, a `QuvenGlassLens`, replaces `refraction`, `edgeWidth`, `cornerRefraction`, `cornerWidth` and `lensCurve`.
+- The lens bends the near-sharp picture of the backdrop alone; the wide blur around it stays in place, so content scrolling under the glass moves as it does on an iPhone.
+- `QuvenGlassTone` is `lift`, `depth`, `gain` and `saturation`; `power` is gone. `QuvenGlassFrost` also says how the wide blur shares in colour, shade and contrast.
+- The rim catches a light from above and one from below, over a tint too, and a dark line stands outside it at the sides. Larger glass casts a deeper shadow; clear glass casts none.
+- Clear glass shows the backdrop at its own size. Neither clear nor regular glass parts red from blue along its edge.
+
+### Performance
+- The wide blur is drawn once for a backdrop and shared by every surface over it, and what is the same for all the pixels of a surface is worked out once. A tab bar over scrolling content takes 14 ms a frame on a Moto g73.
+
 ## [3.1.2] - 2026-12-30
 
 ### Fixed

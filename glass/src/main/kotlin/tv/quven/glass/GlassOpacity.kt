@@ -18,34 +18,37 @@ internal data class GlassOpacityLevel(
     val largeFrost: QuvenGlassFrost,
 )
 
+/** How far the glow of what lies around a point spreads, the same whatever the glass's size, as measured. */
+private val Glow = 15.dp
+
 /** The measured levels, from the most translucent. */
 internal val GlassOpacityLevels: List<GlassOpacityLevel> = listOf(
     GlassOpacityLevel(
         at = 0f,
-        thinTone = QuvenGlassTone.Thin,
-        thickTone = QuvenGlassTone.Thick.copy(depth = 0.5f),
-        largeTone = QuvenGlassTone.Large.copy(depth = 0.561f),
-        thinFrost = QuvenGlassFrost(sharp = 1.3.dp, wide = 14.dp, share = 0f),
-        thickFrost = QuvenGlassFrost(sharp = 2.5.dp, wide = 19.dp, share = 0.1f),
-        largeFrost = QuvenGlassFrost(sharp = 3.dp, wide = 34.dp, share = 0.38f),
+        thinTone = QuvenGlassTone(lift = 0.129f, depth = 0.368f, gain = 0.965f, saturation = 1.279f),
+        thickTone = QuvenGlassTone(lift = 0.128f, depth = 0.39f, gain = 0.966f, saturation = 1.282f),
+        largeTone = QuvenGlassTone(lift = 0.117f, depth = 0.514f, gain = 0.98f, saturation = 1.257f),
+        thinFrost = QuvenGlassFrost(sharp = 0.2.dp, wide = Glow, share = -0.04f, colour = 0f, shade = -0.51f, contrast = 0.247f),
+        thickFrost = QuvenGlassFrost(sharp = 2.2.dp, wide = Glow, share = 0.106f, shade = -0.056f, contrast = 0.199f),
+        largeFrost = QuvenGlassFrost(sharp = 5.7.dp, wide = Glow, share = 0.353f, shade = 0.183f, contrast = 0.067f),
     ),
     GlassOpacityLevel(
         at = 0.5f,
         thinTone = QuvenGlassTone.Thin,
         thickTone = QuvenGlassTone.Thick,
         largeTone = QuvenGlassTone.Large,
-        thinFrost = QuvenGlassFrost(sharp = 1.dp, wide = 14.dp, share = 0.6f),
-        thickFrost = QuvenGlassFrost(sharp = 3.dp, wide = 17.5.dp, share = 0.5f),
-        largeFrost = QuvenGlassFrost(sharp = 3.dp, wide = 33.dp, share = 0.5f),
+        thinFrost = QuvenGlassFrost(sharp = 0.2.dp, wide = Glow, share = 0.56f, colour = 0.646f, shade = 0.29f, contrast = 0.111f),
+        thickFrost = QuvenGlassFrost(sharp = 2.2.dp, wide = Glow, share = 0.754f, colour = 0.759f, shade = 0.782f, contrast = 0.248f),
+        largeFrost = QuvenGlassFrost(sharp = 5.7.dp, wide = Glow, share = 0.851f, colour = 0.911f, shade = 0.871f, contrast = 0.274f),
     ),
     GlassOpacityLevel(
         at = 1f,
-        thinTone = QuvenGlassTone(lift = 0.125f, depth = 0.699f, power = 1.25f, saturation = 0.56f),
-        thickTone = QuvenGlassTone(lift = 0.125f, depth = 0.783f, power = 1.3f, saturation = 0.56f),
-        largeTone = QuvenGlassTone(lift = 0.129f, depth = 0.82f, power = 1.3f, saturation = 0.56f),
-        thinFrost = QuvenGlassFrost(sharp = 0.5.dp, wide = 14.dp, share = 1f),
-        thickFrost = QuvenGlassFrost(sharp = 3.dp, wide = 16.dp, share = 0.93f),
-        largeFrost = QuvenGlassFrost(sharp = 3.dp, wide = 35.dp, share = 0.72f),
+        thinTone = QuvenGlassTone(lift = 0.124f, depth = 0.205f, gain = 0.504f, saturation = 0.652f),
+        thickTone = QuvenGlassTone(lift = 0.124f, depth = 0.227f, gain = 0.508f, saturation = 0.66f),
+        largeTone = QuvenGlassTone(lift = 0.12f, depth = 0.319f, gain = 0.517f, saturation = 0.73f),
+        thinFrost = QuvenGlassFrost(sharp = Glow, wide = Glow, share = 1f),
+        thickFrost = QuvenGlassFrost(sharp = Glow, wide = Glow, share = 1f),
+        largeFrost = QuvenGlassFrost(sharp = Glow, wide = Glow, share = 1f),
     ),
 )
 
