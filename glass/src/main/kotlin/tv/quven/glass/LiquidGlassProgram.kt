@@ -147,6 +147,7 @@ const half3 LUMA = half3(0.2126, 0.7152, 0.0722);
 const float EDGE_FEATHER = 2.0;
 const float WEDGE_TIP_DP = 1.5;
 const float PILL_JOIN_DP = 6.0;
+const float LEAST_SLOPE = 0.05;
 const float LIFT_REACH_GAIN = 0.3;
 const float PILL_MAGNIFY = 0.25;
 const float PILL_FOLD_DP = 17.6;
@@ -222,6 +223,12 @@ float3 joined(float3 a, float3 b, float k) {
     float3 near = a.z < b.z ? a : b;
     float3 far = a.z < b.z ? b : a;
     return float3(mix(near.xy, far.xy, 0.5 * h), near.z - h * h * k * 0.25);
+}
+
+// How much of the container's blend rounds the union of two surfaces where their edges look these ways: all of it between edges that face each
+// other, none between edges that look the same way. The necks of an iPhone's glass follow it at every distance.
+float facingShare(float2 a, float2 b) {
+    return 0.5 - 0.5 * dot(a, b) / max(length(a) * length(b), EPSILON);
 }
 
 // The signed distance from p to an isosceles wedge filling rect, its apex in the middle of the bottom edge for a positive
@@ -327,7 +334,7 @@ Ground groundAt(float2 coord) {
     for (int i = 0; i < SURFACES; i++) {
         if (SURFACES == 1 || i < shapeCount) {
             float3 outline = outlineOf(coord, shapeRect[i], shapeRadii[i], shapeWedge[i]);
-            g.edge = SURFACES == 1 ? outline : joined(g.edge, outline, blend);
+            g.edge = SURFACES == 1 ? outline : joined(g.edge, outline, shapeWedge[i] == 0.0 ? blend * facingShare(g.edge.xy, outline.xy) : blend);
             if (SURFACES > 1 && outline.z < closest) {
                 closest = outline.z;
                 g.rect = shapeRect[i];
@@ -358,6 +365,8 @@ Ground groundAt(float2 coord) {
             }
         }
     }
+    // A union's value falls short of the distance as far as the two directions it blends cancel out.
+    g.edge.z /= max(length(g.edge.xy), LEAST_SLOPE);
     return g;
 }
 

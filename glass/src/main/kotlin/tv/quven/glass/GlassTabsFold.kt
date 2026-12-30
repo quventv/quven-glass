@@ -193,6 +193,6 @@ internal fun fixed(width: Float, height: Float): Constraints = Constraints.fixed
 
 // Measured on the system's tab bar on an iPhone.
 internal val BarMorphSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 380f)
-internal val BarSinkInset = 7.25.dp
+internal val BarSinkInset = 7.dp
 private val FacesOrigin = TransformOrigin(0f, 0.5f)
 private val FacesOriginRtl = TransformOrigin(1f, 0.5f)

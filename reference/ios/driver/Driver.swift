@@ -39,6 +39,14 @@ final class Driver: XCTestCase {
             if element.waitForExistence(timeout: 5) { element.tap() } else { XCTFail("No element reads \(fields[0]).") }
         case "tapat":
             at(numbers[0], numbers[1]).tap()
+        case "held":
+            photograph(fields[3], after: numbers[2] * 0.75) { at(numbers[0], numbers[1]).press(forDuration: numbers[2]) }
+        case "pulled":
+            photograph(fields[5], after: 0.6 + numbers[4] * 0.75) {
+                at(numbers[0], numbers[1]).press(forDuration: 0.05, thenDragTo: at(numbers[2], numbers[3]), withVelocity: .default, thenHoldForDuration: numbers[4])
+            }
+        case "twice":
+            at(numbers[0], numbers[1]).doubleTap()
         case "press":
             at(numbers[0], numbers[1]).press(forDuration: numbers[2])
         case "drag":
@@ -60,9 +68,23 @@ final class Driver: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
     }
 
+    /// Takes a picture while a gesture holds this thread, from another one.
+    @MainActor
+    private func photograph(_ name: String, after delay: TimeInterval, during gesture: () -> Void) {
+        let taken = HeldShot()
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { taken.shot = XCUIScreen.main.screenshot() }
+        gesture()
+        if let shot = taken.shot { keep(XCTAttachment(screenshot: shot), as: name) } else { XCTFail("No picture of \(name).") }
+    }
+
     private func keep(_ attachment: XCTAttachment, as name: String) {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+}
+
+/// A picture taken while the main thread holds a finger down.
+private final class HeldShot: @unchecked Sendable {
+    var shot: XCUIScreenshot?
 }

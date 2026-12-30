@@ -67,17 +67,19 @@ class GlassOverlaysTest {
     }
 
     @Test
-    fun ink_isAddedToHalfOfWhatLiesUnderIt() {
+    fun ink_isAddedToHalfTheLightOfWhatLiesUnderIt_whateverItsHue() {
         compose.setGlassContent {
-            Box(Modifier.testTag(Screen).size(40.dp).background(Color(0f, 0f, 0.8f))) {
+            Box(Modifier.testTag(Screen).size(40.dp).background(Color(0f, 0.8f, 0f))) {
                 Box(Modifier.size(20.dp).quvenGlassInk().background(Color(0.6f, 0f, 0f)))
             }
         }
 
         val (inked, bare) = cornersOf(Screen)
-        assertEquals(0.6f, inked.red, 0.02f)
-        assertEquals(0.4f, inked.blue, 0.02f)
-        assertEquals(0.8f, bare.blue, 0.02f)
+        val light = inked.blue
+        assertEquals(0.24f, light, 0.05f)
+        assertEquals(light, inked.green, 0.02f)
+        assertEquals(0.6f + light, inked.red, 0.02f)
+        assertEquals(0.8f, bare.green, 0.02f)
     }
 
     // The colours near the top start corner of a node and near its bottom end one, drawn in software.

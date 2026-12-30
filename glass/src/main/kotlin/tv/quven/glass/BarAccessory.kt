@@ -118,8 +118,8 @@ internal fun accessoryRect(progress: Float, tabsWidth: Float, height: Float, ins
 }
 
 // Measured on the system's tab bar on an iPhone.
-internal val AccessoryGap = 9.5.dp
-internal val AccessoryInlineGap = 8.dp
+internal val AccessoryGap = 8.dp
+internal val AccessoryInlineGap = 14.dp
 private const val AccessoryDropStart = 0.55f
 private const val AccessoryShiftStart = 0.1f
 private const val AccessoryShiftEnd = 0.7f

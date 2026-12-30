@@ -232,7 +232,7 @@ class QuvenGlassSearchMorphTest {
         const val TabsWidth = 288f
         const val Height = 62f
         const val Gap = 8f
-        const val Inset = 7.25f
+        const val Inset = 7f
         const val NearGap = 4f
         val Sizes = SearchMorphSizes(TabsWidth, Height, Gap, Inset, NearGap)
     }

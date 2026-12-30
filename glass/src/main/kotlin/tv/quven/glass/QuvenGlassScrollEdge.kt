@@ -3,18 +3,20 @@ package tv.quven.glass
 import android.os.Build
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.layer.CompositingStrategy as LayerCompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -27,209 +29,202 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/** How content meets the bars standing over its edges, as Apple's scroll edge effects draw it. */
-public enum class QuvenGlassScrollEdgeStyle {
-    /** The content blurs and darkens progressively under the bar and a little past it, so the bar floats over it. */
-    Soft,
+/** How content meets the bars standing over its edges, as Apple's scroll edge effects draw it since iOS 27. */
+public enum class QuvenGlassScrollEdgeStyle(internal val look: ScrollEdgeLook) {
+    /** The content blurs and darkens progressively towards the edge of the screen, so the bar floats over it. */
+    Soft(SoftScrollEdge),
 
-    /** An opaque band as tall as the bar hides the content under it, ending on a sharp edge. */
-    Hard,
+    /** The content shows through a band of dark glass as tall as the bar, ending on a sharp line. */
+    Hard(HardScrollEdge()),
 }
 
 /**
- * Draws the scroll edge effect of Apple's bars over this content: under a bar of [top] at its top edge and one of
- * [bottom] at its bottom edge, the content blurs and darkens as it nears the edge, or, [QuvenGlassScrollEdgeStyle.Hard],
- * disappears under an opaque band of [color]. Apply it to the content that scrolls under the bars, not to the bars.
+ * Draws the scroll edge effect of Apple's bars over this content, under a bar of [top] at its top edge and one of [bottom] at its bottom
+ * edge. Apply it to the content that scrolls under the bars, not to the bars. The blur needs Android 12; before it the content only darkens.
  *
  * @param top The height of the bar standing over the top edge, or 0 for none.
  * @param bottom The height of the bar standing over the bottom edge, or 0 for none.
  * @param style How the content meets the bars.
- * @param color The colour of a hard edge's band.
+ * @param color A colour laid over a hard edge's band, opaque to hide the content, or [Color.Unspecified] for the system's glass.
  * @return The modifier.
  */
 public fun Modifier.quvenGlassScrollEdge(
     top: Dp = 0.dp,
     bottom: Dp = 0.dp,
     style: QuvenGlassScrollEdgeStyle = QuvenGlassScrollEdgeStyle.Soft,
-    color: Color = HardEdgeColor,
-): Modifier {
-    // Soft edges are kept offscreen, so glass animating over them reads their blur instead of blurring again.
-    val kept = when (style) {
-        QuvenGlassScrollEdgeStyle.Soft -> graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-        QuvenGlassScrollEdgeStyle.Hard -> this
-    }
-    return kept then ScrollEdgeElement(top, bottom, style, color)
-}
+    color: Color = Color.Unspecified,
+): Modifier =
+    // Kept offscreen, so glass animating over the content reads its blurred edges instead of blurring them again.
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen) then ScrollEdgeElement(top, bottom, style.look.covered(color))
 
-/**
- * Returns how far toward black soft content stands at [share] of the way across the soft edge from the edge itself:
- * a long, faint tail over the whole edge and a darker lip along its start that ends abruptly, as measured on Apple's.
- *
- * @param share The distance from the edge as a share of the soft edge's reach, from 0 to 1.
- * @return The opacity of black over the content, from 0 to 1.
- */
-internal fun softEdgeDim(share: Float): Float {
-    val tail = SoftTail * (1f - smoothstep(SoftTailStart, 1f, share))
-    val lip = (SoftLip - LipSlope * share) * (1f - smoothstep(LipEndStart, LipEnd, share))
-    return 1f - (1f - tail) * (1f - lip)
-}
+private data class ScrollEdgeElement(val top: Dp, val bottom: Dp, val look: ScrollEdgeLook) : ModifierNodeElement<ScrollEdgeNode>() {
 
-/**
- * Returns how much of its blur soft content keeps at [share] of the way across the soft edge from the edge itself.
- *
- * @param share The distance from the edge as a share of the soft edge's reach, from 0 to 1.
- * @return The share of the blurred content shown, from 0 to 1.
- */
-internal fun softEdgeBlur(share: Float): Float = 1f - smoothstep(0f, BlurReach, share)
+    override fun create(): ScrollEdgeNode = ScrollEdgeNode(top, bottom, look)
 
-/**
- * Returns how far toward black a hard edge's band stands at [share] of the way down its lip, as measured on Apple's.
- *
- * @param share The distance from the edge as a share of the band's lip, from 0 to 1.
- * @return The opacity of black over the band, from 0 to 1.
- */
-internal fun hardEdgeDim(share: Float): Float = HardLip * (1f - smoothstep(0f, 1f, share))
-
-private data class ScrollEdgeElement(
-    val top: Dp,
-    val bottom: Dp,
-    val style: QuvenGlassScrollEdgeStyle,
-    val color: Color,
-) : ModifierNodeElement<ScrollEdgeNode>() {
-
-    override fun create(): ScrollEdgeNode = ScrollEdgeNode(top, bottom, style, color)
-
-    override fun update(node: ScrollEdgeNode) {
-        node.top = top
-        node.bottom = bottom
-        node.style = style
-        node.color = color
-    }
+    override fun update(node: ScrollEdgeNode) = node.stand(top, bottom, look)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "quvenGlassScrollEdge"
         properties["top"] = top
         properties["bottom"] = bottom
-        properties["style"] = style
-        properties["color"] = color
+        properties["look"] = look
     }
 }
 
-private class ScrollEdgeNode(
-    var top: Dp,
-    var bottom: Dp,
-    var style: QuvenGlassScrollEdgeStyle,
-    var color: Color,
-) : Modifier.Node(), DrawModifierNode {
+private class ScrollEdgeNode(top: Dp, bottom: Dp, look: ScrollEdgeLook) : Modifier.Node(), DrawModifierNode {
 
-    private var content: GraphicsLayer? = null
-    private var topBand: BlurredBand? = null
-    private var bottomBand: BlurredBand? = null
+    private var layers: EdgeLayers? = null
+    private var edges = barredEdges(top, bottom, look)
+
+    /** Stands the edges under other bars, or draws them with another look. */
+    fun stand(top: Dp, bottom: Dp, look: ScrollEdgeLook) {
+        edges = barredEdges(top, bottom, look)
+    }
 
     override fun onAttach() {
-        val context = requireGraphicsContext()
-        content = context.createGraphicsLayer()
-        topBand = BlurredBand(context.createGraphicsLayer(), context.createGraphicsLayer())
-        bottomBand = BlurredBand(context.createGraphicsLayer(), context.createGraphicsLayer())
+        layers = EdgeLayers(requireGraphicsContext())
     }
 
     override fun onDetach() {
-        val context = requireGraphicsContext()
-        listOfNotNull(content, topBand?.blur, topBand?.faded, bottomBand?.blur, bottomBand?.faded).forEach(context::releaseGraphicsLayer)
-        content = null
-        topBand = null
-        bottomBand = null
+        layers?.release()
+        layers = null
     }
 
     override fun ContentDrawScope.draw() {
-        val recording = content
-        if (recording == null || (top <= 0.dp && bottom <= 0.dp)) return drawContent()
-        recording.record { this@draw.drawContent() }
-        drawLayer(recording)
-        when (style) {
-            QuvenGlassScrollEdgeStyle.Soft -> drawSoftEdges(recording)
-            QuvenGlassScrollEdgeStyle.Hard -> drawHardEdges()
-        }
-    }
-
-    private fun DrawScope.drawSoftEdges(recording: GraphicsLayer) {
-        val reaches = listOf(top.toPx() * SoftReach to true, bottom.toPx() * SoftReach to false).filter { it.first > 0f }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val sigma = EdgeBlur.toPx()
-            reaches.forEach { (reach, atTop) ->
-                (if (atTop) topBand else bottomBand)?.let { band -> softBlur(band, recording, sigma, reach, atTop) }
-            }
-        }
-        reaches.forEach { (reach, atTop) -> drawRect(edgeBrush(reach, atTop, ::softEdgeDim), band(reach, atTop).topLeft, band(reach, atTop).size) }
-    }
-
-    private fun DrawScope.drawHardEdges() {
-        listOf(top.toPx() to true, bottom.toPx() to false).filter { it.first > 0f }.forEach { (height, atTop) ->
-            val rect = band(height, atTop)
-            drawRect(color, rect.topLeft, rect.size)
-            val lip = minOf(height, HardLipReach.toPx())
-            val lipRect = band(lip, atTop)
-            drawRect(edgeBrush(lip, atTop, ::hardEdgeDim), lipRect.topLeft, lipRect.size)
-        }
-    }
-
-    /**
-     * Draws [recording] blurred by [sigma] over the band [reach] tall at the top or bottom edge, faded out away from the
-     * edge. Only the band and the reach of its blur are blurred, into [band]'s blur layer, and the fade masks that blur
-     * alone in an offscreen layer.
-     */
-    private fun DrawScope.softBlur(band: BlurredBand, recording: GraphicsLayer, sigma: Float, reach: Float, atTop: Boolean) {
-        val rect = band(reach, atTop)
-        val from = (rect.top - sigma * BlurMarginSigmas).coerceAtLeast(0f)
-        val to = (rect.bottom + sigma * BlurMarginSigmas).coerceAtMost(size.height)
-        band.blur.renderEffect = BlurEffect(sigma, sigma, TileMode.Clamp)
-        band.blur.record(IntSize(size.width.roundToInt(), (to - from).roundToInt())) { translate(top = -from) { drawLayer(recording) } }
-        val brush = edgeBrush(reach, atTop, ::softEdgeBlur)
-        band.faded.compositingStrategy = LayerCompositingStrategy.Offscreen
-        band.faded.record(IntSize(rect.width.roundToInt(), rect.height.roundToInt())) {
-            translate(top = from - rect.top) { drawLayer(band.blur) }
-            translate(top = -rect.top) { drawRect(brush, rect.topLeft, rect.size, blendMode = BlendMode.DstIn) }
-        }
-        translate(top = rect.top) { drawLayer(band.faded) }
-    }
-
-    private fun DrawScope.band(height: Float, atTop: Boolean): Rect =
-        if (atTop) Rect(Offset.Zero, Size(size.width, height)) else Rect(Offset(0f, size.height - height), Size(size.width, height))
-
-    /** Returns a vertical brush of black whose opacity follows [opacity] from the edge across [reach]. */
-    private fun DrawScope.edgeBrush(reach: Float, atTop: Boolean, opacity: (Float) -> Float): Brush {
-        val stops = Array(GradientStops) { index ->
-            val share = index / (GradientStops - 1f)
-            val at = if (atTop) share else 1f - share
-            at to Color.Black.copy(alpha = opacity(share))
-        }.sortedBy { it.first }.toTypedArray()
-        val rect = band(reach, atTop)
-        return Brush.verticalGradient(*stops, startY = rect.top, endY = rect.bottom)
+        val drawn = layers
+        if (drawn == null || edges.isEmpty()) return drawContent()
+        drawn.content.record { this@draw.drawContent() }
+        drawLayer(drawn.content)
+        edges.forEach { edge -> with(edge) { draw(drawn) } }
     }
 }
 
-// Measured on Apple's soft and hard scroll edges under a bar 56 pt tall on an iPhone.
-private val HardEdgeColor = Color(0xFF212121)
-private val EdgeBlur = 3.5.dp
-private val HardLipReach = 18.dp
-private const val SoftReach = 1.78f
-private const val SoftTail = 0.29f
-private const val SoftTailStart = 0.15f
-private const val SoftLip = 0.66f
-private const val LipSlope = 1f
-private const val LipEndStart = 0.1f
-private const val LipEnd = 0.17f
-private const val BlurReach = 0.8f
-private const val HardLip = 0.45f
-private const val GradientStops = 12
+/**
+ * The layers a content's edges are drawn through.
+ *
+ * @param graphics The graphics context they are created in and released to.
+ */
+private class EdgeLayers(private val graphics: GraphicsContext) {
+    /** The content as it stands. */
+    val content: GraphicsLayer = graphics.createGraphicsLayer()
 
-// How far beyond a band its blur reads, in standard deviations, so the band blurs as the whole content would.
-private const val BlurMarginSigmas = 3f
+    private val top = graphics.createGraphicsLayer()
+    private val bottom = graphics.createGraphicsLayer()
+
+    /** The content's blurs, which both bands share. */
+    val blurs: BackdropAura = BackdropAura(graphics, content)
+
+    /**
+     * Returns the layer of an edge's band.
+     *
+     * @param isTop Whether the edge is the top one.
+     * @return The layer.
+     */
+    fun bandOf(isTop: Boolean): GraphicsLayer = if (isTop) top else bottom
+
+    /** Releases the layers. */
+    fun release() {
+        blurs.release()
+        listOf(content, top, bottom).forEach(graphics::releaseGraphicsLayer)
+    }
+}
+
+// The edges that stand under a bar, the top one first.
+private fun barredEdges(top: Dp, bottom: Dp, look: ScrollEdgeLook): List<BarredEdge> =
+    listOf(BarredEdge(look, top.value, isTop = true), BarredEdge(look, bottom.value, isTop = false)).filter { it.bar > 0f }
 
 /**
- * The layers of one soft edge's blurred band.
+ * One edge of the content under its bar, which keeps its shades from frame to frame.
  *
- * @property blur The content about the band, blurred.
- * @property faded The blurred band faded out away from the edge, kept offscreen.
+ * @property look What the edge makes of the content.
+ * @property bar The height of the bar, in dp.
+ * @property isTop Whether the edge is the top one.
  */
-private class BlurredBand(val blur: GraphicsLayer, val faded: GraphicsLayer)
+private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, private val isTop: Boolean) {
+
+    private var shades: EdgeShades? = null
+
+    /** Draws the edge over the content of [layers]. */
+    fun DrawScope.draw(layers: EdgeLayers) {
+        val shades = shades?.takeIf { it.density == density } ?: EdgeShades(look, bar, isTop, density).also { shades = it }
+        val band = layers.bandOf(isTop)
+        val reach = shades.reach
+        val from = if (isTop) 0f else size.height - reach
+        // Made before the band is recorded: a density read inside a recording asks for itself without end.
+        val blurs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) blursOf(layers.blurs, shades) else emptyList()
+        band.compositingStrategy = LayerCompositingStrategy.Offscreen
+        band.colorFilter = look.tone
+        band.record(IntSize(size.width.roundToInt(), reach.roundToInt())) {
+            translate(top = -from) { drawLayer(layers.content) }
+            blurs.forEach { blur -> masked(blur.mask) { translate(top = -from) { scale(1f / blur.scale, 1f / blur.scale, pivot = Offset.Zero) { drawLayer(blur.layer) } } } }
+        }
+        translate(top = from) {
+            drawLayer(band)
+            val box = Size(size.width, reach)
+            if (look.cover.isSpecified) drawRect(look.cover, size = box)
+            drawRect(shades.dimmed, size = box)
+        }
+    }
+
+    // Each blur is made of the content, or of the one before it where it is far wider.
+    private fun DrawScope.blursOf(aura: BackdropAura, shades: EdgeShades): List<SharedBlur> = with(aura) {
+        val made = mutableListOf<SharedBlur>()
+        look.blurs.forEachIndexed { index, blur ->
+            val last = made.lastOrNull()
+            val finer = look.blurs.getOrNull(index - 1)?.sigma
+            val sigma = blur.sigma * density
+            val isFarWider = last != null && finer != null && blur.sigma > finer * FarWider
+            val layer = if (isFarWider) widened(last.layer, finer * density, sigma) else blurredBy(sigma)
+            if (layer != null) made += SharedBlur(layer, if (isFarWider) last.scale * BackdropAura.Scale else BackdropAura.Scale, shades.blurs[index])
+        }
+        made
+    }
+
+    private fun DrawScope.masked(mask: Brush, content: DrawScope.() -> Unit) {
+        val canvas = drawContext.canvas
+        canvas.saveLayer(size.toRect(), Paint())
+        content()
+        drawRect(mask, blendMode = BlendMode.DstIn)
+        canvas.restore()
+    }
+}
+
+/**
+ * The shades of an edge at one density: black whose opacity is, row by row, how much of the content the look dims, blurs and hazes.
+ *
+ * @param look What the edge makes of the content.
+ * @param bar The height of the bar, in dp.
+ * @param isTop Whether the edge is the top one.
+ * @property density The density they are made for.
+ */
+private class EdgeShades(look: ScrollEdgeLook, bar: Float, private val isTop: Boolean, val density: Float) {
+    /** How deep the edge reaches, in pixels. */
+    val reach: Float = look.reach(bar) * density
+
+    /** How much black lies over each row. */
+    val dimmed: Brush = shade { look.dimmed(it, bar) }
+
+    /** How much of each row the look's blurs cover, in their order. */
+    val blurs: List<Brush> = look.blurs.map { blur -> shade { blur.share(it, bar) } }
+
+    private fun shade(opacity: (Float) -> Float): Brush {
+        val stops = Array(ShadeStops) { index ->
+            val at = index / (ShadeStops - 1f)
+            at to Color.Black.copy(alpha = opacity((if (isTop) at else 1f - at) * reach / density))
+        }
+        return Brush.verticalGradient(*stops, startY = 0f, endY = reach)
+    }
+}
+
+/**
+ * A blur of the content laid over it.
+ *
+ * @property layer The blur.
+ * @property scale Its size as a share of the content's.
+ * @property mask How much of each row it covers.
+ */
+private class SharedBlur(val layer: GraphicsLayer, val scale: Float, val mask: Brush)
+
+// How many times wider than the blur before it a blur is made of that one, which holds all it needs.
+private const val FarWider = 4f
+private const val ShadeStops = 16

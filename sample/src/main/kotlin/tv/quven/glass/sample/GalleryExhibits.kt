@@ -1343,7 +1343,6 @@ private val PanelCornerRadius = 28.dp
 private val PendingCardWidth = 440.dp
 private val PendingCardPadding = 28.dp
 private val VariantDiameter = 100.dp
-private val SystemBlue = Color(0xFF0091FF)
 
 /** The colours the system selects text in: its blue handles over a highlight of the same blue. */
 private val SystemSelection = TextSelectionColors(handleColor = SystemBlue, backgroundColor = SystemBlue.copy(alpha = 0.35f))

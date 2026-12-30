@@ -117,10 +117,10 @@ class QuvenGlassMinimizingBarTest {
 
     @Test
     fun minimized_theTabsSinkIntoACircleAtTheirStart_theirFacesShrunkAndGone() {
-        val fold = minimizingBarFold(1f, minimizing = true, tabsWidth = 354f, height = 62f, inset = 7.25f)
+        val fold = minimizingBarFold(1f, minimizing = true, tabsWidth = 354f, height = 62f, inset = 7f)
 
-        assertEquals(Rect(7.25f, 7.25f, 54.75f, 54.75f), fold.tabs)
-        assertEquals(47.5f / 354f, fold.facesScale, 0.001f)
+        assertEquals(Rect(7f, 7f, 55f, 55f), fold.tabs)
+        assertEquals(48f / 354f, fold.facesScale, 0.001f)
         assertEquals(0f, fold.facesAlpha)
     }
 
@@ -145,18 +145,18 @@ class QuvenGlassMinimizingBarTest {
 
     @Test
     fun theAccessory_standsAboveTheRestingBar_andBesideTheMinimizedCircle_asTallAsTheCircle() {
-        val above = accessoryRect(0f, TabsWidth, 62f, 7.25f, Gaps)
-        val beside = accessoryRect(1f, TabsWidth, 62f, 7.25f, Gaps)
+        val above = accessoryRect(0f, TabsWidth, 62f, 7f, Gaps)
+        val beside = accessoryRect(1f, TabsWidth, 62f, 7f, Gaps)
 
-        assertEquals(Rect(0f, 0f, TabsWidth, 47.5f), above)
-        assertEquals(Rect(7.25f + 47.5f + 8f, 47.5f + 9.5f + 7.25f, TabsWidth - 7.25f, 47.5f + 9.5f + 7.25f + 47.5f), beside)
+        assertEquals(Rect(0f, 0f, TabsWidth, 48f), above)
+        assertEquals(Rect(7f + 48f + 14f, 48f + 8f + 7f, TabsWidth - 7f, 48f + 8f + 7f + 48f), beside)
     }
 
     @Test
     fun minimizing_theAccessoryNarrowsBeforeItFalls() {
-        val halfway = accessoryRect(0.5f, TabsWidth, 62f, 7.25f, Gaps)
+        val halfway = accessoryRect(0.5f, TabsWidth, 62f, 7f, Gaps)
 
-        assertTrue(halfway.left > 0.5f * (7.25f + 47.5f + 8f))
+        assertTrue(halfway.left > 0.5f * (7f + 48f + 14f))
         assertEquals(0f, halfway.top)
     }
 
@@ -166,7 +166,7 @@ class QuvenGlassMinimizingBarTest {
 
         val tabs = compose.onNodeWithTag(TabsTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val strip = compose.onNodeWithTag(AccessoryTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(47.5f + 9.5f, tabs.top.value, 0.5f)
+        assertEquals(48f + 8f, tabs.top.value, 0.5f)
         assertEquals(0f, strip.top.value, 0.5f)
     }
 
@@ -203,6 +203,6 @@ class QuvenGlassMinimizingBarTest {
         const val HeldTag = "held"
         const val AccessoryTag = "accessory"
         const val TabsWidth = 354f
-        val Gaps = AccessoryGaps(above = 9.5f, inline = 8f)
+        val Gaps = AccessoryGaps(above = 8f, inline = 14f)
     }
 }

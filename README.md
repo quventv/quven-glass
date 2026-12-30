@@ -19,7 +19,7 @@ Liquid Glass opacity, and its motion and controls on an iPad and an iPhone.
 At the left an iPhone Air with iOS 27, at the right this library on a Moto g73. Both draw the same controls at the same places over the
 same picture. The figure is the share of a control's pixels that match the iPhone's: a pixel matches
 when a colour within a CIEDE2000 difference of 5 lies at the same place or up to two pixels, two thirds of a point, away.
-[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 111 controls and open states the lowest scores 96.1%, and the average is 98.8%.
+[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 130 controls and open states the lowest scores 96.1%, and the average is 98.7%.
 
 **Glass from 28 to 170 dp**, 98.0% to 100.0%
 
@@ -92,7 +92,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.7")
+implementation("tv.quven.glass:glass:4.1.8")
 ```
 
 To commit the artefact to your app instead, publish with
@@ -142,7 +142,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 | Search bar | `QuvenGlassSearchMorph` | The tab bar turns into a search field |
 | Minimizing bar | `QuvenGlassMinimizingBar` | The tab bar folds into a circle on scroll, with an optional accessory above |
 | Scroll edge | `Modifier.quvenGlassScrollEdge` | Soft or hard edge under bars. The soft blur needs Android 12 |
-| Toolbar | `QuvenGlassToolbarGroup` | One circle or a shared capsule of buttons and menus |
+| Toolbar | `QuvenGlassToolbarGroup` | One circle or a shared capsule of buttons and menus, larger at the foot of a page |
 | Split view | `QuvenGlassSplitView`, `QuvenGlassSidebar` | Floating glass sidebar, 320 dp wide |
 | Buttons | `QuvenGlassButton`, `QuvenGlassIconButton` | Plain or tinted, in four sizes |
 | Switch, slider | `QuvenGlassSwitch`, `QuvenGlassSlider` | The thumb lifts into a lens. The slider moves only by its thumb or the arrow keys |

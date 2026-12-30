@@ -317,7 +317,8 @@ struct BenchBackdrop: View {
 
     private static var kept: (name: String, picture: UIImage?) = ("", nil)
 
-    private static func picture(_ name: String) -> UIImage? {
+    /// Returns the picture named, a pattern or a file of the bundle.
+    static func picture(_ name: String) -> UIImage? {
         if kept.name != name {
             kept = (name, BenchPattern(name)?.picture ?? Bundle.main.url(forResource: "backdrop_\(name)", withExtension: "png")
                 .flatMap { try? Data(contentsOf: $0) }.flatMap { UIImage(data: $0, scale: 3) })
@@ -377,8 +378,17 @@ struct BenchScene: View {
         case "search": BenchSearch()
         case "bars": BenchBars()
         case "groups": BenchGroups()
+        case "footgroups": BenchFootGroups()
         case "groupmenu": BenchGroupMenu()
         case "list": BenchList()
+        case "edges-soft": BenchEdges(style: .soft)
+        case "edges-hard": BenchEdges(style: .hard)
+        case let bar where bar.hasPrefix("edge-bar-"): BenchBarEdge(style: bar.hasSuffix("hard") ? .hard : .soft, height: CGFloat(Int(bar.split(separator: "-")[2]) ?? 40))
+        case "sidebar": BenchSidebar(lists: false)
+        case "sidebar-list": BenchSidebar(lists: true)
+        case "folding": BenchFolding(searches: false)
+        case "folding-search": BenchFolding(searches: true)
+        case "badges": BenchBadges()
         default:
             ZStack(alignment: .topLeading) {
                 BenchBackdrop()
@@ -398,6 +408,8 @@ struct BenchScene: View {
                     case "context": BenchContext()
                     case "dialogs": BenchDialogs()
                     case "presses": BenchPresses()
+                    case "joins": BenchJoins()
+                    case "spacings": BenchSpacings()
                     default: Text("No scene is named \(scene).")
                     }
                 }
@@ -705,7 +717,7 @@ struct BenchPresses: View {
 }
 
 /// A tab over the picture, named and drawn as every bar of the bench draws its own.
-private func benchTab(_ name: String, _ icon: String, _ index: Int) -> some TabContent<Int> {
+func benchTab(_ name: String, _ icon: String, _ index: Int) -> some TabContent<Int> {
     Tab(value: index) { BenchBackdrop() } label: { Label { Text(name) } icon: { BenchIcon(icon, 25) } }
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -48,7 +49,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -168,7 +168,8 @@ private fun SwipedRow(actions: List<QuvenGlassSwipeAction>, swipe: RowSwipe, ena
             }
             .graphicsLayer {
                 clip = swipe.share > 0f
-                shape = RoundedCornerShape(topEnd = LiftedCorner * swipe.share, bottomEnd = LiftedCorner * swipe.share)
+                val round = (HalfCircle * swipe.share).roundToInt()
+                shape = RoundedCornerShape(topStartPercent = 0, topEndPercent = round, bottomEndPercent = round, bottomStartPercent = 0)
             }
             .drawWithContent {
                 drawContent()
@@ -209,6 +210,7 @@ private fun SwipedAction(action: QuvenGlassSwipeAction, swipe: RowSwipe, textSty
         Modifier
             .fillMaxHeight()
             .padding(vertical = ActionInset)
+            .widthIn(min = ActionWidth)
             .onPlaced { placed ->
                 val row = placed.parentLayoutCoordinates ?: return@onPlaced
                 val at = placed.positionInParent().x + placed.size.width / 2f
@@ -253,12 +255,13 @@ internal fun swipedTo(shift: Float, delta: Float, reveal: Float): Float {
 internal fun settledSwipe(shift: Float, reveal: Float): Float = if (shift < -reveal / 2f) -reveal else 0f
 
 // Read on an iPhone with iOS 27.
-private val ActionText = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-private val ActionShape = RoundedCornerShape(15.dp)
-private val ActionPadding = 16.dp
-private val ActionInset = 4.5.dp
-private val ActionGap = 9.dp
-private val ActionEnd = 10.5.dp
+private val ActionText = TextStyle(color = Color.White, fontSize = 13.sp)
+private val ActionShape = RoundedCornerShape(16.dp)
+private val ActionWidth = 63.dp
+private val ActionPadding = 11.5.dp
+private val ActionInset = 4.33.dp
+private val ActionGap = 10.17.dp
+private val ActionEnd = 10.33.dp
 
 /** How far past an action's middle the row goes before the action grows. */
 private val ActionClearance = 8.dp
@@ -266,7 +269,7 @@ private const val GrowMillis = 280
 private const val ShrinkMillis = 200
 private val GrowEasing = CubicBezierEasing(0.39f, 0.575f, 0.565f, 1f)
 
-/** What a row lifted off the page adds to its ground, and how round its end becomes. */
+/** What a row lifted off the page adds to its ground, and how round its end becomes, in hundredths of its height. */
 private val LiftedGround = Color(0xFF2C2C2E)
-private val LiftedCorner = 22.dp
+private const val HalfCircle = 50
 private const val Resistance = 0.3f

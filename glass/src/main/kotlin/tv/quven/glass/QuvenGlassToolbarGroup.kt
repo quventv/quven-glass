@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +28,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/**
+ * Where a toolbar stands, which sizes its buttons.
+ *
+ * @property side The side of a button, and the height of its group.
+ */
+public enum class QuvenGlassToolbarPlace(internal val side: Dp) {
+    /** Over the top of a page, as a navigation bar's buttons. */
+    Top(44.dp),
+
+    /** At the foot of a page, where a thumb reaches it: the buttons are larger. */
+    Foot(48.dp),
+}
 
 /**
  * One member of a [QuvenGlassToolbarGroup]: a [QuvenGlassToolbarItem] acts, a [QuvenGlassToolbarMenu] opens.
@@ -104,6 +116,7 @@ public class QuvenGlassToolbarMenu(
  * @param ink The colour of the glyphs.
  * @param backdrop The backdrop the glass stands over, or `null` to draw the static material.
  * @param reduceMotion Whether motion is reduced.
+ * @param place Where the toolbar stands.
  */
 @Composable
 public fun QuvenGlassToolbarGroup(
@@ -113,10 +126,11 @@ public fun QuvenGlassToolbarGroup(
     ink: Color = Color.White,
     backdrop: QuvenGlassBackdrop? = LocalQuvenGlassBackdrop.current,
     reduceMotion: Boolean = false,
+    place: QuvenGlassToolbarPlace = QuvenGlassToolbarPlace.Top,
 ) {
     require(items.isNotEmpty()) { "A toolbar group holds at least one item." }
     val material = remember(style) { style.forToolbarItems() }
-    val capsule: @Composable (Modifier, (Int) -> Unit) -> Unit = { place, onPress -> ToolbarCapsule(items, onPress, place, material, ink, backdrop, reduceMotion) }
+    val capsule: @Composable (Modifier, (Int) -> Unit) -> Unit = { standing, onPress -> ToolbarCapsule(items, place, onPress, standing, material, ink, backdrop, reduceMotion) }
     if (items.none { it.menu != null }) {
         capsule(modifier) { items[it].press(open = {}) }
         return
@@ -124,7 +138,7 @@ public fun QuvenGlassToolbarGroup(
     var opened by remember { mutableIntStateOf(0) }
     QuvenGlassMenuBox(
         menu = { items.getOrNull(opened)?.menu?.invoke(this) },
-        face = { ToolbarGlyphs(items, ink) },
+        face = { ToolbarGlyphs(items, place, ink) },
     ) {
         // The menu's glass stands in for the group while it is on screen.
         capsule(modifier.menuAnchor().graphicsLayer { alpha = if (isMenuShown) 0f else 1f }) { index ->
@@ -140,6 +154,7 @@ public fun QuvenGlassToolbarGroup(
 @Composable
 private fun ToolbarCapsule(
     items: List<QuvenGlassToolbarEntry>,
+    place: QuvenGlassToolbarPlace,
     onPress: (Int) -> Unit,
     modifier: Modifier,
     material: QuvenGlassStyle,
@@ -150,14 +165,14 @@ private fun ToolbarCapsule(
     val presses = remember { MutableInteractionSource() }
     GlassButton(
         onClick = null,
-        modifier = modifier.height(ToolbarItemHeight).width(groupWidth(items.size)),
+        modifier = modifier.size(groupWidth(items.size, place), place.side),
         material = material,
         ink = ink,
         backdrop = backdrop,
         reduceMotion = reduceMotion,
         interactionSource = presses,
     ) { shownInk ->
-        ToolbarGlyphs(items, shownInk) { index ->
+        ToolbarGlyphs(items, place, shownInk) { index ->
             Modifier
                 .semantics { contentDescription = items[index].contentDescription }
                 .clickable(interactionSource = presses, indication = null, role = Role.Button) { onPress(index) }
@@ -167,10 +182,10 @@ private fun ToolbarCapsule(
 
 /** Draws the glyphs of a group where its members stand, each in a box taking [modifierOf] its place. */
 @Composable
-private fun ToolbarGlyphs(items: List<QuvenGlassToolbarEntry>, ink: Color, modifierOf: (Int) -> Modifier = { Modifier }) {
-    Row(Modifier.size(groupWidth(items.size), ToolbarItemHeight).padding(horizontal = endInset(items.size)), Arrangement.SpaceBetween) {
+private fun ToolbarGlyphs(items: List<QuvenGlassToolbarEntry>, place: QuvenGlassToolbarPlace, ink: Color, modifierOf: (Int) -> Modifier = { Modifier }) {
+    Row(Modifier.size(groupWidth(items.size, place), place.side).padding(horizontal = endInset(items.size)), Arrangement.SpaceBetween) {
         items.forEachIndexed { index, item ->
-            Box(Modifier.width(ToolbarItemHeight).fillMaxHeight().then(modifierOf(index)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(place.side).then(modifierOf(index)), contentAlignment = Alignment.Center) {
                 Image(item.icon, contentDescription = null, colorFilter = ColorFilter.tint(ink), modifier = Modifier.size(ToolbarGlyph))
             }
         }
@@ -181,9 +196,10 @@ private fun ToolbarGlyphs(items: List<QuvenGlassToolbarEntry>, ink: Color, modif
  * Returns the width of a toolbar capsule holding [count] buttons, as Apple sizes them: a circle for one, and buttons 54 dp apart for more.
  *
  * @param count The number of buttons.
+ * @param place Where the toolbar stands.
  * @return The width.
  */
-internal fun groupWidth(count: Int): Dp = ToolbarItemHeight + endInset(count) * 2 + ToolbarItemStep * (count - 1)
+internal fun groupWidth(count: Int, place: QuvenGlassToolbarPlace = QuvenGlassToolbarPlace.Top): Dp = place.side + endInset(count) * 2 + ToolbarItemStep * (count - 1)
 
 // The room a capsule keeps before its first button and after its last; a circle is its one button.
 private fun endInset(count: Int): Dp = if (count == 1) 0.dp else SharedEndInset
@@ -200,7 +216,6 @@ public val QuvenGlassToolbarJoin: Dp = 16.dp
 
 // Measured on the system's toolbar on an iPhone and an iPad; a stock icon's glyph fills 20 of its 24, so a 26 dp icon
 // stands as large as the system's symbols.
-private val ToolbarItemHeight = 44.dp
 private val ToolbarItemStep = 54.dp
 
 private val SharedEndInset = 1.5.dp

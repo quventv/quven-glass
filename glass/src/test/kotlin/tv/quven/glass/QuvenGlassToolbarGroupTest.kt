@@ -32,6 +32,12 @@ class QuvenGlassToolbarGroupTest {
     }
 
     @Test
+    fun aGroupAtTheFoot_hasLargerButtons_asFarApart() {
+        assertEquals(48.dp, groupWidth(1, QuvenGlassToolbarPlace.Foot))
+        assertEquals(159.dp, groupWidth(3, QuvenGlassToolbarPlace.Foot))
+    }
+
+    @Test
     fun toolbarItems_growAsGlassButtons_andLightAroundTheFinger_evenOverBlack() {
         val material = QuvenGlassStyle.Standard.forToolbarItems()
 

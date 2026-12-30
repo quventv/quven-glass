@@ -45,6 +45,7 @@ import tv.quven.glass.LocalQuvenGlassAlertHost
 import tv.quven.glass.LocalQuvenGlassBackdrop
 import tv.quven.glass.LocalQuvenGlassMenuHost
 import tv.quven.glass.LocalQuvenGlassSheetHost
+import tv.quven.glass.ProvideQuvenGlassTextToolbar
 import tv.quven.glass.QuvenGlassAlertHost
 import tv.quven.glass.QuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassMenuHost
@@ -204,20 +205,23 @@ private fun Bench(scene: String, picture: ImageBitmap?, from: Float, sweep: Floa
     val alerts = rememberQuvenGlassAlertHostState()
     val sheets = rememberQuvenGlassSheetHostState()
     val menus = rememberQuvenGlassMenuHostState()
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().quvenGlassSource(screen)) {
-            BenchBackdrop(page, picture) { offset }
-            CompositionLocalProvider(
-                LocalQuvenGlassBackdrop provides page,
-                LocalQuvenGlassAlertHost provides alerts,
-                LocalQuvenGlassSheetHost provides sheets,
-                LocalQuvenGlassMenuHost provides menus,
-            ) { BenchScene(scene) }
+    ProvideQuvenGlassTextToolbar(backdrop = screen, textStyle = BenchText) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().quvenGlassSource(screen)) {
+                BenchBackdrop(page, picture) { offset }
+                CompositionLocalProvider(
+                    LocalQuvenGlassBackdrop provides page,
+                    LocalQuvenGlassAlertHost provides alerts,
+                    LocalQuvenGlassSheetHost provides sheets,
+                    LocalQuvenGlassMenuHost provides menus,
+                    LocalBenchPicture provides picture,
+                ) { BenchScene(scene) }
+            }
+            QuvenGlassMenuHost(menus, backdrop = screen, textStyle = BenchText)
+            QuvenGlassSheetHost(sheets, backdrop = screen)
+            QuvenGlassAlertHost(alerts, backdrop = screen, textStyle = BenchText)
+            Marker(pressed) { offset }
         }
-        QuvenGlassMenuHost(menus, backdrop = screen, textStyle = BenchText)
-        QuvenGlassSheetHost(sheets, backdrop = screen)
-        QuvenGlassAlertHost(alerts, backdrop = screen, textStyle = BenchText)
-        Marker(pressed) { offset }
     }
 }
 

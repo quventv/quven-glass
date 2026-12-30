@@ -4,13 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,20 +39,27 @@ public fun QuvenGlassBadgedBox(
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = BadgeOffset, y = -BadgeRise)
+                    .overTheCorner()
                     .defaultMinSize(minWidth = BadgeHeight, minHeight = BadgeHeight)
                     .background(color, CircleShape)
                     .padding(horizontal = BadgeInset),
                 contentAlignment = Alignment.Center,
             ) {
-                GlassWords(text, style = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold).merge(textStyle), maxLines = 1)
+                GlassWords(text, style = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium).merge(textStyle), maxLines = 1)
             }
         }
     }
 }
 
-private val BadgeHeight = 16.dp
-private val BadgeInset = 5.dp
-private val BadgeOffset = 10.dp
-private val BadgeRise = 8.dp
+// The badge grows away from the corner: it starts at one place whatever it says.
+private fun Modifier.overTheCorner(): Modifier = layout { measurable, constraints ->
+    val badge = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    layout(0, 0) { badge.placeRelative(-BadgeOverlap.roundToPx(), -BadgeRise.roundToPx()) }
+}
+
+// Read on the tab bar of an iPhone with iOS 27.
+private val BadgeHeight = 18.33.dp
+private val BadgeInset = 4.8.dp
+private val BadgeOverlap = 4.8.dp
+private val BadgeRise = 5.67.dp
 private val BadgeColor = Color(0xFFFF4245)

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -78,8 +77,8 @@ import tv.quven.glass.QuvenGlassPageControl
 import tv.quven.glass.QuvenGlassPopover
 import tv.quven.glass.QuvenGlassProgressBar
 import tv.quven.glass.QuvenGlassPullToRefresh
+import tv.quven.glass.QuvenGlassScrollEdgeStyle
 import tv.quven.glass.QuvenGlassSegmentedControl
-import tv.quven.glass.QuvenGlassSegmentedTrack
 import tv.quven.glass.QuvenGlassSheet
 import tv.quven.glass.QuvenGlassSlider
 import tv.quven.glass.QuvenGlassStepper
@@ -95,7 +94,6 @@ import tv.quven.glass.QuvenGlassToolbarMenu
 import tv.quven.glass.QuvenGlassWheelPicker
 import tv.quven.glass.quvenEvenInk
 import tv.quven.glass.quvenGlassAnchor
-import tv.quven.glass.quvenGlassInk
 import tv.quven.glass.quvenLiquidGlass
 import tv.quven.glass.rememberQuvenGlassMorphState
 import java.time.LocalDate
@@ -119,9 +117,16 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "context" to { BenchContext() },
     "dialogs" to { BenchDialogs() },
     "presses" to { BenchPresses() },
-    "tabs" to { BenchTabs() },
+    "tabs" to { BenchTabBar() },
     "bars" to { BenchBars() },
     "list" to { BenchList() },
+    "joins" to { BenchJoins() },
+    "edges-soft" to { BenchEdges(QuvenGlassScrollEdgeStyle.Soft) },
+    "edges-hard" to { BenchEdges(QuvenGlassScrollEdgeStyle.Hard) },
+    "folding" to { BenchFolding() },
+    "footgroups" to { BenchFootGroups() },
+    "sidebar" to { BenchSidebar() },
+    "badges" to { BenchTabBar(badges = mapOf(1 to "3", 2 to "12")) },
 )
 
 /** Draws the scene of the bench named [scene]. */
@@ -132,7 +137,7 @@ internal fun BenchScene(scene: String) {
 
 private fun Modifier.at(x: Float, y: Float): Modifier = offset(x.dp, y.dp).wrapContentSize(Alignment.TopStart, unbounded = true)
 
-private fun Modifier.at(x: Int, y: Int): Modifier = at(x.toFloat(), y.toFloat())
+internal fun Modifier.at(x: Int, y: Int): Modifier = at(x.toFloat(), y.toFloat())
 
 @Composable
 private fun BenchGlass(style: QuvenGlassStyle) {
@@ -248,9 +253,10 @@ private fun BoxScope.BenchWheel() {
 
 @Composable
 private fun BoxScope.BenchCalendar() {
+    // The day the iPhone's capture was taken, which it marks.
     var day by remember { mutableStateOf(LocalDate.of(2026, 12, 17)) }
     BlackPage()
-    Box(Modifier.offset(40.dp, 100.dp).width(340.dp)) { QuvenGlassDatePicker(day, { day = it }, "Previous", "Next", textStyle = BenchText) }
+    Box(Modifier.offset(40.dp, 100.dp).width(340.dp)) { QuvenGlassDatePicker(day, { day = it }, "Previous", "Next", today = LocalDate.of(2026, 12, 30), textStyle = BenchText) }
 }
 
 @Composable
@@ -410,28 +416,6 @@ private fun BenchPresses() {
 }
 
 @Composable
-private fun BoxScope.BenchTabs() {
-    var held by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Home" to "home", "Films" to "play", "Saved" to "heart", "More" to "more")
-    QuvenGlassSegmentedTrack(
-        options = tabs,
-        held = held,
-        optionSize = DpSize(102.dp, 54.dp),
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 21.dp),
-        inset = 4.dp,
-        gap = (-12.8).dp,
-        onDraggedTo = { held = tabs.indexOf(it) },
-    ) { (name, glyph), chosen ->
-        val ink = if (chosen) SystemBlue else Color.White
-        val choose = Modifier.selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { held = tabs.indexOfFirst { it.first == name } }
-        Column(Modifier.fillMaxSize().then(choose).then(if (chosen) Modifier.quvenGlassInk() else Modifier), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-            BenchGlyph(glyph, 25.dp, ink)
-            BasicText(name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = FontWeight.Medium).quvenEvenInk())
-        }
-    }
-}
-
-@Composable
 private fun BoxScope.BenchBars() {
     Row(Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 68.dp, end = 20.dp).fillMaxWidth(), Arrangement.SpaceBetween) {
         QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("back"), "Back") {}))
@@ -464,15 +448,17 @@ private fun BoxScope.BenchList() {
     QuvenGlassPullToRefresh(reading, { reading = true; scope.launch { delay(2000); reading = false } }, "Reading", Modifier.fillMaxSize().padding(top = 68.dp)) {
         LazyColumn(Modifier.fillMaxSize()) {
             items(20) { row ->
-                QuvenGlassSwipeActions(
-                    listOf(QuvenGlassSwipeAction("Delete", SystemRed) {}, QuvenGlassSwipeAction("Share", Color(0xFF8E8E93)) {}),
-                    Modifier.height(50.67.dp),
-                    textStyle = BenchText,
-                ) {
-                    Box(Modifier.fillMaxSize().background(Color.Black).padding(start = 19.75.dp, bottom = 0.67.dp), Alignment.CenterStart) {
-                        BasicText("Row ${row + 1}", style = BenchText.copy(color = Color.White, fontSize = 17.sp).quvenEvenInk())
+                Box(Modifier.height(50.67.dp)) {
+                    // Under the row, so it keeps its place as the row lifts.
+                    Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp).fillMaxWidth().height(0.33.dp).background(Color(0xFF38383A)))
+                    QuvenGlassSwipeActions(
+                        listOf(QuvenGlassSwipeAction("Delete", SystemRed) {}, QuvenGlassSwipeAction("Share", Color(0xFF8E8E93)) {}),
+                        textStyle = BenchText,
+                    ) {
+                        Box(Modifier.fillMaxSize().padding(start = 19.75.dp, bottom = 0.67.dp), Alignment.CenterStart) {
+                            BasicText("Row ${row + 1}", style = BenchText.copy(color = Color.White, fontSize = 17.sp).quvenEvenInk())
+                        }
                     }
-                    Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2C2C2E)))
                 }
             }
         }
@@ -480,20 +466,20 @@ private fun BoxScope.BenchList() {
 }
 
 @Composable
-private fun BenchGlyph(name: String, size: Dp, colour: Color) {
+internal fun BenchGlyph(name: String, size: Dp, colour: Color) {
     androidx.compose.foundation.Image(benchGlyph(name), null, Modifier.size(size), colorFilter = ColorFilter.tint(colour))
 }
 
 /** Returns the glyph named in the file both benches read. */
 @Composable
-private fun benchGlyph(name: String): Painter {
+internal fun benchGlyph(name: String): Painter {
     val context = LocalContext.current
     return rememberVectorPainter(remember(name) { readGlyph(context, name) })
 }
 
 /** Returns a glyph with the room about it a toolbar's 26 dp ask for, so it stands as large as the system draws it there. */
 @Composable
-private fun barGlyph(name: String): Painter {
+internal fun barGlyph(name: String): Painter {
     val context = LocalContext.current
     return rememberVectorPainter(remember(name) { readGlyph(context, name) })
 }
@@ -514,7 +500,7 @@ private fun readGlyph(context: Context, name: String, room: Float = 0f): ImageVe
     }.build()
 
 private val Accent = Color(0xFFE8540E)
-private val SystemBlue = Color(0xFF0091FF)
+internal val SystemBlue = Color(0xFF0091FF)
 private val SystemRed = Color(0xFFFF4245)
 private val Secondary = Color.White.copy(alpha = 0.6f)
 

@@ -2,6 +2,19 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.8] - 2026-12-31
+
+### Added
+- A toolbar group takes its `place`: at the foot of a page its buttons are 48 dp, as on an iPhone.
+
+### Fixed
+- Under a soft scroll edge the content darkens and blurs as on an iPhone with iOS 27, without a dark lip. A hard edge is a band of dark glass that ends on a sharp line; give `quvenGlassScrollEdge` a colour to hide the content as before.
+- Two surfaces of a container join through a thinner neck, whose rim is as wide as elsewhere and which shows no crease.
+- The minimized bar and its accessory are 48 dp tall, the accessory 8 dp above the resting bar and 14 dp from the minimized circle.
+- The actions of a swiped row share one width and a regular weight, and the row's end is a half circle.
+- `quvenGlassInk` adds half the light of what lies under a glyph and none of its hue.
+- A badge is 18.3 dp tall and starts at the same place over its symbol whatever it says.
+
 ## [4.1.7] - 2026-12-30
 
 ### Added

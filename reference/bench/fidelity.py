@@ -25,7 +25,9 @@ REACH = 2
 SCALE = 3
 MARGIN = 14
 SCREEN = (420, 912)
-OWN_PAGE = {'fields', 'wheel', 'calendar', 'list'}
+OWN_PAGE = {'fields', 'wheel', 'calendar', 'list', 'swiped'}
+# How far the picture of a scene that scrolls it stands up, in points.
+SCROLLED = {'edges-soft': 78, 'edges-hard': 78, 'folded': 475 / 3}
 
 GLASS = {
     'disc 36': (24, 90, 36, 36), 'disc 51': (84, 82, 51, 51), 'disc 70': (159, 73, 70, 70), 'disc 100': (253, 58, 100, 100),
@@ -58,7 +60,16 @@ SCENES = {
     'calendar': {'calendar': (36, 96, 348, 380)},
     'tabs': {'tab bar': (16, 824, 388, 60)},
     'bars': {'back': (8, 60, 64, 60), 'title': (150, 60, 90, 60), 'group': (240, 60, 180, 60)},
-    'list': {'rows': (0, 60, 420, 800)},
+    'list': {'rows': (0, 60, 420, 800)}, 'swiped': {'swiped row': (0, 178, 420, 34)},
+    'joins': {
+        'joined, 2 apart': (24, 90, 142, 70), 'joined, 10 apart': (230, 90, 150, 70), 'joined, 14 over': (24, 200, 126, 70),
+        '16 apart': (230, 200, 156, 70), 'joined capsule': (24, 320, 260, 54), 'joined in a column': (310, 310, 90, 140),
+    },
+    'edges-soft': {'soft edge, top': (0, 0, 420, 108), 'soft edge, foot': (0, 800, 420, 112)},
+    'edges-hard': {'hard edge, top': (0, 0, 420, 110), 'hard edge, foot': (0, 838, 420, 74)},
+    'footgroups': {'three at the foot': (28, 836, 159, 48), 'two at the foot': (227, 836, 106, 48), 'one at the foot': (344, 836, 48, 48)},
+    'badges': {'bar with badges': (16, 824, 388, 60)}, 'folding': {'bar accessory': (21, 773, 378, 48), 'bar under it': (16, 824, 388, 60)},
+    'folded': {'folded tabs': (28, 836, 48, 48), 'accessory beside': (90, 836, 302, 48)},
     'menu': {'menu': (24, 90, 262, 142)}, 'options': {'options menu': (144, 90, 256, 352)}, 'timer': {'timer menu': (24, 308, 262, 188)},
     'rising': {'rising menu': (24, 710, 262, 142)}, 'grouped': {'menu of a toolbar group': (144, 60, 272, 202)}, 'nested': {'menu with a submenu': (146, 392, 254, 102)}, 'submenu-hanging-second': {'submenu hanging, second row': (24, 90, 262, 182)},
     'submenu-hanging-last': {'submenu hanging, last row': (146, 90, 256, 272)}, 'submenu-rising-second': {'submenu rising, second row': (24, 654, 262, 202)},
@@ -68,15 +79,22 @@ SCENES = {
 }
 
 
-def load(path):
-    """Opens a capture in sRGB, whatever profile it carries, as shares of full light."""
+def load(path, above=0):
+    """Opens the screen of a capture under its first points, in sRGB whatever profile it carries, as shares of full light."""
     image = Image.open(path)
     profile = image.info.get('icc_profile')
     image = image.convert('RGB')
     if profile:
         image = ImageCms.profileToProfile(image, ImageCms.ImageCmsProfile(io.BytesIO(profile)), ImageCms.createProfile('sRGB'), outputMode='RGB')
     width, height = (side * SCALE for side in SCREEN)
-    return np.asarray(image.crop((0, 0, width, height)), np.float32) / 255
+    top = round(above * SCALE)
+    return np.asarray(image.crop((0, top, width, top + height)), np.float32) / 255
+
+
+def page(folder, scene, backdrop, box):
+    """Gives the bare picture a scene stands over in a box, black for a scene with a page of its own."""
+    picture = load(folder / 'backdrops' / f'{backdrop}.png', SCROLLED.get(scene, 0))[box]
+    return np.zeros_like(picture) if scene in OWN_PAGE else picture
 
 
 def nearest(one, two):
@@ -103,7 +121,7 @@ def score(job):
     scene, backdrop = name.rsplit('-', 1)
     box = np.s_[max(0, y - MARGIN) * SCALE:min(SCREEN[1], y + height + MARGIN) * SCALE, max(0, x - MARGIN) * SCALE:min(SCREEN[0], x + width + MARGIN) * SCALE]
     android = load(folder / 'android' / f'{name}.png')[box]
-    bare = np.zeros_like(android) if scene in OWN_PAGE else load(folder / 'backdrops' / f'{backdrop}.png')[box]
+    bare = page(folder, scene, backdrop, box)
     moments = sorted((folder / 'ios').glob('wait-*.png')) if widget == 'wait' else [folder / 'ios' / f'{name}.png']
     return name, widget, max(fidelity(load(moment)[box], android, bare) for moment in moments)
 
