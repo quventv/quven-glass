@@ -153,7 +153,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 | Menus | `QuvenGlassMenuBox`, `QuvenGlassDropdown`, `QuvenGlassSubmenu` | Grow out of their button; keyboard and remote focus handled |
 | Context menu | `QuvenGlassContextMenuBox` | A long press lifts the card over a dimmed screen |
 | Popover | `QuvenGlassPopover` | Any panel, pointing at its control |
-| Text menu | `ProvideQuvenGlassTextToolbar` | The text selection actions on glass, paged on phones and expandable on tablets |
+| Text menu | `ProvideQuvenGlassTextToolbar` | The text selection actions on glass, with a chevron that opens them all in one menu |
 | Sheet | `QuvenGlassSheet` | Half and full height; a floating card on tablets |
 | Alert | `QuvenGlassAlert` | Two actions side by side, more stacked |
 | Morph | `QuvenGlassMorph` | Your own panel growing out of a control |

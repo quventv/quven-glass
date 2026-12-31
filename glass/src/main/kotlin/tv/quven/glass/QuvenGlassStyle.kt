@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
  * dark appearance never does since iOS 27.
  * @property tint The colour laid over the toned backdrop, by its alpha; [tinted] sets it at the material's own strength.
  * @property tintStrength How much of a tint [tinted] lays over the glass, from 0 to 1.
+ * @property tintFollows How far a tint follows the light about it, from 0, a flat fill, to 1, as Apple's tinted glass does.
  * @property brighten The share of white added to everything the glass shows, as clear glass lightens what it stands over.
  * @property thinFrost The blur of the backdrop under a surface whose shorter side is no longer than [thinSize].
  * @property backdropScale The resolution the backdrop is recorded and blurred at, as a share of the screen's, from 0.25
@@ -92,6 +93,8 @@ import androidx.compose.ui.unit.dp
  * @property touchGlow How much brighter interactive glass shows its own colours under the finger, at its middle, as a
  * factor; 0 for glass whose colours do not brighten where it is touched.
  * @property touchSaturation The saturation of the colours [touchGlow] brightens, 1 leaving it unchanged.
+ * @property touchSpares How much less a light colour takes of the light under the finger, by its luminance, from 0 to 1.
+ * @property touchDeepens How much deeper in its own colour the whole of a long piece turns as it lights, for the light it gains everywhere.
  * @property touchPassesThrough Whether a press on glass that lights under the finger also reaches what lies under it, as
  * on Apple's interactive glass holding no controls of its own; `false` keeps the press for what stands on the glass.
  * @property thickFrost The blur under a surface whose shorter side is [thickFrostSize]; between [thinSize] and it the
@@ -134,6 +137,7 @@ public data class QuvenGlassStyle(
     val adaptation: QuvenGlassAdaptation? = null,
     val tint: Color = Color.Transparent,
     val tintStrength: Float = 1f,
+    val tintFollows: Float = 1f,
     val brighten: Float = 0f,
     val thinFrost: QuvenGlassFrost = GlassOpacityLevels[1].thinFrost,
     val backdropScale: Float = 0.5f,
@@ -181,6 +185,8 @@ public data class QuvenGlassStyle(
     val rim: QuvenGlassRim = QuvenGlassRim.Frosted,
     val rimShade: Float = 0f,
     val pressLight: Float = 0.05f,
+    val touchSpares: Float = 0f,
+    val touchDeepens: Float = 0f,
 ) {
 
     /**
@@ -288,7 +294,13 @@ public data class QuvenGlassStyle(
                 tint = tint.copy(alpha = 1f),
                 pressGrowth = 0f,
                 pressExpansion = ButtonPressExpansion,
-                pressTintGlow = ButtonTintGlow,
+                pressLight = 0f,
+                touchGlow = TintTouchGlow,
+                touchSaturation = TintTouchSaturation,
+                touchLight = TintTouchLight,
+                touchLightSpread = TintTouchSpread,
+                touchSpares = TintTouchSpares,
+                touchDeepens = TintTouchDeepens,
             )
         } else {
             litByTouch().copy(pressGrowth = 0f, pressExpansion = ButtonPressExpansion)
@@ -329,7 +341,7 @@ public data class QuvenGlassStyle(
      *
      * @return The interactive material.
      */
-    public fun interactive(): QuvenGlassStyle = litByTouch().copy(touchPassesThrough = true)
+    public fun interactive(): QuvenGlassStyle = forButtons().copy(touchPassesThrough = true)
 
     private fun litByTouch(): QuvenGlassStyle =
         copy(touchGlow = TouchGlow, touchSaturation = TouchSaturation, touchLight = TouchLightAdded, touchLightSpread = TouchSpread, pressLight = 0f)
@@ -409,12 +421,20 @@ public data class QuvenGlassStyle(
         private const val TouchSaturation = 1.664f
         private const val TouchLightAdded = 0.129f
         private val TouchSpread = 59.dp
+
+        // Read the same way on prominent buttons of six tints, within 3 levels on average: a light tint takes less of the light than a dark one, and a
+        // long button turns deeper in its own colour all over.
+        private const val TintTouchGlow = 1.588f
+        private const val TintTouchSaturation = 1.826f
+        private const val TintTouchLight = 0.148f
+        private val TintTouchSpread = 55.dp
+        private const val TintTouchSpares = 0.789f
+        private const val TintTouchDeepens = 4f
         private val ToolbarTouchSpread = 43.dp
         private val BarItemPressExpansion = 9.dp
         // Measured on the system's tab bar on an iPhone with iOS 27: it grows from 379.3 pt to 393.3 under the finger.
         private val TrackPressExpansion = 14.dp
         private const val MenuPressGlow = 3.6f
-        private const val ButtonTintGlow = 1.15f
         private val ButtonPressExpansion = 16.dp
         private const val MenuRimGlow = 1.7f
 

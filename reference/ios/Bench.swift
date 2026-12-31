@@ -23,6 +23,8 @@ enum Bench {
     static let advances = environment["GLASS_ADVANCE"] != nil
     /// How fast the picture scrolls, in points a second, or 0 for a still one.
     static let sweep = CGFloat(Double(environment["GLASS_SWEEP"] ?? "") ?? 0)
+    /// The tints of the scene that shows some, each as six digits, separated by commas.
+    static let tints = (environment["GLASS_TINTS"] ?? "0A64E8,C83228,28A046,808080,C8A000,301840").split(separator: ",").compactMap { UInt32($0, radix: 16) }.map { $0 | 0xFF00_0000 }
 }
 
 /// Inter in every weight, for the bench's words and, in place of the system's face, for the words of the system's own controls,
@@ -750,10 +752,10 @@ struct BenchInteractivePiece: View {
     }
 }
 
-/// Prominent buttons of six tints, short and long: what a finger makes of the tint.
+/// Prominent buttons of the bench's tints, short and long: what the ground and a finger make of each.
 struct BenchTints: View {
     var body: some View {
-        ForEach(Array([UInt32(0xFF0A_64E8), 0xFFC8_3228, 0xFF28_A046, 0xFF80_8080, 0xFFC8_A000, 0xFF30_1840].enumerated()), id: \.offset) { row, tint in
+        ForEach(Array(Bench.tints.enumerated()), id: \.offset) { row, tint in
             Button {} label: { Text("Go").inter(17).frame(width: 50) }.buttonStyle(.glassProminent).controlSize(.large).tint(Color(argb: tint))
                 .at(20, 90 + CGFloat(row) * 110)
             Button {} label: { Text("Go").inter(17).frame(width: 150) }.buttonStyle(.glassProminent).controlSize(.large).tint(Color(argb: tint))

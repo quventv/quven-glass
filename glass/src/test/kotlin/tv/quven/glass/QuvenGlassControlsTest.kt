@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,7 +33,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -217,17 +218,43 @@ class QuvenGlassControlsTest {
     }
 
     @Test
-    fun aPageLetGoPastTheThreshold_isReadAgain() {
+    fun aPagePulledPastTheThreshold_isReadAtOnce_andOnceAPull_whileItStaysUnderTheFinger() {
         var readings = 0
-        compose.setContent {
-            QuvenGlassPullToRefresh(false, { readings++ }, "Reading", Modifier.testTag("pull")) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { Box(Modifier.fillMaxWidth().height(60.dp)) }
-            }
-        }
+        val reading = renderPull { readings++ }
 
-        compose.onNodeWithTag("pull").performTouchInput { swipeDown() }
+        compose.onNodeWithTag("pull").performTouchInput {
+            down(topCenter)
+            moveBy(Offset(0f, 300.dp.toPx()))
+        }
+        compose.runOnIdle { assertEquals("a pull short of the threshold asks for nothing", 0, readings) }
+        compose.onNodeWithTag("pull").performTouchInput { repeat(3) { moveBy(Offset(0f, 40.dp.toPx())) } }
 
         compose.runOnIdle { assertEquals(1, readings) }
+        val held = pulledPage()
+        assertTrue("the page stays under the finger while it is read: $held", held > 181.5f)
+
+        compose.onNodeWithTag("pull").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals("let go, it rests under its reading", 60f, pulledPage(), 1f)
+        compose.runOnIdle { reading.value = false }
+        compose.waitForIdle()
+        assertEquals(0f, pulledPage(), 1f)
+        assertEquals(1, readings)
+    }
+
+    @Test
+    fun aPagePushedBackUpWhileItIsRead_stillRestsUnderItsReading_onceLetGo() {
+        renderPull()
+
+        compose.onNodeWithTag("pull").performTouchInput {
+            down(topCenter)
+            repeat(5) { moveBy(Offset(0f, 90.dp.toPx())) }
+            repeat(5) { moveBy(Offset(0f, -90.dp.toPx())) }
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(60f, pulledPage(), 1f)
     }
 
     @Test
@@ -239,14 +266,18 @@ class QuvenGlassControlsTest {
 
     @Test
     fun aPull_brightensTheTopSpokeFirst_andTheOthersRoundTheWheel() {
-        assertEquals(List(SpokeCount) { 0f }, List(SpokeCount) { pulledSpokeLight(0.2f, it) })
-        assertEquals(2, List(SpokeCount) { pulledSpokeLight(0.65f, it) }.count { it > 0f })
-        assertEquals(4, List(SpokeCount) { pulledSpokeLight(0.89f, it) }.count { it > 0f })
+        val levels = { distance: Float -> List(SpokeCount) { (pulledSpokeLight(distance / 181.5f, it) * 165).roundToInt() } }
 
-        val asked = List(SpokeCount) { pulledSpokeLight(1f, it) }
-        assertEquals(7, asked.count { it > 0f })
-        assertEquals(asked.sortedDescending(), asked)
-        assertEquals(StrongestSpoke, pulledSpokeLight(1.2f, 0), 0f)
+        assertLevels(listOf(112, 89, 67, 44, 22, 0, 0, 0), levels(131.6f))
+        assertLevels(listOf(134, 126, 118, 111, 103, 96, 88, 81), levels(157.3f))
+        assertLevels(List(SpokeCount) { 140 }, levels(181.5f))
+    }
+
+    @Test
+    fun theWheelOfAPulledPage_leadsWithOneSpoke_andEveryOneBehindItIsAStepFainter() {
+        val lights = List(SpokeCount) { (turningSpokeLight(lead = 2.9f, spoke = it) * 165).roundToInt() }
+
+        assertLevels(listOf(64, 74, 85, 13, 23, 33, 44, 54), lights)
     }
 
     @Test
@@ -295,4 +326,21 @@ class QuvenGlassControlsTest {
 
         compose.runOnIdle { assertEquals(1, dismissals) }
     }
+    // A page that is read from the ask until the state returned is turned off.
+    private fun renderPull(onAsk: () -> Unit = {}): MutableState<Boolean> {
+        val reading = mutableStateOf(false)
+        compose.setContent {
+            QuvenGlassPullToRefresh(reading.value, { onAsk(); reading.value = true }, "Reading", Modifier.testTag("pull")) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { Box(Modifier.fillMaxWidth().height(60.dp).testTag("page")) }
+            }
+        }
+        return reading
+    }
+
+    private fun pulledPage(): Float = compose.onNodeWithTag("page").getUnclippedBoundsInRoot().top.value
+
+    // Within two levels of the iPhone's own.
+    private fun assertLevels(expected: List<Int>, levels: List<Int>) =
+        expected.zip(levels).forEachIndexed { spoke, (wanted, level) -> assertEquals("spoke $spoke of $levels", wanted.toFloat(), level.toFloat(), 2f) }
+
 }

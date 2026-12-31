@@ -2,6 +2,26 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.10] - 2026-12-31
+
+### Added
+- `tintFollows` of a style sets how far a tint follows the light about it, from 0, a flat fill, `touchSpares` how much less of a press's light a light colour takes, and `touchDeepens` how much deeper a long piece turns in its own colour.
+- `paletteHeight`, `paletteIconCentre` and `paletteLabelCentre` of a menu's metrics place a row of actions side by side.
+
+### Changed
+- The menu of a text selection is the one of iOS 27 on a phone: one capsule, and a chevron that opens every action in a menu, in place of pages.
+- Interactive glass grows under a finger, the less the thicker it is, and its light follows its thickness.
+- A prominent button lights about the finger in its own colour.
+- A pull asks for its reading once, as the page passes 181.5 dp with the finger still down, no longer when it is let go past 140. All the spokes are alike there, and the wheel takes half a turn as it begins.
+
+### Fixed
+- A tint follows the blurred light about it and gains a part of its own luminance: a dark tint stays dark over a bright page, and no text shows through. An exact grey lets the page through, as the system's does.
+- The rim of a held lens is as bright as that of any glass, no longer brighter by two thirds.
+- A held lens parts the colours of its whole bend, so lines along its edge are soft as on an iPhone, and a larger lens gathers a little more.
+- The line at the edge of regular glass mirrors a wider strip of the page, 3.5 to 19 dp outside it, so it is no longer lost over white beside black.
+- The options of a segmented track each stand on the pixel nearest their place. A gap of a fraction of a pixel added up along the row, up to half a dp away from the pill.
+- A button up to 118 dp long lights as a control, no longer up to 108.
+
 ## [4.1.9] - 2026-12-31
 
 ### Added

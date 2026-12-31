@@ -11,7 +11,7 @@ class PressShineTest {
 
     @Test
     fun aControl_shinesWhole_aboutTheFingerAlone() {
-        listOf(DpSize(56.dp, 56.dp), DpSize(102.dp, 51.dp), DpSize(101.dp, 44.dp)).forEach { size ->
+        listOf(DpSize(56.dp, 56.dp), DpSize(113.dp, 51.dp), DpSize(101.dp, 44.dp)).forEach { size ->
             assertShine(PressShine(saturation = 2.51f, gain = 1.11f, light = 0.129f, everywhere = 0f), glass.shineOn(size))
             assertEquals(glass.touchLightSpread, glass.shineReachOn(size))
         }
@@ -19,7 +19,7 @@ class PressShineTest {
 
     @Test
     fun aLongerPiece_shinesAsATabBar_andALittleEverywhere() {
-        listOf(DpSize(114.dp, 51.dp), DpSize(379.dp, 62.dp)).forEach { size ->
+        listOf(DpSize(125.dp, 51.dp), DpSize(379.dp, 62.dp)).forEach { size ->
             assertShine(PressShine(saturation = 0.527f, gain = 0.312f, light = 0f, everywhere = 0.05f), glass.shineOn(size))
             assertEquals(53f, glass.shineReachOn(size).value, 0.5f)
         }
@@ -29,8 +29,18 @@ class PressShineTest {
     fun aPanel_shinesFainterStill_andFurther_andNowhereElse() {
         val panel = DpSize(340.dp, 160.dp)
 
-        assertShine(PressShine(saturation = 0.395f, gain = 0.234f, light = 0f, everywhere = 0f), glass.shineOn(panel))
-        assertEquals(92f, glass.shineReachOn(panel).value, 0.5f)
+        assertShine(PressShine(saturation = 0.326f, gain = 0.25f, light = 0f, everywhere = 0f), glass.shineOn(panel))
+        assertEquals(93f, glass.shineReachOn(panel).value, 0.5f)
+        assertEquals("however much thicker", glass.shineOn(panel), glass.shineOn(DpSize(380.dp, 260.dp)))
+    }
+
+    @Test
+    fun aPieceBetweenTwoReadings_shinesAndGrowsBetweenThem() {
+        val (slab, between, panel) = listOf(100, 130, 160).map { DpSize(240.dp, it.dp) }
+
+        assertShine(PressShine(saturation = 0.64f, gain = 0.25f, light = 0.054f, everywhere = 0f), glass.shineOn(slab))
+        assertEquals((glass.shineOn(slab).saturation + glass.shineOn(panel).saturation) / 2f, glass.shineOn(between).saturation, 0.001f)
+        assertEquals((glass.pressExpansionOn(slab) + glass.pressExpansionOn(panel)).value / 2f, glass.pressExpansionOn(between).value, 0.01f)
     }
 
     @Test
@@ -38,6 +48,14 @@ class PressShineTest {
         val white = QuvenGlassStyle.Standard.copy(touchLight = 0.5f)
 
         assertShine(PressShine(saturation = 0f, gain = 0f, light = 0.5f, everywhere = 0f), white.shineOn(DpSize(44.dp, 44.dp)))
+    }
+
+    @Test
+    fun glassGrowsAsFarAsAButton_andAPanelLess() {
+        val grown = listOf(DpSize(56.dp, 56.dp), DpSize(361.dp, 51.dp), DpSize(340.dp, 160.dp)).map { glass.pressExpansionOn(it) }
+
+        assertEquals(listOf(glass.pressExpansion, glass.pressExpansion), grown.dropLast(1))
+        assertEquals(5f, grown.last().value, 0.3f)
     }
 
     private fun assertShine(expected: PressShine, shine: PressShine) {

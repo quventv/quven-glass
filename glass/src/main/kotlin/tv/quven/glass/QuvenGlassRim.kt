@@ -25,7 +25,7 @@ public data class QuvenGlassRim(
     val rings: Float = 0f,
 ) {
     public companion object {
-        /** Gets the rim of frosted glass, which mirrors what lies 4 to 17 dp outside it, measured on an iPhone with iOS 27. */
+        /** Gets the rim of frosted glass, which mirrors what lies 3.5 to 19 dp outside it, measured on an iPhone with iOS 27. */
         public val Frosted: QuvenGlassRim = QuvenGlassRim(mirrors = 1f, vivid = 2.07f, spares = 0f, bites = 0.7f)
 
         /** Gets the rim of clear glass, which heightens what the glass bends, measured on an iPhone with iOS 27. */

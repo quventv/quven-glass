@@ -12,8 +12,9 @@ import androidx.compose.ui.util.lerp
  * @property gain The share added of its luminance.
  * @property light The light added about the finger, from 0 to 1.
  * @property everywhere The light added over the whole surface, from 0 to 1.
+ * @property spares How much less of the shine a light colour takes, by its luminance, from 0 to 1.
  */
-internal data class PressShine(val saturation: Float, val gain: Float, val light: Float, val everywhere: Float) {
+internal data class PressShine(val saturation: Float, val gain: Float, val light: Float, val everywhere: Float, val spares: Float = 0f) {
 
     /**
      * Returns a part of this shine.
@@ -21,7 +22,7 @@ internal data class PressShine(val saturation: Float, val gain: Float, val light
      * @param share The part, from 0 to 1.
      * @return The shine.
      */
-    operator fun times(share: Float): PressShine = PressShine(saturation * share, gain * share, light * share, everywhere * share)
+    operator fun times(share: Float): PressShine = copy(saturation = saturation * share, gain = gain * share, light = light * share, everywhere = everywhere * share)
 
     companion object {
         /** Gets the shine of glass no press lights. */
@@ -31,9 +32,7 @@ internal data class PressShine(val saturation: Float, val gain: Float, val light
 
 /**
  * Returns how glass of this material shines under a press, by its size. A piece no longer than a control takes the whole of the material's light;
- * a longer one takes less of it and gains a little everywhere, as a tab bar does; a panel takes less still. Read on an iPhone with iOS 27: on
- * thirteen buttons, five pieces of interactive glass, a toolbar's group and a tab bar, over up to ten flat colours, within 2 levels of 255 on
- * the controls and the bar.
+ * a longer one takes less of it, by its thickness, and a bar gains a little everywhere.
  *
  * @param size The glass's size.
  * @return The shine.
@@ -42,9 +41,8 @@ internal fun QuvenGlassStyle.shineOn(size: DpSize): PressShine {
     // A material whose colours do not brighten only adds its light.
     val colour = if (touchGlow > 0f) touchGlow * touchSaturation - 1f else 0f
     val luminance = if (touchGlow > 0f) touchGlow - 1f else 0f
-    if (!size.isLong) return PressShine(colour, luminance, touchLight, everywhere = 0f)
-    val panel = size.panelShare
-    return PressShine(colour * LongSaturation, luminance * LongGain, light = 0f, everywhere = LongEverywhere * (1f - panel)) * lerp(1f, PanelShine, panel)
+    val shares = size.pressShares
+    return PressShine(colour * shares.saturation, luminance * shares.gain, touchLight * shares.light, shares.everywhere, touchSpares)
 }
 
 /**
@@ -53,23 +51,75 @@ internal fun QuvenGlassStyle.shineOn(size: DpSize): PressShine {
  * @param size The glass's size.
  * @return The distance.
  */
-internal fun QuvenGlassStyle.shineReachOn(size: DpSize): Dp =
-    touchLightSpread * (if (size.isLong) lerp(LongReach, PanelReach, size.panelShare) else 1f)
+internal fun QuvenGlassStyle.shineReachOn(size: DpSize): Dp = touchLightSpread * size.pressShares.reach
 
-private val DpSize.isLong: Boolean get() = maxOf(width, height) > ControlLength
+/**
+ * Returns how far the longer side of glass of this material grows under a press, by its size: as far as the material asks up to the thickness of
+ * a bar, and less on a thicker piece.
+ *
+ * @param size The glass's size.
+ * @return The distance.
+ */
+internal fun QuvenGlassStyle.pressExpansionOn(size: DpSize): Dp = pressExpansion * PressShares.ofLong(size.thickness).growth
 
-private val DpSize.panelShare: Float get() = smoothstep(BarThickness.value, PanelThickness.value, minOf(width, height).value)
+private val DpSize.thickness: Dp get() = minOf(width, height)
 
-/** The length up to which glass lights as a control: a button 102 long does, one 114 long no longer. */
-private val ControlLength = 108.dp
+private val DpSize.pressShares: PressShares get() = if (maxOf(width, height) > ControlLength) PressShares.ofLong(thickness) else PressShares.Control
 
-// The shorter side of glass that lights as a bar, and of glass that lights as a panel.
-private val BarThickness = 62.dp
-private val PanelThickness = 110.dp
+/** The length up to which glass lights as a control: a button 113 long does, one 125 long no longer. */
+private val ControlLength = 118.dp
 
-private const val LongSaturation = 0.21f
-private const val LongGain = 0.281f
-private const val LongEverywhere = 0.05f
-private const val LongReach = 0.9f
-private const val PanelShine = 0.75f
-private const val PanelReach = 1.56f
+/**
+ * What a press makes of a piece of glass, as shares of what its material asks for a control.
+ *
+ * @property thickness The shorter side of the piece.
+ * @property saturation The share of what the light adds to the colours.
+ * @property gain The share of what it adds to their luminance.
+ * @property light The share of the light of its own.
+ * @property everywhere The light added over the whole surface, from 0 to 1.
+ * @property reach The share of how far the light goes.
+ * @property growth The share of how far the piece grows.
+ */
+private data class PressShares(
+    val thickness: Dp,
+    val saturation: Float = 1f,
+    val gain: Float = 1f,
+    val light: Float = 1f,
+    val everywhere: Float = 0f,
+    val reach: Float = 1f,
+    val growth: Float = 1f,
+) {
+    companion object {
+        /** Gets what a press makes of a control. */
+        val Control: PressShares = PressShares(thickness = 0.dp)
+
+        // Read on an iPhone with iOS 27: thirteen buttons, a toolbar's group and a tab bar, then interactive glass 100, 130, 160 and 260 thick.
+        private val Readings = listOf(
+            PressShares(62.dp, saturation = 0.21f, gain = 0.281f, light = 0f, everywhere = 0.05f, reach = 0.9f),
+            PressShares(100.dp, saturation = 0.255f, gain = 0.225f, light = 0.42f, reach = 1.8f, growth = 0.65f),
+            PressShares(160.dp, saturation = 0.13f, gain = 0.225f, light = 0f, reach = 1.58f, growth = 0.3f),
+        )
+
+        /**
+         * Returns what a press makes of a long piece, between the two readings nearest its thickness.
+         *
+         * @param thickness The shorter side of the piece.
+         * @return The shares.
+         */
+        fun ofLong(thickness: Dp): PressShares {
+            val thicker = Readings.firstOrNull { it.thickness >= thickness } ?: return Readings.last()
+            val thinner = Readings.lastOrNull { it.thickness < thickness } ?: return thicker
+            val way = (thickness - thinner.thickness) / (thicker.thickness - thinner.thickness)
+            fun between(share: (PressShares) -> Float): Float = lerp(share(thinner), share(thicker), way)
+            return PressShares(
+                thickness,
+                between(PressShares::saturation),
+                between(PressShares::gain),
+                between(PressShares::light),
+                between(PressShares::everywhere),
+                between(PressShares::reach),
+                between(PressShares::growth),
+            )
+        }
+    }
+}

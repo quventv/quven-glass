@@ -50,10 +50,10 @@ internal object BenchTabs {
     val Entries = listOf(BenchTab("Home", "home"), BenchTab("Films", "play"), BenchTab("Saved", "heart"), BenchTab("More", "more"))
 
     /** The size of a tab's face. */
-    val Face = DpSize(102.dp, 54.dp)
+    val Face = DpSize(102.4.dp, 54.dp)
 
     /** The room between two faces, which overlap. */
-    val Gap = (-12.8).dp
+    val Gap = (-13.2).dp
 
     /** The room between the faces and the bar's edge. */
     val Inset = 4.dp

@@ -49,8 +49,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.size
 import androidx.compose.ui.unit.sp
 import tv.quven.glass.LocalQuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassActivityIndicator
@@ -117,6 +119,8 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "context" to { BenchContext() },
     "dialogs" to { BenchDialogs() },
     "presses" to { BenchPresses() },
+    "interactive" to { BenchInteractive() },
+    "tints" to { BenchTints() },
     "tabs" to { BenchTabBar() },
     "bars" to { BenchBars() },
     "list" to { BenchList() },
@@ -413,6 +417,24 @@ private fun BenchPresses() {
     Box(Modifier.offset(40.dp, 380.dp).width(340.dp)) { QuvenGlassSlider(level, { level = it }) }
     BenchSegments(segment, { segment = it }, Modifier.at(40, 452), 340.dp)
     Glass(QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(28.dp), DpSize(340.dp, 160.dp), 40, 560)
+}
+
+// Interactive glass of five sizes.
+@Composable
+private fun BenchInteractive() = listOf(
+    DpRect(40.dp, 100.dp, 140.dp, 160.dp),
+    DpRect(180.dp, 100.dp, 340.dp, 200.dp),
+    DpRect(40.dp, 230.dp, 280.dp, 360.dp),
+    DpRect(40.dp, 390.dp, 380.dp, 550.dp),
+    DpRect(20.dp, 580.dp, 400.dp, 840.dp),
+).forEach { piece -> Glass(QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(28.dp), piece.size, piece.left.value.toInt(), piece.top.value.toInt()) }
+
+// Prominent buttons of six tints, short and long.
+@Composable
+private fun BenchTints() = listOf(0xFF0A64E8, 0xFFC83228, 0xFF28A046, 0xFF808080, 0xFFC8A000, 0xFF301840).forEachIndexed { row, tint ->
+    listOf(20 to 90.7.dp, 180 to 190.7.dp).forEach { (x, width) ->
+        QuvenGlassButton({}, "Go", Modifier.at(x, 90 + row * 110).width(width), size = QuvenGlassButtonSize.Large, tint = Color(tint), textStyle = BenchText)
+    }
 }
 
 @Composable

@@ -170,7 +170,7 @@ internal fun lensAbout(centre: Offset, rest: Size, growth: Size, lift: Float): R
 internal fun platterUnder(lift: Float): Float = 1f - lift.coerceIn(0f, 1f).pow(5)
 
 /** How much larger the lens is than the pill it lifts from, before the track grows it, as read on an iPhone with iOS 27. */
-private val LensGrowth = DpSize(16.7.dp, 16.2.dp)
+private val LensGrowth = DpSize(16.dp, 16.dp)
 
 /** How much larger the option a lens holds stands once lifted, as a share of its size: 1.2 times in all, with the track's own growth. */
 private const val LensMagnifies = 0.158f
@@ -180,7 +180,7 @@ private const val LensShown = 0.3f
 
 /** The glass of a tab bar's lens: it gathers what lies about it, parted into colours. */
 private val TabLensMaterial: QuvenGlassStyle = GlassLensThumb.LensMaterial.copy(
-    lens = GlassLensThumb.heldEdge(fold = 16.dp, gathers = true).copy(parting = 6.5.dp, partingWidth = 14.dp),
+    lens = GlassLensThumb.heldEdge(fold = 16.dp, gathers = true).copy(parting = 6.3.dp, partingWidth = 14.dp),
 )
 
 private fun DpSize.inPixels(density: Float): Size = Size(width.value * density, height.value * density)

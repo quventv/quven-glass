@@ -14,8 +14,7 @@ class QuvenGlassTouchLightTest {
 
         assertFalse(QuvenGlassStyle.Standard.followsFinger)
         assertTrue(interactive.followsFinger)
-        assertEquals(QuvenGlassStyle.Standard.forButtons().touchGlow, interactive.touchGlow, 0f)
-        assertTrue(interactive.touchPassesThrough)
+        assertEquals(QuvenGlassStyle.Standard.forButtons().copy(touchPassesThrough = true), interactive)
     }
 
     @Test

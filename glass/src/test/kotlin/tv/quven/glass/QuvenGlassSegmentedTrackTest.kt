@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -196,17 +197,27 @@ class QuvenGlassSegmentedTrackTest {
         assertEquals(Inset + Step, pill().left.value, 0.5f)
     }
 
-    private fun render(followsDrags: Boolean = false) {
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    fun anOption_standsOnThePixelNearestItsPlace_whereTheGapIsAFractionOfOne() {
+        render(options = 4, gap = (-12.8).dp)
+
+        val places = (0 until 4).map { compose.onNodeWithTag(option(it)).getUnclippedBoundsInRoot().left.value }
+
+        places.forEachIndexed { index, left -> assertEquals(Inset + index * (OptionWidth - 12.8f), left, HalfAPixel) }
+    }
+
+    private fun render(followsDrags: Boolean = false, options: Int = 3, gap: Dp = Gap.dp) {
         compose.setContent {
             Box(Modifier.size(400.dp)) {
                 val current = backdrop
                 if (current != null) Box(Modifier.fillMaxSize().quvenGlassSource(current))
                 QuvenGlassSegmentedTrack(
-                    options = listOf(0, 1, 2),
+                    options = List(options) { it },
                     held = held,
                     optionSize = DpSize(OptionWidth.dp, OptionHeight.dp),
                     modifier = Modifier.testTag(TrackTag),
-                    gap = Gap.dp,
+                    gap = gap,
                     inset = Inset.dp,
                     pillTag = PillTag,
                     backdrop = current,
@@ -227,6 +238,8 @@ class QuvenGlassSegmentedTrackTest {
     private fun option(index: Int) = "option-$index"
 
     private companion object {
+        // On a screen of three pixels to the dp.
+        const val HalfAPixel = 0.17f
         const val PillTag = "pill"
         const val TrackTag = "track"
         const val OptionWidth = 60f

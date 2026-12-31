@@ -8,46 +8,34 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QuvenGlassTextToolbarTest {
 
     @Test
-    fun actionsThatFit_standOnOnePage() {
-        assertEquals(listOf(0..2), editMenuPages(listOf(60, 60, 60), room = 300, arrow = 20, hairline = 1))
-    }
-
-    @Test
-    fun actionsTooWideForTheWindow_partIntoPages_eachLeavingRoomForItsArrows() {
-        val pages = editMenuPages(listOf(80, 80, 80, 80), room = 182, arrow = 20, hairline = 1)
-
-        assertEquals(listOf(0..1, 2..2, 3..3), pages)
-        assertEquals(listOf(0..0, 1..1, 2..2), editMenuPages(listOf(80, 80, 80), room = 170, arrow = 20, hairline = 1))
-    }
-
-    @Test
-    fun anActionWiderThanTheWindow_standsAloneOnItsPage() {
-        assertEquals(listOf(0..0, 1..1), editMenuPages(listOf(500, 50), room = 200, arrow = 20, hairline = 1))
-    }
-
-    @Test
-    fun onATablet_actionsThatFit_allStand_withNoChevron() {
+    fun actionsThatFit_allStand_withNoChevron() {
         assertEquals(3, editMenuFit(listOf(60, 60, 60), room = 182, more = 40, hairline = 1))
     }
 
     @Test
-    fun onATablet_actionsTooWide_leaveRoomForTheChevron_andTheFirstAlwaysStands() {
+    fun actionsTooWide_leaveRoomForTheChevron_andTheFirstAlwaysStands() {
         assertEquals(2, editMenuFit(listOf(80, 80, 80, 80), room = 201, more = 40, hairline = 1))
         assertEquals(1, editMenuFit(listOf(500, 50), room = 200, more = 40, hairline = 1))
+    }
+
+    @Test
+    fun aPhonesMenu_expandsIntoAPhonesMenu_andATabletsIntoATablets() {
+        assertSame(QuvenGlassMenuMetrics.Phone, EditMenuMetrics.Phone.expanded)
+        assertSame(QuvenGlassMenuMetrics.Tablet, EditMenuMetrics.Tablet.expanded)
     }
 
     @Test

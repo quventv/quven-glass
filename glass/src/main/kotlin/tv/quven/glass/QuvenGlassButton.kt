@@ -114,7 +114,7 @@ public fun QuvenGlassButton(
     val worn = if (enabled) tint else Color.Unspecified
     val glass = remember(style, tint, enabled) {
         val dressed = style.forButtons(worn)
-        if (!enabled && tint.isSpecified) dressed.copy(tint = SystemFills.Disabled) else dressed
+        if (!enabled && tint.isSpecified) dressed.copy(tint = SystemFills.Disabled, tintFollows = 0f) else dressed
     }
     GlassButton(onClick, modifier, shape, glass, worn.isSpecified, ink, lightInk, contentPadding, enabled, backdrop, reduceMotion, interactionSource, content = content)
 }

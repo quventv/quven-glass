@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.sp
  * @property previewLift How much larger a context menu lifts its control, as a share of its own size.
  * @property choiceWidening How much wider than [width] a menu holding a choice is.
  * @property trailingCentre The distance from the menu's end to the middle of a row's trailing glyph, such as the chevron of a submenu.
+ * @property paletteHeight The height of a row of actions side by side, each a glyph over its name.
+ * @property paletteIconCentre The distance from such a row's top to the middle of its glyphs.
+ * @property paletteLabelCentre The distance from such a row's top to the middle of its names.
  */
 @Immutable
 public data class QuvenGlassMenuMetrics(
@@ -62,6 +65,9 @@ public data class QuvenGlassMenuMetrics(
     val previewLift: Float = PreviewLift,
     val choiceWidening: Dp = 0.dp,
     val trailingCentre: Dp = sideInset + iconSize / 2,
+    val paletteHeight: Dp = 53.5.dp,
+    val paletteIconCentre: Dp = 18.dp,
+    val paletteLabelCentre: Dp = 38.dp,
 ) {
     public companion object {
         /** Gets the layout of a menu on a tablet, as iPadOS lays out its system menus. */
@@ -113,6 +119,9 @@ public data class QuvenGlassMenuMetrics(
             highlightInset = 14.dp,
             trailingCentre = 30.7.dp,
             previewLift = 1.133f,
+            paletteHeight = 77.dp,
+            paletteIconCentre = 28.3.dp,
+            paletteLabelCentre = 52.6.dp,
         )
 
         // Measured on the system's context menus: an iPhone and an iPad lift the card a tenth larger.

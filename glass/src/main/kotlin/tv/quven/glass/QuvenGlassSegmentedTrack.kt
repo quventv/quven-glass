@@ -4,9 +4,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +27,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -36,8 +35,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.filter
 
 /**
@@ -146,9 +148,20 @@ private fun <T> OptionRow(
     held: (index: Int) -> Boolean,
     option: @Composable (option: T, held: Boolean) -> Unit,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
-        options.forEachIndexed { index, item ->
-            Box(Modifier.size(optionSize)) { option(item, held(index)) }
+    Layout(
+        content = {
+            options.forEachIndexed { index, item ->
+                Box(Modifier.size(optionSize)) { option(item, held(index)) }
+            }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        // An option takes the pixel nearest its own place: gaps rounded one by one add up along the row, and the pill stands on exact ones.
+        val step = (optionSize.width + gap).toPx()
+        val placed = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val width = (step * (placed.size - 1)).roundToInt() + optionSize.width.roundToPx()
+        layout(constraints.constrainWidth(width), constraints.constrainHeight(optionSize.height.roundToPx())) {
+            placed.forEachIndexed { index, piece -> piece.placeRelative((step * index).roundToInt(), 0) }
         }
     }
 }

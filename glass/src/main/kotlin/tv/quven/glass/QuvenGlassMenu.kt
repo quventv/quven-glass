@@ -320,7 +320,7 @@ internal class PaletteAction(val label: String, val icon: Painter, val run: () -
 internal fun MenuPalette(actions: List<PaletteAction>, modifier: Modifier = Modifier) {
     val menu = LocalOpenMenu.current
     val metrics = menu.metrics
-    Row(modifier.fillMaxWidth().height(PaletteHeight).padding(horizontal = metrics.highlightInset)) {
+    Row(modifier.fillMaxWidth().height(metrics.paletteHeight).padding(horizontal = metrics.highlightInset)) {
         actions.forEach { action ->
             val presses = remember { MutableInteractionSource() }
             val pressed by presses.collectIsPressedAsState()
@@ -334,12 +334,12 @@ internal fun MenuPalette(actions: List<PaletteAction>, modifier: Modifier = Modi
                         menu.onChosen()
                     },
             ) {
-                Box(Modifier.align(Alignment.TopCenter).padding(top = PaletteIconCentre - metrics.iconSize / 2)) {
+                Box(Modifier.align(Alignment.TopCenter).padding(top = metrics.paletteIconCentre - metrics.iconSize / 2)) {
                     MenuGlyph(action.icon, menu.colors.label, Modifier.testTag(PaletteGlyphTag))
                 }
                 GlassWords(
                     action.label,
-                    Modifier.align(Alignment.TopCenter).padding(top = PaletteLabelCentre - PaletteLabelLine / 2),
+                    Modifier.align(Alignment.TopCenter).padding(top = metrics.paletteLabelCentre - PaletteLabelLine / 2),
                     style = menu.textStyle.merge(
                         TextStyle(
                             color = menu.colors.label,
@@ -678,9 +678,6 @@ private object FromTheFoot : Arrangement.Vertical {
 private val TrailingGap = 8.dp
 
 // Measured on the palette heading an expanded edit menu on an iPad.
-private val PaletteHeight = 53.5.dp
-private val PaletteIconCentre = 18.dp
-private val PaletteLabelCentre = 38.dp
 private val PaletteLabelSize = 12.sp
 private val PaletteLabelLine = 14.dp
 private val PaletteCorner = 12.dp

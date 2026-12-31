@@ -172,7 +172,10 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp)
         with(style.lens) { setFloatUniform(LiquidGlassUniform.LensLook.uniform, spreadWidth.value * dp, spread.value * dp, partingWidth.value * dp, parting.value * dp) }
         setFloatUniform(LiquidGlassUniform.RimDark.uniform, style.rimShade, style.rim.rings, style.rim.evens)
-        setColor(LiquidGlassUniform.Tint, style.tint)
+        with(GlassTint.of(style.tint, style.tintFollows)) {
+            setFloatUniform(LiquidGlassUniform.Tint.uniform, base[0], base[1], base[2], style.tint.alpha)
+            setFloatUniform(LiquidGlassUniform.TintLift.uniform, lift[0], lift[1], lift[2], through)
+        }
         setColor(LiquidGlassUniform.Platter, style.platter)
         setColor(LiquidGlassUniform.LightPlatter, style.lightPlatter)
         val pill = style.platterTone
@@ -191,6 +194,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.PressZoom.uniform, style.pressZoom)
         setFloatUniform(LiquidGlassUniform.PressBlur.uniform, style.pressBlur.value * dp)
         setFloatUniform(LiquidGlassUniform.PressBrighten.uniform, style.pressBrighten)
+        setFloatUniform(LiquidGlassUniform.TouchDeepens.uniform, style.touchDeepens)
     }
 
     // Writes a surface's own values from [at] in the arrays of four floats and at [index] in the others.
@@ -206,7 +210,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         states.put(at, surface.glow, surface.white, constants.light, form.wedge)
         with(surface.touch) {
             touches.put(at, this.at.x, this.at.y, sigma, shine.everywhere)
-            shines.put(at, shine.saturation, shine.gain, shine.light, 0f)
+            shines.put(at, shine.saturation, shine.gain, shine.light, shine.spares)
         }
         val pill = surface.pill ?: return
         pillRects.put(at, pill.rect.left, pill.rect.top, pill.rect.right, pill.rect.bottom)

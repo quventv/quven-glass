@@ -3,6 +3,8 @@ package tv.quven.glass
 import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -172,6 +174,7 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
     private val press = GlassPress()
     private val ownLight = FingerLight()
     private var finger: FingerNode? = null
+    private val passingPresses = MutableInteractionSource()
     private var fingerWatch: Job? = null
     private var watchedBackdrop: QuvenGlassBackdrop? = null
 
@@ -199,7 +202,7 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
         this.given = given
         if (before.backdrop !== given.backdrop) register()
         follow()
-        if (before.interactionSource != given.interactionSource || before.finger !== given.finger) followPresses()
+        if (before.interactionSource != given.interactionSource || before.finger !== given.finger || before.style.touchPassesThrough != style.touchPassesThrough) followPresses()
         followFinger()
         invalidateGlass()
     }
@@ -237,12 +240,21 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
         }
     }
 
-    // Lights where the finger the source sees falls within this surface, and lets the light die once it lifts or leaves.
+    // A finger the source sees within this surface presses it, though the touch belongs to what lies beneath, and carries the light with it.
     private suspend fun watchBackdropFinger(watched: QuvenGlassBackdrop) {
+        var press: PressInteraction.Press? = null
         snapshotFlow { watched.finger }.collect { at ->
             val own = coordinates?.takeIf { it.isAttached }
             val local = if (at != null && own != null) at - own.positionInRoot() else null
-            if (local != null && own != null && Rect(Offset.Zero, own.size.toSize()).contains(local)) fingerLight.gather(local) else fingerLight.fade()
+            val inside = local?.takeIf { own != null && Rect(Offset.Zero, own.size.toSize()).contains(it) }
+            val held = press
+            if (inside != null) {
+                fingerLight.gather(inside)
+                if (held == null) press = PressInteraction.Press(inside).also { passingPresses.emit(it) }
+            } else if (held != null) {
+                press = null
+                passingPresses.emit(PressInteraction.Release(held))
+            }
         }
     }
 
@@ -290,7 +302,7 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
         val springing = given.lift?.lift()?.takeIf { abs(it) > abs(press.value) } ?: press.value
         val lift = springing.coerceAtLeast(0f)
         val swell = springing * style.pressGrowth * min(size.width, size.height) / 2f
-        val grown = pressScale(springing, with(requireDensity()) { style.pressExpansion.toPx() }, max(size.width, size.height))
+        val grown = pressScale(springing, with(requireDensity()) { style.pressExpansionOn(size.toDpSize()).toPx() }, max(size.width, size.height))
         val pill = given.pill?.pill(size)?.translate(offset)
         val answered = isAnsweredByAPanel()
         val glow = if (answered) 0f else given.glow?.lift() ?: lift
@@ -357,8 +369,9 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
 
     private fun followPresses() {
         if (!isAttached) return
-        press.follow(coroutineScope, given.interactionSource) { held -> PressSprings(style.slideSpring()).spec(held, given.reduceMotion) }
-        fingerLight.follow(coroutineScope, given.interactionSource)
+        val source = if (style.touchPassesThrough) passingPresses else given.interactionSource
+        press.follow(coroutineScope, source) { held -> PressSprings(style.slideSpring()).spec(held, given.reduceMotion) }
+        fingerLight.follow(coroutineScope, source)
     }
 }
 

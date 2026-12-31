@@ -30,7 +30,7 @@ FAILED_AT_MOST = 20
 # The share of its pixels every widget is held to.
 AIM = 96
 SCREEN = (420, 912)
-OWN_PAGE = {'fields', 'wheel', 'calendar', 'list', 'swiped'}
+OWN_PAGE = {'fields', 'wheel', 'calendar', 'list', 'swiped', 'pulled'}
 # How far the picture of a scene that scrolls it stands up, in points.
 SCROLLED = {'edges-soft': 78, 'edges-hard': 78, 'folded': 475 / 3}
 
@@ -65,7 +65,7 @@ SCENES = {
     'calendar': {'calendar': (36, 96, 348, 380)},
     'tabs': {'tab bar': (16, 824, 388, 60)},
     'bars': {'back': (8, 60, 64, 60), 'title': (150, 60, 90, 60), 'group': (240, 60, 180, 60)},
-    'list': {'rows': (0, 60, 420, 800)}, 'swiped': {'swiped row': (0, 178, 420, 34)},
+    'list': {'rows': (0, 60, 420, 800)}, 'swiped': {'swiped row': (0, 178, 420, 34)}, 'pulled': {'pulled wheel': (180, 74, 60, 48)},
     'joins': {
         'joined, 2 apart': (24, 90, 142, 70), 'joined, 10 apart': (230, 90, 150, 70), 'joined, 14 over': (24, 200, 126, 70),
         '16 apart': (230, 200, 156, 70), 'joined capsule': (24, 320, 260, 54), 'joined in a column': (310, 310, 90, 140),
@@ -75,6 +75,9 @@ SCENES = {
     'held-tab': {'bar held': (13, 827, 394, 66), 'tab lens': (102, 823, 124, 74)}, 'held-switch': {'switch held': (31, 294, 60, 50)},
     'held-slider': {'slider held': (150, 376, 60, 50)}, 'held-segment': {'segments held': (30, 453, 354, 46)}, 'held-disc': {'disc held': (32, 92, 73, 73)},
     'held-button': {'button held': (171, 95, 103, 61)}, 'held-panel': {'interactive glass held': (40, 560, 340, 160)},
+    'held-w100': {'interactive 100 held': (40, 100, 100, 60)}, 'held-w160': {'interactive 160 held': (180, 100, 160, 100)},
+    'held-w240': {'interactive 240 held': (40, 230, 240, 130)}, 'held-w340': {'interactive 340 held': (40, 390, 340, 160)},
+    'held-w380': {'interactive 380 held': (20, 580, 380, 260)},
     'footgroups': {'three at the foot': (28, 836, 159, 48), 'two at the foot': (227, 836, 106, 48), 'one at the foot': (344, 836, 48, 48)},
     'badges': {'bar with badges': (16, 824, 388, 60)}, 'folding': {'bar accessory': (21, 773, 378, 48), 'bar under it': (16, 824, 388, 60)},
     'folded': {'folded tabs': (28, 836, 48, 48), 'accessory beside': (90, 836, 302, 48)},
@@ -85,6 +88,10 @@ SCENES = {
     'alert': {'alert': (44, 394, 332, 162)}, 'confirm': {'confirmation': (74, 154, 272, 192)}, 'popover': {'popover': (64, 314, 282, 162)},
     'context': {'context menu': (18, 184, 272, 412)}, 'context2': {'context menu above': (144, 374, 258, 452)}, 'sheet': {'sheet': (14, 434, 392, 452)},
 }
+
+# The prominent buttons a finger holds, by their tint, short and long.
+TINTS = ('blue', 'red', 'green', 'grey', 'yellow', 'violet')
+SCENES |= {f'held-{length}{row}': {f'{length} {tint} held': (x, 90 + row * 110, width, 51)} for length, x, width in (('short', 20, 91), ('long', 180, 191)) for row, tint in enumerate(TINTS)}
 
 
 def load(path, above=0):
