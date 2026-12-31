@@ -2,6 +2,18 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.19] - 2026-12-31
+
+### Added
+- `Modifier.quvenGlassLabel`, the white of the entries of a tab bar that are not chosen: with a third of the light of the glass under it, as on iOS 27.
+
+### Changed
+- `QuvenGlassSheet` on a phone has the measures of iOS 27: it rests a little lower and nearer the sides, the corners at its foot run along the screen's, and all it holds is drawn 4% smaller until it is drawn up to full height.
+- The content of a `QuvenGlassSheet` on a phone starts 24 dp below its top, as on a tablet. It started 16 dp below.
+
+### Fixed
+- A sheet over artwork of several colours no longer turns pale: it takes no light from what lies far about it.
+
 ## [4.1.18] - 2026-12-31
 
 ### Added
