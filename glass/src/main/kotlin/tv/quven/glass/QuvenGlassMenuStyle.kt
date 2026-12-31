@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.sp
  * @property dividerSpace The room above and below a divider.
  * @property labelSize The size of a row's name.
  * @property titleSize The size of a section's title.
- * @property highlightInset The room between the menu's sides and a held row's highlight, a capsule as tall as the row
- * less a sliver above and below.
+ * @property highlightInset The room between the menu's sides and a held row's highlight, a capsule as tall as the row less
+ * [highlightSliver] above and below.
  * @property previewLift How much larger a context menu lifts its control, as a share of its own size.
  * @property choiceWidening How much wider than [width] a menu holding a choice is.
  * @property trailingCentre The distance from the menu's end to the middle of a row's trailing glyph, such as the chevron of a submenu.
@@ -41,6 +41,10 @@ import androidx.compose.ui.unit.sp
  * @property paletteLabelCentre The distance from such a row's top to the middle of its names.
  * @property dividerHeight The height of a divider.
  * @property dividerBelowHead The room below the divider under a submenu's head.
+ * @property highlightSliver The room between a row's top and foot and its highlight.
+ * @property paletteInset The room between the menu's sides and a row of actions side by side.
+ * @property submenuForm How the menu an entry opens stands to this one.
+ * @property submenuWidening How much wider than [width] a menu holding such an entry is.
  */
 @Immutable
 public data class QuvenGlassMenuMetrics(
@@ -72,14 +76,22 @@ public data class QuvenGlassMenuMetrics(
     val paletteLabelCentre: Dp = 38.dp,
     val dividerHeight: Dp = 1.dp,
     val dividerBelowHead: Dp = dividerSpace,
+    val highlightSliver: Dp = 1.5.dp,
+    val paletteInset: Dp = highlightInset,
+    val submenuForm: QuvenGlassSubmenuForm = QuvenGlassSubmenuForm.OverRow,
+    val submenuWidening: Dp = 0.dp,
 ) {
+    /** Gets the distance from a menu's top to the middle of its first row. */
+    internal val firstRowCentre: Dp
+        get() = verticalInset + rowHeight / 2
+
     public companion object {
         /** Gets the layout of a menu on a tablet, as iPadOS lays out its system menus. */
         public val Tablet: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics(
-            width = 223.dp,
+            width = 224.dp,
             maxWidth = 320.dp,
             cornerRadius = 25.dp,
-            verticalInset = 6.dp,
+            verticalInset = 8.dp,
             rowHeight = 38.dp,
             titleAbove = 14.5.dp,
             titleBelow = 13.5.dp,
@@ -95,8 +107,12 @@ public data class QuvenGlassMenuMetrics(
             dividerSpace = 8.dp,
             labelSize = 15.sp,
             titleSize = 12.sp,
-            highlightInset = 13.dp,
-            choiceWidening = 12.dp,
+            highlightInset = 8.dp,
+            trailingCentre = 23.8.dp,
+            highlightSliver = 0.25.dp,
+            paletteInset = 13.dp,
+            submenuForm = QuvenGlassSubmenuForm.Beside,
+            submenuWidening = 8.5.dp,
         )
 
         /** Gets the layout of a menu on a phone, as iOS lays out its system menus. */

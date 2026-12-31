@@ -33,6 +33,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -217,7 +219,7 @@ private fun Bench(scene: String, picture: ImageBitmap?, from: Float, sweep: Floa
                     LocalBenchPicture provides picture,
                 ) { BenchScene(scene) }
             }
-            QuvenGlassMenuHost(menus, backdrop = screen, textStyle = BenchText)
+            QuvenGlassMenuHost(menus, metrics = windowMenuMetrics(), backdrop = screen, textStyle = BenchText)
             QuvenGlassSheetHost(sheets, backdrop = screen)
             QuvenGlassAlertHost(alerts, backdrop = screen, textStyle = BenchText)
             Marker(pressed) { offset }
@@ -231,7 +233,8 @@ private fun BenchBackdrop(backdrop: QuvenGlassBackdrop, picture: ImageBitmap?, o
     Box(
         Modifier.fillMaxSize().quvenGlassSource(backdrop).drawBehind {
             drawRect(Color.Black)
-            if (picture != null) drawImage(picture, topLeft = Offset(0f, -(offset() * density).roundToInt().toFloat()))
+            // At three pixels a point, as an iPhone shows it, whatever the canvas's density.
+            if (picture != null) translate(top = -(offset() * density).roundToInt().toFloat()) { scale(density / PicturePixels, pivot = Offset.Zero) { drawImage(picture) } }
         },
     )
 }

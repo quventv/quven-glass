@@ -124,7 +124,7 @@ public fun QuvenGlassMenu(
         Column(
             modifier
                 .graphicsLayer { alpha = lerp(1f, CoveredAlpha, submenus?.coverage() ?: 0f) }
-                .widthIn(min = metrics.width + menu.choiceWidening, max = metrics.maxWidth)
+                .widthIn(min = metrics.width + menu.widening, max = metrics.maxWidth)
                 .width(IntrinsicSize.Max)
                 .onPlaced { touch.menu = it }
                 .pointerInput(touch, haptics) { scrubRows(touch, haptics) }
@@ -195,9 +195,10 @@ public fun QuvenGlassMenuItem(
 
 /**
  * Draws an entry of a [QuvenGlassMenu] that opens a second menu over this one, as a system menu's submenu does: its row
- * carries a chevron, and the second menu grows out of it, as wide as this one and headed by the entry's own name, its
- * chevron turned down, while this menu fades behind it. A press on the head closes the second menu; a choice in it closes
- * both. Opens only in a menu a [QuvenGlassMenuHost] draws.
+ * carries a chevron, and the second menu grows out of it, where [QuvenGlassMenuMetrics.submenuForm] stands it. On a phone that is over the
+ * row, headed by the entry's own name, its chevron turned down, while this menu fades behind it, and a press on the head closes it; on a
+ * tablet it is beside this menu, whose entry stays lit. A choice in the second menu closes both. Opens only in a menu a [QuvenGlassMenuHost]
+ * draws.
  *
  * @param label The entry's name.
  * @param modifier Modifier applied to the row.
@@ -218,6 +219,7 @@ public fun QuvenGlassSubmenu(
     val menu = LocalOpenMenu.current
     val morph = rememberQuvenGlassMorphState()
     val request = remember(morph) { SubmenuRequest(morph) }
+    menu.counts(menu.contents::submenus)
     SideEffect {
         request.label = label
         request.icon = icon
@@ -231,6 +233,7 @@ public fun QuvenGlassSubmenu(
         enabled = enabled,
         ink = menu.inkOf(enabled, menu.colors.label),
         closes = false,
+        held = slot.expanded && slot.shown === request && !menu.metrics.submenuForm.covers,
         trailing = { tint -> MenuChevron(tint, turn = { 0f }) },
     )
 }
@@ -270,6 +273,7 @@ internal fun SubmenuHead(request: SubmenuRequest, onClose: () -> Unit) {
  * @param glyph The colour of its glyph.
  * @param closes Whether choosing the row closes the menu.
  * @param bold Whether the name is drawn in bold, as a submenu's head is.
+ * @param held Whether the row stays lit, as the one a second menu stands beside does.
  * @param trailing Draws the mark at the row's end in the given colour, or `null` for none.
  */
 @Composable
@@ -283,12 +287,13 @@ private fun MenuItemRow(
     glyph: Color = ink,
     closes: Boolean = true,
     bold: Boolean = false,
+    held: Boolean = false,
     trailing: (@Composable (Color) -> Unit)? = null,
 ) {
     val menu = LocalOpenMenu.current
     val metrics = menu.metrics
     if (icon != null) menu.counts(menu.contents::glyphs)
-    MenuRowBody(onClick, enabled, Role.Button, modifier, closes) {
+    MenuRowBody(onClick, enabled, Role.Button, modifier, closes, held) {
         if (icon != null) MenuGlyph(icon, glyph, Modifier.padding(start = metrics.iconCentre + menu.choiceShift - metrics.iconSize / 2))
         val trailingRoom = if (trailing != null) metrics.iconSize + TrailingGap else 0.dp
         MenuLabel(label, ink, start = menu.labelStart, end = metrics.sideInset + trailingRoom, bold = bold)
@@ -320,7 +325,7 @@ internal class PaletteAction(val label: String, val icon: Painter, val run: () -
 internal fun MenuPalette(actions: List<PaletteAction>, modifier: Modifier = Modifier) {
     val menu = LocalOpenMenu.current
     val metrics = menu.metrics
-    Row(modifier.fillMaxWidth().height(metrics.paletteHeight).padding(horizontal = metrics.highlightInset)) {
+    Row(modifier.fillMaxWidth().height(metrics.paletteHeight).padding(horizontal = metrics.paletteInset)) {
         actions.forEach { action ->
             val presses = remember { MutableInteractionSource() }
             val pressed by presses.collectIsPressedAsState()
@@ -461,6 +466,8 @@ private fun MenuDivider(below: Dp, modifier: Modifier = Modifier) {
  * @param enabled Whether the row can be chosen.
  * @param role The row's role.
  * @param modifier Modifier applied to the row.
+ * @param closes Whether choosing the row closes the menu.
+ * @param held Whether the row stays lit.
  * @param content Draws the row's glyphs and name.
  */
 @Composable
@@ -470,6 +477,7 @@ private fun MenuRowBody(
     role: Role,
     modifier: Modifier,
     closes: Boolean = true,
+    held: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val menu = LocalOpenMenu.current
@@ -486,7 +494,7 @@ private fun MenuRowBody(
     }
     val row = remember(touch, choose) { MenuRow(choose) }
     row.enabled = enabled
-    val lit = rowLight(pressed, scrubbed = touch.scrubbed === row, focused)
+    val lit = rowLight(pressed, scrubbed = touch.scrubbed === row, focused, held)
     DisposableEffect(touch, row) {
         touch.rows += row
         onDispose { touch.rows -= row }
@@ -504,14 +512,17 @@ private fun MenuRowBody(
     )
 }
 
-/** Returns how brightly a row lights: a press only once it has lasted, as a touch that goes on to slide never lights the first row. */
+/**
+ * Returns how brightly a row lights: a press only once it has lasted, as a touch that goes on to slide never lights the first row, and less while
+ * it is only held for the second menu beside it.
+ */
 @Composable
-private fun rowLight(pressed: Boolean, scrubbed: Boolean, focused: Boolean): State<Float> = animateFloatAsState(
-    if (pressed || scrubbed || focused) 1f else 0f,
+private fun rowLight(pressed: Boolean, scrubbed: Boolean, focused: Boolean, held: Boolean): State<Float> = animateFloatAsState(
+    if (pressed || scrubbed || focused) 1f else if (held) HeldLight else 0f,
     when {
         scrubbed -> snap()
         pressed -> tween(HighlightFadeMillis, delayMillis = HighlightDelayMillis)
-        focused -> tween(HighlightFadeMillis)
+        focused || held -> tween(HighlightFadeMillis)
         else -> snap()
     },
     label = "highlight",
@@ -520,7 +531,7 @@ private fun rowLight(pressed: Boolean, scrubbed: Boolean, focused: Boolean): Sta
 private fun DrawScope.drawRowLight(menu: OpenMenu, lit: Float) {
     if (lit <= 0f) return
     val inset = menu.metrics.highlightInset.toPx()
-    val sliver = HighlightSliver.toPx()
+    val sliver = menu.metrics.highlightSliver.toPx()
     val capsule = Size(size.width - 2f * inset, size.height - 2f * sliver)
     drawRoundRect(menu.colors.highlight, Offset(inset, sliver), capsule, CornerRadius(capsule.height / 2f), alpha = lit)
 }
@@ -619,9 +630,9 @@ internal class OpenMenu(
     val choiceShift: Dp
         get() = if (contents.choices > 0) metrics.choiceShift else 0.dp
 
-    /** Gets how much wider the menu is for holding a choice. */
-    val choiceWidening: Dp
-        get() = if (contents.choices > 0) metrics.choiceWidening else 0.dp
+    /** Gets how much wider the menu is for what it holds, a choice or an entry that opens a second menu. */
+    val widening: Dp
+        get() = maxOf(if (contents.choices > 0) metrics.choiceWidening else 0.dp, if (contents.submenus > 0) metrics.submenuWidening else 0.dp)
 
     /** Gets where a row's name stands: after the glyphs where any row has one, after the checks, or at the plain inset. */
     val labelStart: Dp
@@ -690,10 +701,12 @@ private val PaletteLabelLine = 14.dp
 private val PaletteCorner = 12.dp
 internal const val PaletteGlyphTag = "quven-glass-palette-glyph"
 private const val HighlightFadeMillis = 180
+
+// Read on a simulated iPad with iPadOS 27.
+private const val HeldLight = 0.78f
 private const val HighlightDelayMillis = 150
 private const val WashInMillis = 50
 private const val WashOutMillis = 150
-private val HighlightSliver = 1.5.dp
 private val CheckStart = Offset(0.06f, 0.53f)
 private val CheckTurn = Offset(0.37f, 0.86f)
 private val CheckEnd = Offset(0.94f, 0.12f)
@@ -727,9 +740,13 @@ internal class SubmenuRequest(val morph: QuvenGlassMorphState) {
     var content: @Composable ColumnScope.() -> Unit by mutableStateOf({})
 }
 
-/** The submenu a menu holds open over it, at most one at a time. */
+/**
+ * The submenu a menu holds open, at most one at a time.
+ *
+ * @param form How it stands to the menu.
+ */
 @Stable
-internal class SubmenuSlot {
+internal class SubmenuSlot(private val form: QuvenGlassSubmenuForm) {
 
     /** Gets the submenu standing open or closing, or `null` for none. */
     var shown: SubmenuRequest? by mutableStateOf(null)
@@ -739,7 +756,7 @@ internal class SubmenuSlot {
     var expanded: Boolean by mutableStateOf(false)
 
     /**
-     * Opens [request] over the menu.
+     * Opens [request].
      *
      * @param request The submenu to open.
      */
@@ -763,11 +780,11 @@ internal class SubmenuSlot {
     }
 
     /**
-     * Returns how far the menu stands covered by its submenu, from 0 to 1.
+     * Returns how far the menu stands covered by its submenu, from 0 to 1; one that stands beside it never covers it.
      *
      * @return The coverage.
      */
-    fun coverage(): Float = shown?.morph?.progress?.value?.coerceIn(0f, 1f) ?: 0f
+    fun coverage(): Float = shown?.takeIf { form.covers }?.morph?.progress?.value?.coerceIn(0f, 1f) ?: 0f
 }
 
 /** Provides the submenu slot of the menu a [QuvenGlassMenuHost] draws, `null` inside a submenu. */

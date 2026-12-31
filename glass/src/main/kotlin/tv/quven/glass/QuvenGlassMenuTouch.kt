@@ -87,8 +87,8 @@ internal class MenuRow(val action: () -> Unit) {
 }
 
 /**
- * How many of a menu's entries carry a check or a glyph and how many sections a title, which set where the names stand
- * and the order the entries are listed in.
+ * How many of a menu's entries carry a check or a glyph or open a second menu, and how many sections a title, which set where the names stand,
+ * how wide the menu is and the order the entries are listed in.
  */
 internal class MenuContents {
 
@@ -100,6 +100,9 @@ internal class MenuContents {
 
     /** Gets or sets the number of sections' titles. */
     var titles: Int by mutableIntStateOf(0)
+
+    /** Gets or sets the number of entries that open a second menu. */
+    var submenus: Int by mutableIntStateOf(0)
 }
 
 /**

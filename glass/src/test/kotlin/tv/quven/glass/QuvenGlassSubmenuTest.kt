@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -106,13 +107,55 @@ class QuvenGlassSubmenuTest {
         assertEquals(middleOf(last) - 12f, middleOf(boundsOf("Message")), 1f)
     }
 
+    @Test
+    fun aTabletsSubmenu_standsBesideItsMenu_levelWithItsEntry_andTheMenuStaysAsItIs() {
+        render(metrics = QuvenGlassMenuMetrics.Tablet, left = 100f)
+        val menu = boundsOf("Download")
+        compose.onNodeWithText("Share").performClick()
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText("Share").assertCountEquals(1)
+        assertEquals(menu, boundsOf("Download"))
+        assertEquals(middleOf(boundsOf("Share")), middleOf(boundsOf("Message")), 1f)
+        // Both names stand as far into their rows, so they part by the menu's width less what the two overlap.
+        assertEquals(224f + 8.5f - 8.5f, boundsOf("Message").left.value - boundsOf("Share").left.value, 1f)
+    }
+
+    @Test
+    fun aTabletsSubmenu_standsBeforeItsMenu_whereTheEndLeavesNoRoom() {
+        render(metrics = QuvenGlassMenuMetrics.Tablet)
+        compose.onNodeWithText("Share").performClick()
+        compose.waitForIdle()
+
+        assertEquals(8.5f - 224f, boundsOf("Message").left.value - boundsOf("Share").left.value, 1f)
+    }
+
+    @Test
+    fun aTabletsSubmenu_ofARisingMenu_listsFromTheFootUp_itsHighestEntryLevelWithItsOwn() {
+        render(top = 400f, metrics = QuvenGlassMenuMetrics.Tablet, left = 100f)
+        compose.onNodeWithText("Share").performClick()
+        compose.waitForIdle()
+
+        assertTrue(boundsOf("Mail").top < boundsOf("Message").top)
+        assertEquals(middleOf(boundsOf("Share")), middleOf(boundsOf("Mail")), 1f)
+    }
+
+    @Test
+    fun aTabletsSubmenu_staysClearOfTheWindowsFoot() {
+        render(top = 554f, metrics = QuvenGlassMenuMetrics.Tablet, left = 100f)
+        compose.onNodeWithText("Share").performClick()
+        compose.waitForIdle()
+
+        assertEquals("the foot 49 off the window's, the last row 27 above it", 600f - 49f - 27f, middleOf(boundsOf("Message")), 1f)
+    }
+
     private fun boundsOf(text: String): DpRect = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     private fun middleOf(bounds: DpRect): Float = (bounds.top.value + bounds.bottom.value) / 2f
 
-    private fun render(top: Float = 40f) {
-        compose.setMenuContent(QuvenGlassMenuMetrics.Phone) {
-            Box(Modifier.offset(700.dp, top.dp).size(46.dp).quvenGlassAnchor(morph))
+    private fun render(top: Float = 40f, metrics: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics.Phone, left: Float = 700f) {
+        compose.setMenuContent(metrics) {
+            Box(Modifier.offset(left.dp, top.dp).size(46.dp).quvenGlassAnchor(morph))
             QuvenGlassDropdown(state = morph, expanded = expanded, onDismissRequest = { expanded = false }) {
                 QuvenGlassMenuItem("Download", {})
                 QuvenGlassSubmenu("Share") {

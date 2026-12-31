@@ -159,7 +159,7 @@ private const val RecededLight = 0.4f
 
 /**
  * Places a panel, telling whoever watches the opening where it stands open and whether it rises from its control: it does when it
- * ends at the control's foot, and not when it is only held inside the space past it.
+ * ends at the control's foot, or above it where the space ends sooner, and not when it goes on past it or stands clear of the control.
  *
  * @param size The panel's size.
  * @param anchor The control's bounds.
@@ -170,7 +170,7 @@ private const val RecededLight = 0.4f
  */
 internal fun QuvenGlassMorphState.open(size: IntSize, anchor: Rect, placement: QuvenGlassMorphPlacement, space: IntSize, density: Density): Rect {
     val open = Rect(placement.place(size, anchor.toIntRectRounded(), space, density).toOffset(), size.toSize())
-    rises = open.top < anchor.top && abs(open.bottom - anchor.bottom) < 1f
+    rises = open.top < anchor.top && open.bottom in anchor.top..anchor.bottom + 1f
     openBounds = open
     val x = if (abs(open.left - anchor.left) <= abs(open.right - anchor.right)) open.left else open.right
     heldCorner = Offset(x, if (rises) open.bottom else open.top)

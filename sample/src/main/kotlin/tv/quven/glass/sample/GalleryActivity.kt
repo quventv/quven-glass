@@ -169,7 +169,7 @@ private fun GalleryScreen(initial: Int?, reducedMotion: Boolean) {
     val sheets = rememberQuvenGlassSheetHostState()
     // Menus stand over the whole window, past the stage's edges, as the system's do.
     val menus = rememberQuvenGlassMenuHostState()
-    val metrics = if (isTabletWindow()) QuvenGlassMenuMetrics.Tablet else QuvenGlassMenuMetrics.Phone
+    val metrics = windowMenuMetrics()
     // The menu of cut, copy and paste stands over everything, as the system's does.
     ProvideQuvenGlassTextToolbar(style = tuning.style, backdrop = screen.takeIf { tuning.liquid }, reduceMotion = tuning.reduceMotion) {
         Box(Modifier.fillMaxSize()) {
@@ -384,3 +384,7 @@ internal const val TabletWidthDp = 600
  */
 @Composable
 internal fun isTabletWindow(): Boolean = LocalConfiguration.current.smallestScreenWidthDp >= TabletWidthDp
+
+/** Returns the layout of the menus in this window, a tablet's or a phone's. */
+@Composable
+internal fun windowMenuMetrics(): QuvenGlassMenuMetrics = if (isTabletWindow()) QuvenGlassMenuMetrics.Tablet else QuvenGlassMenuMetrics.Phone

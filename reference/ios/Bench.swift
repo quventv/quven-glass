@@ -407,6 +407,7 @@ struct BenchScene: View {
                     case "calendar": BenchCalendar()
                     case "menus": BenchMenus()
                     case "submenus": BenchSubmenus()
+                    case "submenus-wide": BenchWideSubmenus()
                     case "context": BenchContext()
                     case "dialogs": BenchDialogs()
                     case "presses": BenchPresses()
@@ -589,21 +590,37 @@ struct BenchMenus: View {
 /// Menus at the screen's four corners, two that hang and two that rise, each with a menu inside it at another row.
 struct BenchSubmenus: View {
     var body: some View {
-        MenuDisc("list", "hanging, second") { inner(at: 1) }.at(24, 90)
-        MenuDisc("more", "hanging, last") { inner(at: 3) }.at(340, 90)
-        MenuDisc("plus", "rising, second") { inner(at: 1) }.at(24, 800)
-        MenuDisc("info", "rising, last") { inner(at: 3) }.at(340, 800)
+        MenuDisc("list", "hanging, second") { ShareMenu(place: 1, count: 2) }.at(24, 90)
+        MenuDisc("more", "hanging, last") { ShareMenu(place: 3, count: 4) }.at(340, 90)
+        MenuDisc("plus", "rising, second") { ShareMenu(place: 1, count: 2) }.at(24, 800)
+        MenuDisc("info", "rising, last") { ShareMenu(place: 3, count: 4) }.at(340, 800)
     }
+}
 
-    @ViewBuilder private func inner(at place: Int) -> some View {
+/// Menus with a menu inside where a tablet's window parts the rules that place it: clear of the window's foot, short beside a tall one, and against
+/// the window's end.
+struct BenchWideSubmenus: View {
+    var body: some View {
+        MenuDisc("plus", "rising, clear") { ShareMenu(place: 1, count: 4) }.at(24, 640)
+        MenuDisc("info", "rising, short") { ShareMenu(place: 3, count: 2) }.at(440, 640)
+        MenuDisc("more", "at the end") { ShareMenu(place: 1, count: 2) }.at(1090, 90)
+    }
+}
+
+/// Three rows and, at one place among them, an entry that opens a second menu.
+private struct ShareMenu: View {
+    let place: Int
+    let count: Int
+
+    var body: some View {
         MenuRow("Collection", "list")
-        if place == 1 { share(2) }
+        if place == 1 { share }
         MenuRow("Order", "star")
         MenuRow("Saved", "bookmark")
-        if place == 3 { share(4) }
+        if place == 3 { share }
     }
 
-    private func share(_ count: Int) -> some View {
+    private var share: some View {
         Menu {
             MenuRow("Message", "mail")
             MenuRow("Mail", "mail")

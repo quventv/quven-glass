@@ -115,6 +115,7 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "calendar" to { BenchCalendar() },
     "menus" to { BenchMenus() },
     "submenus" to { BenchSubmenus() },
+    "submenus-wide" to { BenchWideSubmenus() },
     "groupmenu" to { BenchGroupMenu() },
     "context" to { BenchContext() },
     "dialogs" to { BenchDialogs() },
@@ -309,6 +310,14 @@ private fun BenchSubmenus() {
     MenuDisc("more", Modifier.at(340, 90)) { NestedEntries(at = 3, "Message", "Mail", "Library", "Star") }
     MenuDisc("plus", Modifier.at(24, 800)) { NestedEntries(at = 1, "Message", "Mail") }
     MenuDisc("info", Modifier.at(340, 800)) { NestedEntries(at = 3, "Message", "Mail", "Library", "Star") }
+}
+
+// Where a tablet's window parts the rules that place a second menu: clear of the window's foot, short beside a tall one, and against its end.
+@Composable
+private fun BenchWideSubmenus() {
+    MenuDisc("plus", Modifier.at(24, 640)) { NestedEntries(at = 1, "Message", "Mail", "Library", "Star") }
+    MenuDisc("info", Modifier.at(440, 640)) { NestedEntries(at = 3, "Message", "Mail") }
+    MenuDisc("more", Modifier.at(1090, 90)) { NestedEntries(at = 1, "Message", "Mail") }
 }
 
 @Composable

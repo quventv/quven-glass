@@ -21,14 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toOffset
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
 /**
@@ -196,7 +193,7 @@ internal fun PresentOpening(
 }
 
 /**
- * Draws the entries of [opening] as a menu inside [glass], and over it the submenu one of its rows opens.
+ * Draws the entries of [opening] as a menu inside [glass], and the submenu one of its rows opens.
  *
  * @param opening The menu.
  * @param stage Where it is drawn.
@@ -213,7 +210,7 @@ internal fun OpenedMenu(
     glass: @Composable (entries: @Composable () -> Unit) -> Unit,
 ) {
     val look = stage.look
-    val submenus = remember(opening) { SubmenuSlot() }
+    val submenus = remember(opening, look.metrics.submenuForm) { SubmenuSlot(look.metrics.submenuForm) }
     SideEffect { opening.morph.coverage = submenus::coverage }
     // A submenu's glass stands over the page and the menu together.
     val stacked = remember(opening) { QuvenGlassBackdrop() }
@@ -237,12 +234,12 @@ internal fun OpenedMenu(
 }
 
 /**
- * Draws [submenu] growing out of its entry's row over the menu [parent] holds open, as wide as that menu and headed by
- * the entry, its head centred on the row; Back or a press on the head closes it, and it closes with its menu.
+ * Draws [submenu] growing out of its entry's row to where the menus' form stands it by the menu [parent] holds open; Back closes it, and it closes
+ * with its menu.
  *
  * @param submenu The submenu.
  * @param slot The slot holding it.
- * @param parent The menu it opens over.
+ * @param parent The menu it opens from.
  * @param stage Where the menu is drawn.
  * @param ground What the submenu's glass stands over, or `null` where it draws the static material.
  */
@@ -255,6 +252,9 @@ private fun OpenSubmenu(
     ground: QuvenGlassBackdrop?,
 ) {
     val look = stage.look
+    val form = look.metrics.submenuForm
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
     val expanded = slot.expanded && parent.expanded
     LaunchedEffect(submenu) {
         snapshotFlow { slot.expanded || submenu.morph.isShown }.first { !it }
@@ -263,52 +263,26 @@ private fun OpenSubmenu(
     if (expanded) BackHandler(onBack = slot::close)
     // The row as it stood when it was pressed, before its menu receded.
     val row = remember(submenu) { (submenu.morph.anchorInWindow ?: Rect.Zero).translate(-stage.origin) }
-    val headCentre = look.metrics.verticalInset + look.metrics.rowHeight / 2
-    QuvenGlassMorph(
+    ArrivingPanel(
         state = submenu.morph,
         expanded = expanded,
+        origin = remember(form, row, density) { form.origin(row, density) },
         anchor = row,
-        placement = remember(headCentre, parent) { overRowOf(parent.morph, headCentre) },
+        placement = remember(form, look.metrics, stage.roomBottom, direction, parent) { form.placement(parent.morph, SubmenuRoom(look.metrics, stage.roomBottom, direction)) },
         modifier = Modifier.fillMaxSize(),
-        style = look.style,
-        cornerRadius = look.metrics.cornerRadius,
-        backdrop = ground,
-        reduceMotion = look.reduceMotion,
-        fromControl = false,
+        glass = look.glass.over(ground),
     ) {
-        val width = with(LocalDensity.current) { row.width.toDp() }
         CompositionLocalProvider(LocalSubmenuSlot provides null) {
             QuvenGlassMenu(
-                Modifier.width(width).heightIn(max = with(LocalDensity.current) { stage.size.height.toDp() } - MenuEdge * 2),
+                Modifier.width(form.widthFor(with(density) { row.width.toDp() })).heightIn(max = with(density) { stage.size.height.toDp() } - MenuEdge * 2),
                 metrics = look.metrics,
                 colors = look.colors,
                 textStyle = look.textStyle,
                 onChosen = parent.onDismissRequest,
             ) {
-                SubmenuHead(submenu, onClose = slot::close)
-                SubmenuHeadDivider()
+                form.Head(submenu, onClose = slot::close)
                 EntriesColumn(rising = parent.morph.rises, submenu.content)
             }
         }
     }
 }
-
-/**
- * Returns the placement that stands a submenu over its entry's row in [menu], aligned with the row's start and its head on the row as the
- * menu recedes. Over a menu that rises from its control it rises too, as far as leaves its last entry a little above the menu's own.
- *
- * @param menu The menu the row is in.
- * @param headCentre The distance from the submenu's top to its head's middle.
- * @return The placement.
- */
-private fun overRowOf(menu: QuvenGlassMorphState, headCentre: Dp): QuvenGlassMorphPlacement = QuvenGlassMorphPlacement { size, anchor, space, density ->
-    with(density) {
-        val onRow = menu.recession(coverage = 1f).of(anchor.center.toOffset()).y - (headCentre + HeadAboveRow).toPx()
-        val lowest = menu.openBounds?.takeIf { menu.rises }?.let { it.bottom - FootAboveMenus.toPx() - size.height } ?: Float.POSITIVE_INFINITY
-        IntOffset(anchor.left, minOf(onRow, lowest).roundToInt().coerceIn(0, (space.height - size.height).coerceAtLeast(0)))
-    }
-}
-
-// Read on an iPhone with iOS 27: how far a submenu's head stands above its row's middle, and its foot above that of a menu that rises.
-private val HeadAboveRow = 2.dp
-private val FootAboveMenus = 12.dp

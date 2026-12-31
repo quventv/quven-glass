@@ -45,12 +45,12 @@ class QuvenGlassMenuTest {
     fun aTabletMenu_standsItsTitlesRowsAndDividerWhereIPadOSStandsThem() {
         render(QuvenGlassMenuMetrics.Tablet)
 
-        assertEquals(20.5f, middleOf(drawn("Library")), 1f)
-        assertEquals(34f, tagged("first").top.value, 0.5f)
-        assertEquals(72f, tagged("second").top.value, 0.5f)
-        assertEquals(110f, tagged("divider").top.value, 0.5f)
+        assertEquals(22.5f, middleOf(drawn("Library")), 1f)
+        assertEquals(36f, tagged("first").top.value, 0.5f)
+        assertEquals(74f, tagged("second").top.value, 0.5f)
+        assertEquals(112f, tagged("divider").top.value, 0.5f)
         assertEquals(17f, heightOf(tagged("divider")), 0.5f)
-        assertEquals(141.5f, middleOf(drawn("Account")), 1f)
+        assertEquals(143.5f, middleOf(drawn("Account")), 1f)
     }
 
     @Test
@@ -107,7 +107,7 @@ class QuvenGlassMenuTest {
     }
 
     @Test
-    fun aTabletsMenuHoldingAChoice_opensAColumnOfChecksBeforeEveryRow_andWidensByIt() {
+    fun aTabletsMenuHoldingAChoice_opensAColumnOfChecksBeforeEveryRow_andKeepsItsWidth() {
         show(QuvenGlassMenuMetrics.Tablet) {
             QuvenGlassMenuItem("Download", {}, Modifier.testTag("item"), icon = ColorPainter(Color.White))
             QuvenGlassMenuChoice("Year", selected = true, onClick = {}, modifier = Modifier.testTag("choice"))
@@ -115,7 +115,7 @@ class QuvenGlassMenuTest {
 
         assertEquals(55f + 12f, drawn("Download").left.value, 0.5f)
         assertEquals(32f, drawn("Year").left.value, 0.5f)
-        assertEquals(223f + 12f, tagged("item").right.value - tagged("item").left.value, 0.5f)
+        assertEquals(224f, tagged("item").right.value - tagged("item").left.value, 0.5f)
     }
 
     @Test
@@ -153,7 +153,7 @@ class QuvenGlassMenuTest {
         }
 
         assertEquals(55f, drawn("Download").left.value, 0.5f)
-        assertEquals(223f, tagged("item").right.value - tagged("item").left.value, 0.5f)
+        assertEquals(224f, tagged("item").right.value - tagged("item").left.value, 0.5f)
     }
 
     @Test
