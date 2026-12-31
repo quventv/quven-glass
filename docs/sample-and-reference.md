@@ -48,7 +48,7 @@ adb shell am start -S -W -n tv.quven.glass.sample/.BenchActivity --es scene glas
 ```
 
 The script needs `numpy`, `pillow` and `scipy`; run it before building the iOS reference, which takes the pictures along. There,
-`GLASS_BENCH`, `GLASS_BACKDROP` and `GLASS_OFFSET` name the same three; `GLASS_SWEEP` scrolls the picture by so many points a second,
+`GLASS_BENCH`, `GLASS_BACKDROP` and `GLASS_OFFSET` name the same three; `GLASS_SWEEP` (the sample's `sweep` extra) scrolls the picture by so many points a second,
 `GLASS_SERIES` lists pictures to show in turn, each at the Darwin notification `tv.quven.bench.next` or, with `GLASS_ADVANCE`, after each
 touch, and `GLASS_TINTS` lists the colours of the `tints` scene. `flat_RRGGBB` and `wave_x_32_90` are pictures drawn on the
 spot over the whole window, for reading a colour and a displacement: a wave taken at 0, 90, 180 and 270 degrees, across and down, tells
@@ -88,6 +88,9 @@ Documents. From the Home Screen the app shows the gallery; any `GLASS_` variable
 | `GLASS_WINDOW` | Keep every frame of the region for this many seconds, a second after launch, whatever is pressed: the way to record the gear's menu opening. |
 | `GLASS_PROBE`, `GLASS_PROBE_SIZES` | Glass circles of these sizes over flat colours instead of the screen. |
 | `GLASS_PROBE_GLASS` | The probe's glass: `regular` (default), `clear`, `tint:RRGGBB` or `clear-tint:RRGGBB`. |
+| `GLASS_PROBE_EDGE` | The probe's circles stand astride an edge of white and black, so the blur under each is read. |
+| `GLASS_SURFACE` | A system `sheet` or `alert` over stripes of colour, presented as soon as the app opens. |
+| `GLASS_WIDGETS` | The system's controls on black: `1` the value controls, `2` the pickers. |
 | `GLASS_PROBE_INK` | Each probe circle carries a glyph in the primary style, one in explicit white and one telling its colour scheme. |
 | `GLASS_BLUR_PROBE` | Glass of thirteen sizes and shapes over a checkerboard of 40 pt cells instead of the screen; with `GLASS_PROBE_BARE` the checkerboard alone, with `GLASS_PROBE_PALETTE` cells of five greys and three colours centred on the pieces, scaled by `GLASS_PROBE_SCALE`, with `GLASS_PROBE_SET=thin` eighteen capsules of thin glass along the cells, with `GLASS_PROBE_SET=menu` a system menu's control whose open menu stands over the cells, and with `GLASS_PROBE_SET=sheet` a control presenting an empty sheet at its medium height. The sample's gallery draws the same probe for the `probe` extra (`blur`, `bare`, `palette`, `palette-thin`, and `menu` with a menu's panel where the reference's menu opens, each with `-bare`) and `probeScale`. |
 | `GLASS_CONTROLS` | The system's tab bar and segmented control instead of the screen. |
