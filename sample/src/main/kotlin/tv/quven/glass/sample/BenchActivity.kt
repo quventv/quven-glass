@@ -110,7 +110,8 @@ class BenchActivity : ComponentActivity() {
         fun post(at: Long, action: Int, x: Float, y: Float) {
             val down = downAt
             hands.postAtTime({
-                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x * density, y * density, 0)
+                // Timed as it was meant, not as it came: moves held up behind a slow frame would read as one quick throw.
+                val event = MotionEvent.obtain(down, at, action, x * density, y * density, 0)
                 dispatchTouchEvent(event)
                 event.recycle()
             }, at)
@@ -146,7 +147,9 @@ class BenchActivity : ComponentActivity() {
 
 /**
  * Draws a picture the optics are read from: `flat_RRGGBB` for the tone, and `wave_x_24_90`, a grey sine across `x` or down
- * `y` with a period in points and a phase in degrees, for the blur and the fold.
+ * `y` with a period in points and a phase in degrees, for the blur and the fold, `line_y_110_24`, a white line three points wide every period from
+ * an offset on, `step_x_120`, white up to there and black past it, or `step_x_120_C84040_405BC8`, one colour
+ * and then another, for how far light and colour reach.
  *
  * @param name The picture's name.
  * @return The picture, or `null` for the name of no pattern.
@@ -169,6 +172,12 @@ private fun pattern(name: String): ImageBitmap? {
             val across = fields[1] == "x"
             val (period, from) = fields.drop(2).map(String::toInt)
             IntArray(width * height) { if (((if (across) it % width else it / width) / 3 - from + period) % period < 3) -1 else 0xFF000000.toInt() }
+        }
+        "step" -> {
+            val across = fields[1] == "x"
+            val edge = fields[2].toInt()
+            val (before, after) = (fields.drop(3).ifEmpty { listOf("FFFFFF", "000000") }).map { 0xFF000000.toInt() or it.toInt(16) }
+            IntArray(width * height) { if ((if (across) it % width else it / width) / 3 < edge) before else after }
         }
         else -> return null
     }

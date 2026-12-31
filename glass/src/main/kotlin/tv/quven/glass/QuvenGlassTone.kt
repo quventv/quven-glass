@@ -30,7 +30,7 @@ public data class QuvenGlassTone(
         public val Thick: QuvenGlassTone = QuvenGlassTone(lift = 0.127f, depth = 0.42f, gain = 0.981f, saturation = 1.285f)
 
         /** Gets the tone of large glass, as on a panel, a menu, a sheet, an alert or a sidebar. */
-        public val Large: QuvenGlassTone = QuvenGlassTone(lift = 0.115f, depth = 0.619f, gain = 0.99f, saturation = 1.262f)
+        public val Large: QuvenGlassTone = QuvenGlassTone(lift = 0.12f, depth = 0.611f, gain = 0.97f, saturation = 1.247f)
 
         /** Gets the tone of thin glass turned light over a bright backdrop, where [QuvenGlassStyle.adaptation] turns it. */
         public val Light: QuvenGlassTone = QuvenGlassTone(lift = 0.787f, depth = 0f, gain = 0.18f, saturation = 0.59f)

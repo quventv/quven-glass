@@ -2,7 +2,6 @@ package tv.quven.glass
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -20,8 +19,8 @@ import androidx.compose.ui.unit.toSize
  */
 internal class GlassGlow(graphics: GraphicsContext) {
 
-    private val steps = List(MostSteps) { BlurredPicture(graphics) }
-    private val haze = BlurredPicture(graphics)
+    private val near = BlurLadder(graphics)
+    private val haze = BlurLadder(graphics)
     private val farther = BlurredPicture(graphics)
 
     /**
@@ -35,11 +34,11 @@ internal class GlassGlow(graphics: GraphicsContext) {
      * @return The light, or `null` for glass that stands off the page.
      */
     fun DrawScope.recordLight(page: GraphicsLayer, about: Rect, origin: Offset, frost: QuvenGlassFrost, far: QuvenGlassFar?): GlassLight? {
-        val blurs = glowSteps(frost.wide.toPx())
+        val blurs = Blur.None.stepsTo(frost.wide.toPx())
         val part = pageAbout(about, page.size.toSize(), blurs.last().share)
         if (part.isEmpty) return null
-        val glow = recordGlow(page, part, blurs)
-        val hazed = if (frost.haze > 0f) recordHaze(glow, frost.haze) else null
+        val glow = near.run { climb(page, part, blurs) }
+        val hazed = if (frost.haze > 0f) recordHaze(glow, frost) else null
         return GlassLight(
             glow = PagePicture(glow, (origin - part.topLeft) * glow.blur.share, over = hazed),
             far = far?.let { recordFar(page, it.sigma.toPx()) }?.let { PagePicture(it, origin * it.blur.share) },
@@ -47,16 +46,8 @@ internal class GlassGlow(graphics: GraphicsContext) {
         )
     }
 
-    private fun DrawScope.recordGlow(page: GraphicsLayer, part: Rect, blurs: List<Blur>): BlurredPicture {
-        steps[0].run { make(page, part, blurs[0], TileMode.Mirror) }
-        for (index in 1..blurs.lastIndex) steps[index].run { make(steps[index - 1], steps[index - 1].layer.whole, blurs[index], TileMode.Mirror) }
-        return steps[blurs.lastIndex]
-    }
-
-    private fun DrawScope.recordHaze(glow: BlurredPicture, opacity: Float): BlurredPicture = haze.apply {
-        make(glow, glow.layer.whole.inWholePixelsAt(Blur.Step), glow.blur.widenedTo(HazeSigma.toPx()), TileMode.Mirror)
-        layer.alpha = opacity
-    }
+    private fun DrawScope.recordHaze(glow: BlurredPicture, frost: QuvenGlassFrost): BlurredPicture =
+        haze.run { climb(glow, glow.blur.stepsTo(frost.farther.toPx())) }.apply { layer.alpha = frost.haze }
 
     // So wide that a sixteenth of the page's size holds it all.
     private fun DrawScope.recordFar(page: GraphicsLayer, sigma: Float): BlurredPicture? {
@@ -65,25 +56,15 @@ internal class GlassGlow(graphics: GraphicsContext) {
     }
 
     /** Releases the layers. */
-    fun release() = (steps + haze + farther).forEach(BlurredPicture::release)
+    fun release() {
+        near.release()
+        haze.release()
+        farther.release()
+    }
 
     private companion object {
         const val FarShare = 0.0625f
     }
-}
-
-/**
- * Returns the blurs that make a glow, each of the one before it, the last the glow itself: one where the system makes it at a quarter of the
- * page's size, or two.
- *
- * @param sigma The standard deviation of the glow, in pixels.
- * @return The blurs, [MostSteps] at most.
- */
-internal fun glowSteps(sigma: Float): List<Blur> {
-    val alone = Blur(Blur.Step, sigma)
-    if (alone.spreadFrom(Blur.None) <= Blur.Widest) return listOf(alone)
-    val first = Blur(Blur.Step, sigma * FirstStep)
-    return listOf(first, first.widenedTo(sigma))
 }
 
 /**
@@ -143,12 +124,6 @@ internal class PagePicture(private val picture: BlurredPicture, private val star
      */
     fun DrawScope.drawAt(shelf: BlurShelf) = translate(shelf.bounds.left, shelf.bounds.top) {
         drawLayer(picture.layer)
-        if (over != null) (picture.blur.share / over.blur.share).let { scale(it, it, pivot = Offset.Zero) { drawLayer(over.layer) } }
+        over?.run { drawBack(onto = picture.scale) }
     }
 }
-
-// The blurs a glow is made of, at most.
-private const val MostSteps = 2
-
-// How much of a glow's deviation the first of two blurs takes: enough to leave nothing finer than the second one's pixels.
-private const val FirstStep = 0.25f

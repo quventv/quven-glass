@@ -275,7 +275,8 @@ final class BenchScroll {
 
 /// A picture the optics are read from: `flat_RRGGBB` for the tone, and `wave_x_24_90`, a grey sine across `x` or down `y` with a
 /// period in points and a phase in degrees, for the blur and the fold, and `line_y_110_24`, a white line three points wide every period
-/// from an offset on, for where each pixel takes its light.
+/// from an offset on, for where each pixel takes its light, and `step_x_120`, white up to there and black past it, or
+/// `step_x_120_C84040_405BC8`, one colour and then another, for how far light and colour reach.
 struct BenchPattern {
     let picture: UIImage
 
@@ -285,8 +286,7 @@ struct BenchPattern {
         var pixels = [UInt32](repeating: 0, count: width * height)
         switch fields.first {
         case "flat":
-            guard fields.count == 2, let value = UInt32(fields[1], radix: 16) else { return nil }
-            let packed = 0xFF00_0000 | (value & 0xFF) << 16 | (value & 0xFF00) | value >> 16
+            guard fields.count == 2, let packed = Self.packed(fields[1]) else { return nil }
             pixels = [UInt32](repeating: packed, count: width * height)
         case "wave":
             guard fields.count == 4, let period = Double(fields[2]), let phase = Double(fields[3]) else { return nil }
@@ -302,6 +302,11 @@ struct BenchPattern {
             let across = fields[1] == "x"
             let line = (0..<(across ? width : height)).map { index -> UInt32 in (index / 3 - from + period) % period < 3 ? 0xFFFF_FFFF : 0xFF00_0000 }
             for y in 0..<height { for x in 0..<width { pixels[y * width + x] = line[across ? x : y] } }
+        case "step":
+            guard fields.count >= 3, let edge = Int(fields[2]) else { return nil }
+            let across = fields[1] == "x"
+            guard let before = Self.packed(fields.count > 4 ? fields[3] : "FFFFFF"), let after = Self.packed(fields.count > 4 ? fields[4] : "000000") else { return nil }
+            for y in 0..<height { for x in 0..<width { pixels[y * width + x] = (across ? x : y) / 3 < edge ? before : after } }
         default: return nil
         }
         let data = pixels.withUnsafeBytes { Data($0) }
@@ -310,6 +315,11 @@ struct BenchPattern {
                                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider,
                                   decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return nil }
         picture = UIImage(cgImage: image, scale: 3, orientation: .up)
+    }
+
+    /// Returns the pixel of a colour written `RRGGBB`.
+    private static func packed(_ colour: String) -> UInt32? {
+        UInt32(colour, radix: 16).map { 0xFF00_0000 | ($0 & 0xFF) << 16 | ($0 & 0xFF00) | $0 >> 16 }
     }
 }
 
@@ -398,6 +408,7 @@ struct BenchScene: View {
                     switch scene {
                     case "bare": EmptyView()
                     case "glass": BenchGlass(glass: .regular)
+                    case "reach": BenchReach()
                     case "clear": BenchGlass(glass: .clear)
                     case "tinted": BenchGlass(glass: .regular.tint(Color(argb: 0xFFE8_540E)))
                     case "buttons": BenchButtons()
@@ -424,6 +435,20 @@ struct BenchScene: View {
             }
             .ignoresSafeArea()
         }
+    }
+}
+
+/// Panels of four heights across the page, for how far each gathers the light beside it.
+struct BenchReach: View {
+    var body: some View {
+        panel(100).at(24, 60)
+        panel(140).at(24, 180)
+        panel(200).at(24, 340)
+        panel(260).at(24, 560)
+    }
+
+    private func panel(_ height: CGFloat) -> some View {
+        Color.clear.frame(width: 372, height: height).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 }
 

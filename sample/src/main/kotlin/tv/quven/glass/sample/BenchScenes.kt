@@ -106,6 +106,7 @@ import kotlinx.coroutines.launch
 private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "bare" to {},
     "glass" to { BenchGlass(QuvenGlassStyle.Standard) },
+    "reach" to { BenchReach() },
     "clear" to { BenchGlass(QuvenGlassStyle.Clear) },
     "tinted" to { BenchGlass(QuvenGlassStyle.Standard.tinted(Accent)) },
     "buttons" to { BenchButtons() },
@@ -143,6 +144,14 @@ internal fun BenchScene(scene: String) {
 private fun Modifier.at(x: Float, y: Float): Modifier = offset(x.dp, y.dp).wrapContentSize(Alignment.TopStart, unbounded = true)
 
 internal fun Modifier.at(x: Int, y: Int): Modifier = at(x.toFloat(), y.toFloat())
+
+// Panels of four heights across the page, for how far each gathers the light beside it.
+@Composable
+private fun BenchReach() {
+    listOf(60 to 100, 180 to 140, 340 to 200, 560 to 260).forEach { (y, height) ->
+        Glass(QuvenGlassStyle.Standard, RoundedCornerShape(28.dp), DpSize(372.dp, height.dp), 24, y)
+    }
+}
 
 @Composable
 private fun BenchGlass(style: QuvenGlassStyle) {

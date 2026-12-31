@@ -39,13 +39,16 @@ class QuvenGlassStyleTest {
     }
 
     @Test
-    fun theHaze_growsWithTheGlass_fromNoneInAControl() {
+    fun theHaze_growsWithTheGlass_fromNoneInAControl_andReachesFartherTheTallerItStands() {
         val standard = QuvenGlassStyle.Standard
 
         assertEquals(0f, standard.frostFor(62f, Density(1f)).haze, 0f)
-        assertEquals("half way between a bar and a tall panel", standard.largeFrost.haze / 2f, standard.frostFor(131f, Density(1f)).haze, 0.001f)
-        assertEquals(standard.largeFrost.haze, standard.frostFor(200f, Density(1f)).haze, 0f)
+        assertEquals("nor in a large button", 0f, standard.frostFor(70f, Density(1f)).haze, 0f)
+        assertEquals("half way between a large button and a menu", standard.largeFrost.haze / 2f, standard.frostFor(105f, Density(1f)).haze, 0.001f)
+        assertEquals(standard.largeFrost.haze, standard.frostFor(140f, Density(1f)).haze, 0f)
         assertEquals(standard.largeFrost.haze, standard.frostFor(400f, Density(1f)).haze, 0f)
+        assertEquals(40f, standard.frostFor(100f, Density(1f)).farther.value, 0.01f)
+        assertEquals("the same in points on a denser screen", 104f, standard.frostFor(780f, Density(3f)).farther.value, 0.01f)
         assertEquals("a bar takes no colour from further than this", 16.dp, standard.frostFor(62f, Density(1f)).around)
         assertEquals(36.dp, standard.frostFor(100f, Density(1f)).around)
         assertEquals(90.dp, standard.frostFor(400f, Density(1f)).around)

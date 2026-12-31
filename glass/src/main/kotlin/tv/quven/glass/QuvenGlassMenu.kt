@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
@@ -533,7 +534,8 @@ private fun DrawScope.drawRowLight(menu: OpenMenu, lit: Float) {
     val inset = menu.metrics.highlightInset.toPx()
     val sliver = menu.metrics.highlightSliver.toPx()
     val capsule = Size(size.width - 2f * inset, size.height - 2f * sliver)
-    drawRoundRect(menu.colors.highlight, Offset(inset, sliver), capsule, CornerRadius(capsule.height / 2f), alpha = lit)
+    // Light added to what the glass shows, which a white mixed in would take the colour from.
+    drawRoundRect(menu.colors.highlight, Offset(inset, sliver), capsule, CornerRadius(capsule.height / 2f), alpha = lit, blendMode = BlendMode.Plus)
 }
 
 /**
@@ -702,8 +704,8 @@ private val PaletteCorner = 12.dp
 internal const val PaletteGlyphTag = "quven-glass-palette-glyph"
 private const val HighlightFadeMillis = 180
 
-// Read on a simulated iPad with iPadOS 27.
-private const val HeldLight = 0.78f
+// Read on a simulated iPad with iPadOS 27: 28 levels of 255, beside the 45 of a pressed row on an iPhone.
+private const val HeldLight = 0.62f
 private const val HighlightDelayMillis = 150
 private const val WashInMillis = 50
 private const val WashOutMillis = 150

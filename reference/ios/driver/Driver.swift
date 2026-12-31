@@ -3,7 +3,7 @@ import XCTest
 /// Drives an installed app through the steps of `DRIVER_STEPS` and keeps a screenshot at each `shot`.
 ///
 /// Steps are separated by `;` and their fields by `|`, with coordinates in points from the top-left corner:
-/// `launch|bundle|KEY=VALUE...`, `activate|bundle`, `tap|label`, `tapat|x|y`, `press|x|y|seconds`,
+/// `launch|bundle|KEY=VALUE...`, `activate|bundle`, `tap|label`, `heldby|label|seconds|name`, `tapat|x|y`, `press|x|y|seconds`,
 /// `drag|x1|y1|x2|y2|hold`, `wait|seconds`, `shot|name`, `dump|name`.
 final class Driver: XCTestCase {
     private var app: XCUIApplication!
@@ -33,10 +33,9 @@ final class Driver: XCTestCase {
             app = XCUIApplication(bundleIdentifier: fields[0])
             app.activate()
         case "tap":
-            let match = NSPredicate(format: "label == %@ OR identifier == %@", fields[0], fields[0])
-            let button = app.buttons.matching(match).firstMatch
-            let element = button.exists ? button : app.descendants(matching: .any).matching(match).firstMatch
-            if element.waitForExistence(timeout: 5) { element.tap() } else { XCTFail("No element reads \(fields[0]).") }
+            named(fields[0])?.tap()
+        case "heldby":
+            if let element = named(fields[0]) { photograph(fields[2], after: numbers[0] * 0.75) { element.press(forDuration: numbers[0]) } }
         case "tapat":
             at(numbers[0], numbers[1]).tap()
         case "held":
@@ -61,6 +60,17 @@ final class Driver: XCTestCase {
         default:
             XCTFail("\(verb) is no step.")
         }
+    }
+
+    /// Returns the button or the element that reads or is called [name], or fails the test.
+    @MainActor
+    private func named(_ name: String) -> XCUIElement? {
+        let match = NSPredicate(format: "label == %@ OR identifier == %@", name, name)
+        let button = app.buttons.matching(match).firstMatch
+        let element = button.exists ? button : app.descendants(matching: .any).matching(match).firstMatch
+        if element.waitForExistence(timeout: 5) { return element }
+        XCTFail("No element reads \(name).")
+        return nil
     }
 
     @MainActor

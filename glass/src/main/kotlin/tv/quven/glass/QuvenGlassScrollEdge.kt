@@ -2,7 +2,6 @@ package tv.quven.glass
 
 import android.os.Build
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
@@ -13,7 +12,6 @@ import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -156,7 +154,7 @@ private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, priva
         band.colorFilter = look.tone
         band.record(IntSize(size.width.roundToInt(), reach.roundToInt())) {
             translate(top = -from) { drawLayer(layers.content) }
-            blurs.forEach { blur -> masked(blur.mask) { translate(top = -from) { scale(1f / blur.picture.blur.share, pivot = Offset.Zero) { drawLayer(blur.picture.layer) } } } }
+            blurs.forEach { blur -> masked(blur.mask) { translate(top = -from) { blur.picture.run { drawBack() } } } }
         }
         translate(top = from) {
             drawLayer(band)

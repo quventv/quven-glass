@@ -1,7 +1,7 @@
 package tv.quven.glass
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -41,7 +41,7 @@ import kotlin.math.max
  */
 internal interface GlassOrigin {
 
-    /** Gets the springs the panel arrives and leaves on. */
+    /** Gets how the panel arrives and leaves. */
     val motion: ArrivalMotion
 
     /**
@@ -62,18 +62,18 @@ internal interface GlassOrigin {
 }
 
 /**
- * The springs a panel arrives and leaves on.
+ * How a panel arrives and leaves.
  *
- * @property opening The spring it grows on.
- * @property closing The spring it leaves on.
+ * @property opening What it grows on.
+ * @property closing What it leaves on.
  */
-internal class ArrivalMotion(private val opening: SpringSpec<Float>, private val closing: SpringSpec<Float> = opening) {
+internal class ArrivalMotion(private val opening: FiniteAnimationSpec<Float>, private val closing: FiniteAnimationSpec<Float> = opening) {
 
     /**
      * Returns how the panel moves now.
      *
      * @param expanded Whether it opens.
-     * @param reduceMotion Whether motion is reduced, which turns either spring into one short fade.
+     * @param reduceMotion Whether motion is reduced, which turns either into one short fade.
      * @return The animation.
      */
     fun spec(expanded: Boolean, reduceMotion: Boolean): AnimationSpec<Float> = when {

@@ -193,8 +193,8 @@ public data class QuvenGlassStyle(
 
     /**
      * Returns the blur under a surface whose shorter side is [shorterSide]: [thinFrost] up to [thinSize], [thickFrost]
-     * at [thickFrostSize], [largeFrost] from [largeFrostSize], in proportion between. The haze alone goes on growing: a panel takes the more
-     * of the light of the whole screen the taller it stands.
+     * at [thickFrostSize], [largeFrost] from [largeFrostSize], in proportion between. The haze alone goes on reaching farther: a panel
+     * takes light from the farther about it the taller it stands.
      *
      * @param shorterSide The surface's shorter side, in pixels.
      * @param density The density the sizes are read at.
@@ -211,7 +211,8 @@ public data class QuvenGlassStyle(
             else -> largeFrost
         }
         val hazed = ((shorterSide - HazeStarts.toPx()) / (HazeWhole - HazeStarts).toPx()).coerceIn(0f, 1f)
-        frost.copy(haze = largeFrost.haze * hazed)
+        val haze = largeFrost.haze * hazed
+        if (haze == 0f) frost.copy(haze = 0f) else frost.copy(haze = haze, farther = maxOf(frost.wide, shorterSide.toDp() * HazeReach))
     }
 
     /**
@@ -478,9 +479,12 @@ internal const val ScreenDim = 0.48f
 /** How much brighter the rim of glass over a dimmed screen shows the screen beyond it, as measured on the system's. */
 private const val DimmedRimGlow = 1.2f
 
+/** The shorter side past which glass takes in some haze, and the one from which it takes all of it: a disc of 70 shows none yet on an iPhone Air. */
+private val HazeStarts = 70.dp
+private val HazeWhole = 140.dp
+
 /**
- * The shorter side past which glass takes in some haze, that of a bar, and the one from which it takes all of it: read on eight open panels and
- * on a page scrolled under every size of glass.
+ * How far the haze of glass reaches, as a share of its shorter side: read on an iPhone Air over pages of two colours and of one, under glass 100, 140,
+ * 200 and 260 pt tall, within two levels of 255 on the whole.
  */
-private val HazeStarts = 62.dp
-private val HazeWhole = 200.dp
+private const val HazeReach = 0.4f

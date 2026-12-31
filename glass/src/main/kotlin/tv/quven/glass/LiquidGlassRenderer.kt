@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -111,7 +110,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         val about = glassRegion(forms, frost.around.toPx()).toRect().translate(sourceOffset)
         val light = if (frost.glows && !style.blursWithin) glow.run { recordLight(source, about, origin, frost, style.far) } else null
         val aura = record(region.size, light) {
-            if (blurs) scale(1f / share, 1f / share, pivot = Offset.Zero) { drawLayer(softened.layer) } else translate(-origin.x, -origin.y) { drawLayer(source) }
+            if (blurs) softened.run { drawBack() } else translate(-origin.x, -origin.y) { drawLayer(source) }
         }
         val local = surfaces.map { surface ->
             surface.copy(
