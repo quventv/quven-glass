@@ -2,6 +2,33 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.13] - 2026-12-31
+
+### Added
+- `QuvenGlassSubmenuForm` says how the menu an entry opens stands to its own: over the row, as on an iPhone, or beside the menu, as on an iPad. The layout of the menus picks it, so a tablet's now open beside.
+- `QuvenGlassRim.below` sets how strong the light from below is on the rim, as a share of the one from above.
+- `dividerHeight` and `dividerBelowHead` of a menu's metrics set the line between two sections and the room under the head of a submenu.
+- `yields` of a frost sets how far the picture under glass gives way to its glow where the glow is the darker, and `together` how far the two are mixed before the glass tones them.
+- `touchBySize` of a style sets how far the light of a press depends on the size of the glass.
+
+### Changed
+- A menu held under a finger lights about it over 90 dp and draws a capsule of added light on the row, which waits 150 ms, appears over 220 and glides from row to row. It washed the row in white before.
+- An alert and a sheet light about the finger, less than a menu does. The held half of a stepper turns dark instead of light.
+- The line between two sections of a menu is 1 dp tall at 8% white, in place of one pixel at 18%.
+- Glass from 140 dp tall gains the light and the deep colour of what lies up to 0.4 of its shorter side away, where that outshines the page under it, and glass up to 70 dp none. It took a glow of 56 dp at every size before.
+- The menus of a tablet are 224 dp wide, wider only where an entry opens a second menu.
+- On a tablet a sheet stands 25.5 dp off the foot of the window and 426.5 dp tall at half height, 32 dp off the top at full height, with a grabber of 60 by 4 dp, and a confirmation is 288.5 dp wide, as on iPadOS 27. A card is lifted by 0.133 on both.
+- `QuvenGlassMenuHost` makes the menus' glass out of the style it is given, which no longer has to be a menu's.
+- A menu keeps 27 dp off the sides of a phone, as iOS 27.3.1 does, and 16 off those of a tablet; `windowInset` of its metrics sets it. It kept 16 on both.
+
+### Fixed
+- White letters under glass up to 100 dp tall keep the light and the colour the iPhone gives them. They were up to 28 levels of 255 too dark, and up to 59 off at an opacity of 0.
+- The rim of menus, sheets and alerts shows its two lights, as any glass of iOS 27 does. A bright line of what lay outside covered them.
+- A confirmation that says no more than its title sets it in plain weight, as iOS does.
+- The glow under glass is blurred in steps the system never rescales. Versions 14 and 17 of Android put a wide blur back up to ten levels of 255 apart.
+- In an open submenu the entries stand closer to the head, and the menu behind loses most of the light along its foot.
+- A menu held off the foot of the window still counts as rising from its control. Its entries were listed the other way up.
+
 ## [4.1.12] - 2026-12-31
 
 ### Added

@@ -19,13 +19,13 @@ Liquid Glass opacity, and its motion and controls on an iPad and an iPhone.
 At the left an iPhone Air with iOS 27, at the right this library on a Moto g73. Both draw the same controls at the same places over the
 same picture. The figure is the share of a control's pixels that match the iPhone's: a pixel matches
 when a colour within a CIEDE2000 difference of 5 lies at the same place or up to two pixels, two thirds of a point, away.
-[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 157 controls, open and held states 157 score at least 96%. The lowest is at 96.0% and the average at 98.7%.
+[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 192 controls, open and held states 190 score at least 96%. The lowest is at 81.3% and the average at 98.7%.
 
-**Glass from 28 to 170 dp**, 98.0% to 99.9%
+**Glass from 28 to 170 dp**, 97.8% to 100.0%
 
 <img src="docs/assets/gallery/glass.webp" alt="Pieces of glass of thirteen sizes over the same picture on both phones" width="100%">
 
-**Buttons**, 98.0% to 99.9%
+**Buttons**, 97.9% to 99.9%
 
 <img src="docs/assets/gallery/buttons.webp" alt="Plain and tinted glass buttons in every size on both phones" width="100%">
 
@@ -33,35 +33,35 @@ when a colour within a CIEDE2000 difference of 5 lies at the same place or up to
 
 <img src="docs/assets/gallery/controls.webp" alt="Switches, sliders, segments, a stepper, bars and gauges on both phones" width="100%">
 
-**Tab bar**, 99.6%
+**Tab bar**, 99.7%
 
 <img src="docs/assets/gallery/tab-bar.webp" alt="The tab bar over a checkerboard on both phones" width="100%">
 
-**Tab bar under a finger**, 96.1% to 97.9%
+**Tab bar under a finger**, 96.2% to 98.0%
 
 <img src="docs/assets/gallery/tab-bar-held.webp" alt="The tab bar with a finger on an entry and its lens over it, on both phones" width="100%">
 
-**Menu**, 97.0%
+**Menu**, 99.2%
 
 <img src="docs/assets/gallery/menu.webp" alt="An open menu with choices on both phones" width="100%">
 
-**Submenu**, 97.3%
+**Submenu**, 98.5%
 
 <img src="docs/assets/gallery/submenu.webp" alt="A submenu open over its menu on both phones" width="100%">
 
-**Context menu**, 97.2%
+**Context menu**, 97.1%
 
 <img src="docs/assets/gallery/context-menu.webp" alt="A card lifted over the dimmed screen with its menu on both phones" width="100%">
 
-**Alert**, 97.9%
+**Alert**, 98.3%
 
 <img src="docs/assets/gallery/alert.webp" alt="An alert on both phones" width="100%">
 
-**Popover**, 96.9%
+**Popover**, 96.7%
 
 <img src="docs/assets/gallery/popover.webp" alt="A popover pointing at its button on both phones" width="100%">
 
-**Sheet**, 97.1%
+**Sheet**, 97.0%
 
 <img src="docs/assets/gallery/sheet.webp" alt="A sheet at half height on both phones" width="100%">
 
@@ -96,7 +96,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.12")
+implementation("tv.quven.glass:glass:4.1.13")
 ```
 
 To commit the artefact to your app instead, publish with
