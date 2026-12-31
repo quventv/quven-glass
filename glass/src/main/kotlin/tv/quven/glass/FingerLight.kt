@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.InspectorInfo
@@ -133,15 +134,35 @@ internal class FingerLight {
  */
 internal fun Modifier.lightsUnderFinger(light: FingerLight): Modifier = this then FingerElement(light)
 
-private data class FingerElement(val light: FingerLight) : ModifierNodeElement<FingerNode>() {
-    override fun create(): FingerNode = FingerNode(light)
+private data class FingerElement(val light: FingerLight) : ModifierNodeElement<FingerCarrier>() {
+    override fun create(): FingerCarrier = FingerCarrier(light)
 
-    override fun update(node: FingerNode) {
-        node.light = light
-    }
+    override fun update(node: FingerCarrier) = node.carry(light)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "lightsUnderFinger"
+    }
+}
+
+/**
+ * Keeps a light that several pieces of glass draw, for as long as what the finger touches stands: a piece that comes or goes while a panel opens
+ * takes nothing of it away.
+ *
+ * @param light The light.
+ */
+private class FingerCarrier(private var light: FingerLight) : DelegatingNode() {
+    private val finger = delegate(FingerNode(light))
+
+    override fun onAttach() = light.follow(coroutineScope, source = null)
+
+    override fun onDetach() = light.stop(coroutineScope)
+
+    fun carry(other: FingerLight) {
+        if (other === light) return
+        light.stop(coroutineScope)
+        light = other
+        finger.light = other
+        other.follow(coroutineScope, source = null)
     }
 }
 

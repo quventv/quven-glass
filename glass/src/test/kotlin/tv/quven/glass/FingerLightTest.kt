@@ -3,14 +3,21 @@ package tv.quven.glass
 import android.app.Application
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -107,6 +114,31 @@ class FingerLightTest {
         assertSame(TouchLight.None, seenFrom(Offset.Zero))
     }
 
+    @Test
+    fun glassThatDrawsALightAndLeaves_takesNothingFromTheRest() {
+        var arriving by mutableStateOf(false)
+        compose.setGlassContent {
+            val backdrop = rememberQuvenGlassBackdrop()
+            val piece = Modifier.size(44.dp).liquidGlass(backdrop, Glass, CircleShape, finger = light)
+            Box(Modifier.testTag(Panel).size(44.dp).lightsUnderFinger(light)) {
+                Box(piece)
+                if (arriving) Box(piece)
+            }
+        }
+        compose.runOnIdle { arriving = true }
+        compose.waitForIdle()
+        compose.runOnIdle { arriving = false }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(Panel).performTouchInput { down(Offset(12f, 8f)) }
+        compose.waitForIdle()
+        assertEquals("the panel still answers", Offset(12f, 8f), seenFrom(Offset.Zero).at)
+
+        compose.onNodeWithTag(Panel).performTouchInput { up() }
+        compose.waitForIdle()
+        assertSame("and its light dies away", TouchLight.None, seenFrom(Offset.Zero))
+    }
+
     private fun seenFrom(origin: Offset): TouchLight = light.over(origin, Glass, Size(44f, 44f), Density(1f))
 
     private fun follow() = compose.setGlassContent { light.follow(rememberCoroutineScope(), presses) }
@@ -117,6 +149,7 @@ class FingerLightTest {
     }
 
     private companion object {
+        const val Panel = "panel"
         val Glass: QuvenGlassStyle = QuvenGlassStyle.Standard.forButtons()
     }
 }

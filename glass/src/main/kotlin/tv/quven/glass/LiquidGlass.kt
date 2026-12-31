@@ -371,7 +371,8 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
         if (!isAttached) return
         val source = if (style.touchPassesThrough) passingPresses else given.interactionSource
         press.follow(coroutineScope, source) { held -> PressSprings(style.slideSpring()).spec(held, given.reduceMotion) }
-        fingerLight.follow(coroutineScope, source)
+        // A light given to it belongs to what carries it: this glass draws it alone.
+        if (given.finger == null) fingerLight.follow(coroutineScope, source)
     }
 }
 
