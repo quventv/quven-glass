@@ -114,11 +114,12 @@ class GlassGeometryTest {
 
     @Test
     fun theGlow_isMadeOfThePageUnderTheGlassAndItsMargin_asFarAsThePageGoes() {
-        val bar = listOf(GlassForm(Rect(16f, 0f, 404f, 62f), 31f, 31f, 31f, 31f))
+        val page = Size(420f, 912f)
 
-        assertEquals(Rect(0f, 784f, 420f, 878f), pageAbout(bar, 16f, Offset(0f, 800f), Size(420f, 912f)))
-        assertEquals("the page ends 8 under the bar", Rect(0f, 826f, 420f, 912f), pageAbout(bar, 16f, Offset(0f, 842f), Size(420f, 912f)))
-        assertTrue("glass off the page has none", pageAbout(bar, 16f, Offset(0f, 2000f), Size(420f, 912f)).isEmpty)
+        assertEquals(Rect(0f, 784f, 420f, 878f), pageAbout(Rect(0f, 784f, 420f, 878f), page, share = 1f))
+        assertEquals("the page ends 8 under the bar", Rect(0f, 826f, 420f, 912f), pageAbout(Rect(-4f, 826f, 424f, 920f), page, share = 1f))
+        assertEquals("whole pixels of a sixteenth, about the same middle", Rect(2f, 791f, 418f, 871f), pageAbout(Rect(0f, 784f, 420f, 878f), page, share = 0.0625f))
+        assertTrue("glass off the page has none", pageAbout(Rect(0f, 1984f, 420f, 2078f), page, share = 0.0625f).isEmpty)
     }
 
     @Test

@@ -157,7 +157,7 @@ internal fun ArrivingPanel(
     Layout(
         modifier = modifier,
         content = {
-            ArrivingGlass(frame, { from.point(it) }, glass, Modifier.graphicsLayer { alpha = shown() })
+            ArrivingGlass(state, frame, { from.point(it) }, glass, Modifier.graphicsLayer { alpha = shown() })
             Box(
                 Modifier
                     .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
@@ -195,8 +195,8 @@ internal fun ArrivingPanel(
 
 /** Draws the body of glass at this frame, joined to the panel's point where it keeps one. */
 @Composable
-private fun ArrivingGlass(frame: MorphFrame, point: (Rect) -> PanelPoint?, glass: PanelGlass, modifier: Modifier) {
-    val style = glass.style
+private fun ArrivingGlass(state: QuvenGlassMorphState, frame: MorphFrame, point: (Rect) -> PanelPoint?, glass: PanelGlass, modifier: Modifier) {
+    val style = glass.style.receded(state.coverage())
     val backdrop = glass.backdrop
     val body = remember(frame) { BodyShape(frame) }
     val tip = remember(frame) { PointShape { point(frame.open) } }

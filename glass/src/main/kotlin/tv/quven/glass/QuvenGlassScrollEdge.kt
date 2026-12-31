@@ -156,7 +156,7 @@ private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, priva
         band.colorFilter = look.tone
         band.record(IntSize(size.width.roundToInt(), reach.roundToInt())) {
             translate(top = -from) { drawLayer(layers.content) }
-            blurs.forEach { blur -> masked(blur.mask) { translate(top = -from) { scale(1f / blur.scale, 1f / blur.scale, pivot = Offset.Zero) { drawLayer(blur.layer) } } } }
+            blurs.forEach { blur -> masked(blur.mask) { translate(top = -from) { scale(1f / blur.picture.blur.share, pivot = Offset.Zero) { drawLayer(blur.picture.layer) } } } }
         }
         translate(top = from) {
             drawLayer(band)
@@ -171,11 +171,9 @@ private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, priva
         val made = mutableListOf<SharedBlur>()
         look.blurs.forEachIndexed { index, blur ->
             val last = made.lastOrNull()
-            val finer = look.blurs.getOrNull(index - 1)?.sigma
             val sigma = blur.sigma * density
-            val isFarWider = last != null && finer != null && blur.sigma > finer * FarWider
-            val layer = if (isFarWider) widened(last.layer, finer * density, sigma) else blurredBy(sigma)
-            if (layer != null) made += SharedBlur(layer, if (isFarWider) last.scale * LayerBlurs.Scale else LayerBlurs.Scale, shades.blurs[index])
+            val picture = if (last != null && sigma > last.picture.blur.sigma * FarWider) widened(last.picture, sigma) else blurredBy(sigma)
+            if (picture != null) made += SharedBlur(picture, shades.blurs[index])
         }
         made
     }
@@ -219,11 +217,10 @@ private class EdgeShades(look: ScrollEdgeLook, bar: Float, private val isTop: Bo
 /**
  * A blur of the content laid over it.
  *
- * @property layer The blur.
- * @property scale Its size as a share of the content's.
+ * @property picture The blur.
  * @property mask How much of each row it covers.
  */
-private class SharedBlur(val layer: GraphicsLayer, val scale: Float, val mask: Brush)
+private class SharedBlur(val picture: BlurredPicture, val mask: Brush)
 
 // How many times wider than the blur before it a blur is made of that one, which holds all it needs.
 private const val FarWider = 4f

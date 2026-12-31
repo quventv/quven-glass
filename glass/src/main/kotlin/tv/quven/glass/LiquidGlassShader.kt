@@ -188,7 +188,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
 
     private fun bindMaterial(style: QuvenGlassStyle, dp: Float) = with(shader) {
         val radians = Math.toRadians(style.lightAngle.toDouble())
-        setFloatUniform(LiquidGlassUniform.Light.uniform, style.specular, sin(radians).toFloat(), -cos(radians).toFloat())
+        setFloatUniform(LiquidGlassUniform.Light.uniform, style.specular, sin(radians).toFloat(), -cos(radians).toFloat(), style.rim.below)
         with(style.rim) { setFloatUniform(LiquidGlassUniform.RimLook.uniform, mirrors, vivid, spares, bites) }
         setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp, style.lens.outset.value * dp)
         with(style.lens) { setFloatUniform(LiquidGlassUniform.LensLook.uniform, spreadWidth.value * dp, spread.value * dp, partingWidth.value * dp, parting.value * dp) }

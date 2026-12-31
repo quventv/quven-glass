@@ -16,6 +16,7 @@ import androidx.compose.runtime.Immutable
  * @property rings How much of the dark line goes on where the edge faces the light, from 0, none, to 1, a line as dark all round.
  * @property shines How strong the bright line and its sheen are for the strength the style gives the rim, 1 as on glass at rest; the dark line
  * keeps its own.
+ * @property below How strong the light from below is, as a share of the one from above, the two being alike on glass with nothing over it.
  */
 @Immutable
 public data class QuvenGlassRim(
@@ -26,6 +27,7 @@ public data class QuvenGlassRim(
     val evens: Float = mirrors,
     val rings: Float = 0f,
     val shines: Float = 1f,
+    val below: Float = 1f,
 ) {
     public companion object {
         /** Gets the rim of frosted glass, which mirrors what lies 3.5 to 19 dp outside it, measured on an iPhone with iOS 27. */

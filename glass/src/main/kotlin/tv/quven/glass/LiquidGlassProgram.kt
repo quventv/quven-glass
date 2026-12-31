@@ -50,7 +50,7 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     Far("far", 4),
     FarEdge("farEdge", 4),
     FarLook("farLook", 2),
-    Light("light", 3),
+    Light("light", 4),
     RimLook("rimLook", 4),
     Detail("detail", 3),
     LensLook("lensLook", 4),
@@ -95,7 +95,7 @@ internal const val LiquidGlassContent = "content"
  * `aura`, show with their luminances `X` and `H` as `x (p0 - p1 X + p3 H) + h (a0 - a1 H + p3 X) + p2 X + a2 H + a3`, `p` and `a`
  * being `shapePicture` and `shapeAura`, which [GlassConstants] works out of the material.
  *
- * Light. Two lights, from `light.yz` and from its opposite, draw a line on the rim that faces them and a sheen fading inwards;
+ * Light. Two lights, from `light.yz` and, `light.w` as strong, from its opposite, draw a line on the rim that faces them and a sheen fading inwards;
  * where neither reaches, a line as dark stands just outside the edge. They lie over the tint, and the pill's platter, which clears
  * into a lens while the pill is lifted, over them. `platterTone` holds the lift, gain and saturation of what the pill makes of the
  * glass under it, and how far it blurs it.
@@ -128,7 +128,7 @@ uniform float4 auraEdge;
 uniform float4 far;
 uniform float4 farEdge;
 uniform float2 farLook;
-uniform float3 light;
+uniform float4 light;
 uniform float4 rimLook;
 uniform float3 detail;
 uniform float4 lensLook;
@@ -709,11 +709,11 @@ half4 main(float2 coord) {
     half3 toned = tonedAt(g, x, squared, around, seen);
     toned *= 1.0 - shade;
 
-    float facing = dot(n, light.yz);
-    facing *= facing;
+    float towards = dot(n, light.yz);
+    float facing = towards * towards;
     float inside = depth / pixel;
     float glow = LIVE ? pressLight * g.glow : 0.0;
-    float2 shine = rimShine(inside, facing);
+    float2 shine = rimShine(inside, facing) * (towards < 0.0 ? light.w : 1.0);
     half3 rgb = litUnderTint(g, coord, n, toned, x, around, shine, glow);
     half rim = half(1.0 - smoothstep(0.0, RIM_WIDTH_DP, inside));
     if (LIVE) {

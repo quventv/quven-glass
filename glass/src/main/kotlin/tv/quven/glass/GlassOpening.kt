@@ -286,7 +286,7 @@ private fun OpenSubmenu(
                 onChosen = parent.onDismissRequest,
             ) {
                 SubmenuHead(submenu, onClose = slot::close)
-                QuvenGlassMenuDivider()
+                SubmenuHeadDivider()
                 EntriesColumn(rising = parent.morph.rises, submenu.content)
             }
         }

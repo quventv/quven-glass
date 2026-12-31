@@ -1,82 +1,65 @@
 package tv.quven.glass
 
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.ceil
-import kotlin.math.sqrt
 
 /**
- * The blurs of a layer that several parts of a screen share, each a quarter of its size: the GPU blurs the source once for each frame in
- * which it changes, and every part draws its own.
+ * The blurs of a layer that several parts of a screen share: the GPU blurs the source once for each frame in which it changes, and every part
+ * draws its own.
  *
- * @param graphics The graphics context the layer is created in and released to.
+ * @param graphics The graphics context the layers are created in and released to.
  * @param source The layer they blur.
  */
 internal class LayerBlurs(private val graphics: GraphicsContext, private val source: GraphicsLayer) {
 
     // By their standard deviations.
-    private val blurs = mutableMapOf<Float, Blur>()
+    private val blurs = mutableMapOf<Float, Kept>()
 
-    private class Blur(val layer: GraphicsLayer, var size: IntSize = IntSize.Zero)
+    private class Kept(val picture: BlurredPicture, var of: IntSize = IntSize.Zero)
 
     /**
-     * Returns the blur of [sigma] pixels of the screen, [Scale] of the source's size. It draws the source's layer, so it follows
-     * what the source records later by itself; a new size or blur records it again.
+     * Returns the blur of [sigma] pixels of the screen. It draws the source's layer, so it follows what the source records later by itself; a
+     * new size or blur records it again.
      *
      * @param sigma The standard deviation of the blur, in the source's pixels.
-     * @return The layer, or `null` while the source has recorded nothing.
+     * @return The blur, or `null` while the source has recorded nothing.
      */
-    fun DrawScope.blurredBy(sigma: Float): GraphicsLayer? = blurred(source, sigma, sigma * Scale)
+    fun DrawScope.blurredBy(sigma: Float): BlurredPicture? =
+        kept(sigma, source) { make(source, source.whole, Blur(Blur.Step, sigma), TileMode.Clamp) }
 
     /**
-     * Returns a far wider blur, of [sigma] pixels of the screen, [Scale] of the size of [glow]. It is made of a blur that is there
-     * already, which holds nothing finer than its own pixels, so it costs a sixteenth of one made of the source.
+     * Returns a far wider blur, of [sigma] pixels of the screen, made of one that is there already.
      *
-     * @param glow The blur it widens.
-     * @param held The standard deviation [glow] has, in the source's pixels.
-     * @param sigma The standard deviation to reach, larger than [held].
-     * @return The layer, or `null` while the source has recorded nothing.
+     * @param finer The blur it widens.
+     * @param sigma The standard deviation to reach, larger than that of [finer].
+     * @return The blur, or `null` while the source has recorded nothing.
      */
-    fun DrawScope.widened(glow: GraphicsLayer, held: Float, sigma: Float): GraphicsLayer? =
-        blurred(glow, sigma, sqrt(sigma * sigma - held * held) * Scale * Scale)
+    fun DrawScope.widened(finer: BlurredPicture, sigma: Float): BlurredPicture? =
+        kept(sigma, finer.layer) { make(finer, finer.layer.whole, finer.blur.widenedTo(sigma), TileMode.Clamp) }
 
-    // Blurs [of] at [Scale] of its size by [spread] of its own pixels there, and keeps it for the blur of [sigma].
-    private fun DrawScope.blurred(of: GraphicsLayer, sigma: Float, spread: Float): GraphicsLayer? {
-        val size = of.size
-        if (size.width <= 0 || size.height <= 0) return null
+    // Makes the blur of [sigma] when what it is made [of] has a new size, and keeps it.
+    private fun kept(sigma: Float, of: GraphicsLayer, make: BlurredPicture.() -> Unit): BlurredPicture? {
+        if (of.size.width <= 0 || of.size.height <= 0) return null
         if (sigma !in blurs && blurs.size >= MostBlurs) release()
-        val blur = blurs.getOrPut(sigma) { Blur(graphics.createGraphicsLayer()) }
-        val layer = blur.layer
-        if (size != blur.size) {
-            blur.size = size
-            layer.record(IntSize(ceil(size.width * Scale).toInt(), ceil(size.height * Scale).toInt())) {
-                scale(Scale, Scale, pivot = Offset.Zero) { drawLayer(of) }
-            }
-            val radius = blurRadius(spread)
-            layer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-            layer.clip = true
+        val kept = blurs.getOrPut(sigma) { Kept(BlurredPicture(graphics)) }
+        if (of.size != kept.of) {
+            kept.of = of.size
+            kept.picture.make()
         }
-        return layer
+        return kept.picture
     }
 
     /** Releases the layers; a blur asked for later is recorded anew. */
     fun release() {
-        blurs.values.forEach { graphics.releaseGraphicsLayer(it.layer) }
+        blurs.values.forEach { it.picture.release() }
         blurs.clear()
     }
 
-    companion object {
-        /** The size of a blur as a share of what it is made of. */
-        const val Scale: Float = 0.25f
-
+    private companion object {
         // More than any look of a scroll edge asks for.
-        private const val MostBlurs = 4
+        const val MostBlurs = 4
     }
 }

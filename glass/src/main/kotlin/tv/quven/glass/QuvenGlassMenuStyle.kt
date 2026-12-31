@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
  * @property paletteHeight The height of a row of actions side by side, each a glyph over its name.
  * @property paletteIconCentre The distance from such a row's top to the middle of its glyphs.
  * @property paletteLabelCentre The distance from such a row's top to the middle of its names.
+ * @property dividerHeight The height of a divider.
+ * @property dividerBelowHead The room below the divider under a submenu's head.
  */
 @Immutable
 public data class QuvenGlassMenuMetrics(
@@ -68,6 +70,8 @@ public data class QuvenGlassMenuMetrics(
     val paletteHeight: Dp = 53.5.dp,
     val paletteIconCentre: Dp = 18.dp,
     val paletteLabelCentre: Dp = 38.dp,
+    val dividerHeight: Dp = 1.dp,
+    val dividerBelowHead: Dp = dividerSpace,
 ) {
     public companion object {
         /** Gets the layout of a menu on a tablet, as iPadOS lays out its system menus. */
@@ -113,7 +117,8 @@ public data class QuvenGlassMenuMetrics(
             checkSize = 10.dp,
             choiceLabelStart = 42.85.dp,
             choiceShift = 15.dp,
-            dividerSpace = 10.17.dp,
+            dividerSpace = 10.dp,
+            dividerBelowHead = 9.dp,
             labelSize = 17.sp,
             titleSize = 13.sp,
             highlightInset = 14.dp,
@@ -146,7 +151,7 @@ public data class QuvenGlassMenuMetrics(
 public data class QuvenGlassMenuColors(
     val label: Color = Color.White,
     val title: Color = Color(0x8CFFFFFF),
-    val divider: Color = Color(0x2EFFFFFF),
+    val divider: Color = Color(0x14FFFFFF),
     val destructive: Color = Color(0xFFFF6B6E),
     val disabled: Color = Color(0x4DEBEBF5),
     val highlight: Color = Color(0x29FFFFFF),

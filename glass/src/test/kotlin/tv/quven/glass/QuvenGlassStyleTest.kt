@@ -157,4 +157,14 @@ class QuvenGlassStyleTest {
     }
 
     private fun whiteThrough(tone: QuvenGlassTone): Float = tone.lift + tone.gain - tone.depth
+
+    @Test
+    fun aMenuUnderASubmenu_losesTheLightFromBelow_asFarAsItIsCovered() {
+        val glass = QuvenGlassStyle.Standard
+
+        assertEquals("nothing covers it", glass, glass.receded(0f))
+        assertEquals(0.7f, glass.receded(0.5f).rim.below, 0.001f)
+        assertEquals(0.4f, glass.receded(1f).rim.below, 0.001f)
+        assertEquals("the light from above stays", glass, glass.receded(1f).let { it.copy(rim = it.rim.copy(below = 1f)) })
+    }
 }

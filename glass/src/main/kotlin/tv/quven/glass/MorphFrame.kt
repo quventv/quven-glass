@@ -144,8 +144,18 @@ internal fun QuvenGlassMorphState.recession(coverage: Float = this.coverage()): 
     return Recession(lerp(1f, RecededScale, coverage), heldCorner)
 }
 
+/**
+ * Returns the material of a menu as it recedes under the submenu over it: the light from below fades on its rim.
+ *
+ * @param coverage How far the submenu covers it, from 0 to 1.
+ * @return The material.
+ */
+internal fun QuvenGlassStyle.receded(coverage: Float): QuvenGlassStyle =
+    if (coverage == 0f) this else copy(rim = rim.copy(below = rim.below * lerp(1f, RecededLight, coverage)))
+
 // Read on an iPhone with iOS 27.
 private const val RecededScale = 0.9725f
+private const val RecededLight = 0.4f
 
 /**
  * Places a panel, telling whoever watches the opening where it stands open and whether it rises from its control: it does when it

@@ -428,19 +428,26 @@ public fun <T> QuvenGlassMenuChoices(
 }
 
 /**
- * Draws the hairline between two sections of a [QuvenGlassMenu].
+ * Draws the line between two sections of a [QuvenGlassMenu].
  *
  * @param modifier Modifier applied to the divider's row.
  */
 @Composable
-public fun QuvenGlassMenuDivider(modifier: Modifier = Modifier) {
+public fun QuvenGlassMenuDivider(modifier: Modifier = Modifier): Unit = MenuDivider(LocalOpenMenu.current.metrics.dividerSpace, modifier)
+
+/** Draws the line under a submenu's head, which stands closer to the entries than one between two sections does. */
+@Composable
+internal fun SubmenuHeadDivider() = MenuDivider(LocalOpenMenu.current.metrics.dividerBelowHead)
+
+@Composable
+private fun MenuDivider(below: Dp, modifier: Modifier = Modifier) {
     val menu = LocalOpenMenu.current
-    val hairline = with(LocalDensity.current) { 1f.toDp() }
     Box(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = menu.metrics.sideInset, vertical = menu.metrics.dividerSpace)
-            .height(hairline)
+            .padding(horizontal = menu.metrics.sideInset)
+            .padding(top = menu.metrics.dividerSpace, bottom = below)
+            .height(menu.metrics.dividerHeight)
             .background(menu.colors.divider),
     )
 }

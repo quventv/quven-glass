@@ -364,22 +364,11 @@ private fun MorphingBody(
         if (expanded) player.play(MorphScore.MenuOpening) else if (player.isShown) player.play(MorphScore.MenuClosing)
     }
     val frame = remember { MorphFrame() }
-    val shape = remember(frame) { BodyShape(frame) }
-    val still = remember { GlassLiftSource { 0f } }
-    val lit = remember(player) { GlassLiftSource { player.pose.lit } }
-    // Its button's glass lights as the button does; the panel's own material rules the rest.
-    val style = glass.style
-    val material = remember(style) { style.forButtons().copy(pressExpansion = 0.dp, rimGlow = style.rimGlow, backdropDim = style.backdropDim) }
     val shown by remember(state) { derivedStateOf { state.isShown } }
     Layout(
         modifier = modifier,
         content = {
-            Box(
-                Modifier
-                    .standingAt { frame.body }
-                    .graphicsLayer { alpha = player.pose.glass }
-                    .liquidGlass(glass.backdrop, material, shape, lift = still, adapts = false, glow = lit),
-            )
+            MorphingGlass(state, frame, glass)
             Box(Modifier.clearAndSetSemantics {}.graphicsLayer { posedFace(player.pose) }) { if (expanded || shown) face() }
             Box(
                 Modifier
@@ -404,6 +393,24 @@ private fun MorphingBody(
             panel.place(open.topLeft.round())
         }
     }
+}
+
+/** Draws the body of glass at this frame, which recedes under a submenu. */
+@Composable
+private fun MorphingGlass(state: QuvenGlassMorphState, frame: MorphFrame, glass: PanelGlass) {
+    val player = state.player
+    val shape = remember(frame) { BodyShape(frame) }
+    val still = remember { GlassLiftSource { 0f } }
+    val lit = remember(player) { GlassLiftSource { player.pose.lit } }
+    // Its button's glass lights as the button does; the panel's own material rules the rest.
+    val style = glass.style
+    val material = remember(style) { style.forButtons().copy(pressExpansion = 0.dp, rimGlow = style.rimGlow, backdropDim = style.backdropDim) }
+    Box(
+        Modifier
+            .standingAt { frame.body }
+            .graphicsLayer { alpha = player.pose.glass }
+            .liquidGlass(glass.backdrop, material.receded(state.coverage()), shape, lift = still, adapts = false, glow = lit),
+    )
 }
 
 // The control's own face, blurring away as its glass sets off.
