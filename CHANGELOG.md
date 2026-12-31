@@ -2,6 +2,13 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.16] - 2026-12-31
+
+### Changed
+- The bright line at the rim of regular glass is a mirror of the page outside it, as on iOS 27: it shows what lies a fifth of the glass's height away, its colours enriched, and covers the glass as far as it is bright. It was light added to the glass, which took its colour from 5 to 17 dp away at every size.
+- On a tablet the rim is as bright as an iPad's, 0.78 of a phone's.
+- The rim of menus, popovers, sheets and alerts is 0.86 as bright as that of small glass, and an alert's is hardly lit at its sides. On a tablet a menu's rim is dimmer still, as on an iPad: `QuvenGlassRim.onTablet`.
+
 ## [4.1.15] - 2026-12-31
 
 ### Changed
