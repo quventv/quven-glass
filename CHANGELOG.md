@@ -2,6 +2,14 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.17] - 2026-12-31
+
+### Changed
+- Ink drawn with `quvenGlassInk`, as a chosen tab's or a destructive action's, takes from the glass under it as much of each colour as the ink itself has. It took the glass's luminance, so a blue tab came out too light over red, green or yellow.
+- A tab bar held under a finger, and any long piece of plain glass, turns deeper in the colours of the page all along as it lights. It paled.
+- The light about a finger on a long piece of glass reaches as far as the piece is thick, and a thicker one lights less elsewhere and grows less, as on iOS 27. It reached 53 dp on every bar and every long button, too far on those of 34 and 44.
+- The chevron of an open `QuvenGlassDisclosureGroup` stands a pixel lower on a phone, as on iOS.
+
 ## [4.1.16] - 2026-12-31
 
 ### Changed
