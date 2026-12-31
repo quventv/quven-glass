@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the README's pairs from the captures fidelity.py scores, the iPhone at the left and the Android phone at the right, and writes their scores there.
+"""Draws the README's pairs from the captures fidelity.py scores, Apple's device at the left and the Android one at the right, and writes their scores there.
 
-Usage: gallery.py <captures> <output folder> <README>. Needs Pillow and what fidelity.py needs.
+Usage: gallery.py <captures of the phones> <captures of the tablets> <output folder> <README>. Needs Pillow and what fidelity.py needs.
 """
 import pathlib
 import re
@@ -10,7 +10,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-from fidelity import AIM, PHONE, captured, load, scores
+from fidelity import AIM, canvas_of, captured, load, scores
 
 GAP = 24
 CORNER = 36
@@ -30,6 +30,11 @@ PAIRS = {
     'popover': ('popover-hard', (0, 280, 420, 260)),
     'sheet': ('sheet-hard', (0, 400, 420, 512)),
 }
+TABLET_PAIRS = {
+    'tablet-confirmation': ('tablet-ask-hard', (0, 36, 470, 170)),
+    'tablet-submenu': ('tablet-submenu-hard', (0, 520, 500, 270)),
+    'tablet-sheet': ('tablet-sheet-hard', (270, 340, 640, 480)),
+}
 
 
 def rounded(image):
@@ -41,9 +46,10 @@ def rounded(image):
 
 
 def pair(captures, name, box):
-    """Lays the two phones' crops side by side."""
-    x, y, width, height = (side * PHONE.scale for side in box)
-    crops = [Image.fromarray((load(captures / phone / f'{name}.png')[y:y + height, x:x + width] * 255).round().astype(np.uint8)) for phone in ('ios', 'android')]
+    """Lays the two devices' crops side by side."""
+    canvas = canvas_of(name)
+    x, y, width, height = (side * canvas.scale for side in box)
+    crops = [Image.fromarray((load(captures / device / f'{name}.png', canvas)[y:y + height, x:x + width] * 255).round().astype(np.uint8)) for device in ('ios', 'android')]
     crops = [rounded(crop.resize((box[2] * SHOWN, box[3] * SHOWN), Image.LANCZOS)) for crop in crops]
     plate = Image.new('RGBA', (crops[0].width * 2 + GAP, crops[0].height))
     for index, crop in enumerate(crops):
@@ -64,25 +70,36 @@ def written(text, pattern, words):
     return text
 
 
-def report(readme, scored):
-    """Writes into the README what the bench measured: the sum of it, and the shares of each picture's widgets."""
-    text, shares = readme.read_text(), [share for *_, share in scored]
-    reached = sum(share >= AIM for share in shares)
-    text = written(text, r'(takes it\. )Of [^\n]*?(\n)', f'Of {len(shares)} controls, open and held states {reached} score at least {AIM}%. The lowest is at {min(shares):.1f}% and the average at {sum(shares) / len(shares):.1f}%.')
-    for title, (name, _) in PAIRS.items():
+def titled(text, pairs, scored):
+    """Writes over each picture the shares of its widgets."""
+    for title, (name, _) in pairs.items():
         own = between([share for capture, *_, share in scored if capture == name])
         text = written(text, rf'(\*\*[^*\n]+\*\*, )[^\n]*(\n\n<img src="docs/assets/gallery/{title}\.webp")', own)
-    readme.write_text(text)
+    return text
 
 
-def main():
-    captures, output, readme = (pathlib.Path(argument) for argument in sys.argv[1:4])
-    output.mkdir(parents=True, exist_ok=True)
-    for title, (name, box) in PAIRS.items():
+def summed(scored):
+    """Says how many of the widgets reach the aim, the lowest and the average."""
+    shares = [share for *_, share in scored]
+    return f'Of {len(shares)} controls, open and held states {sum(share >= AIM for share in shares)} score at least {AIM}%. The lowest is at {min(shares):.1f}% and the average at {sum(shares) / len(shares):.1f}%.'
+
+
+def draw(captures, pairs, output):
+    """Draws every pair of one kind of device."""
+    for title, (name, box) in pairs.items():
         file = output / f'{title}.webp'
         pair(captures, name, box).save(file, quality=88, method=6)
         print(f'{file.name}: {file.stat().st_size // 1024} KB')
-    report(readme, scores(captures, captured(captures)))
+
+
+def main():
+    phones, tablets, output, readme = (pathlib.Path(argument) for argument in sys.argv[1:5])
+    output.mkdir(parents=True, exist_ok=True)
+    draw(phones, PAIRS, output)
+    draw(tablets, TABLET_PAIRS, output)
+    scored = scores(phones, captured(phones))
+    text = titled(written(readme.read_text(), r'(takes it\. )Of [^\n]*?(\n)', summed(scored)), PAIRS, scored)
+    readme.write_text(titled(text, TABLET_PAIRS, scores(tablets, captured(tablets))))
 
 
 if __name__ == '__main__':

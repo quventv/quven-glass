@@ -161,7 +161,7 @@ internal class MenuOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) {
  * @param onDismissRequest Invoked when the viewer closes it or chooses a row.
  * @param modifier Modifier applied to the open panel.
  * @param outsideModifier Modifier applied to the layer outside the panel that closes it.
- * @param placement Where the open panel stands.
+ * @param placement Where the open panel stands, for an opening that finds no place of its own.
  * @param content What the panel holds.
  * @throws IllegalStateException No [QuvenGlassMenuHost] is provided above.
  */
@@ -172,7 +172,7 @@ internal fun PresentOpening(
     onDismissRequest: () -> Unit,
     modifier: Modifier,
     outsideModifier: Modifier,
-    placement: QuvenGlassMorphPlacement,
+    placement: QuvenGlassMorphPlacement = DefaultDropdownPlacement,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val host = checkNotNull(LocalQuvenGlassMenuHost.current) { "A glass menu opens in a QuvenGlassMenuHost above it." }
@@ -211,7 +211,7 @@ internal fun OpenedMenu(
 ) {
     val look = stage.look
     val submenus = remember(opening, look.metrics.submenuForm) { SubmenuSlot(look.metrics.submenuForm) }
-    SideEffect { opening.morph.coverage = submenus::coverage }
+    SideEffect { opening.morph.retreat = submenus::retreat }
     // A submenu's glass stands over the page and the menu together.
     val stacked = remember(opening) { QuvenGlassBackdrop() }
     val submenu = submenus.shown
@@ -260,6 +260,7 @@ private fun OpenSubmenu(
         snapshotFlow { slot.expanded || submenu.morph.isShown }.first { !it }
         slot.release(submenu)
     }
+    SideEffect { submenu.morph.retreat = { form.ownRetreat } }
     if (expanded) BackHandler(onBack = slot::close)
     // The row as it stood when it was pressed, before its menu receded.
     val row = remember(submenu) { (submenu.morph.anchorInWindow ?: Rect.Zero).translate(-stage.origin) }

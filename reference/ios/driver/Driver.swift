@@ -4,7 +4,7 @@ import XCTest
 ///
 /// Steps are separated by `;` and their fields by `|`, with coordinates in points from the top-left corner:
 /// `launch|bundle|KEY=VALUE...`, `activate|bundle`, `tap|label`, `heldby|label|seconds|name`, `tapat|x|y`, `press|x|y|seconds`,
-/// `drag|x1|y1|x2|y2|hold`, `wait|seconds`, `shot|name`, `dump|name`.
+/// `drag|x1|y1|x2|y2|hold`, `turn|way` with a way of `portrait`, `left`, `right` or `down`, `wait|seconds`, `shot|name`, `dump|name`.
 final class Driver: XCTestCase {
     private var app: XCUIApplication!
 
@@ -18,6 +18,8 @@ final class Driver: XCTestCase {
         }
     }
 
+    private static let ways: [String: UIDeviceOrientation] = ["portrait": .portrait, "left": .landscapeLeft, "right": .landscapeRight, "down": .portraitUpsideDown]
+
     @MainActor
     private func run(_ verb: String, _ fields: [String]) {
         let numbers = fields.compactMap(Double.init)
@@ -29,6 +31,10 @@ final class Driver: XCTestCase {
                 return (pair[0], pair.count > 1 ? pair[1] : "1")
             })
             app.launch()
+        case "turn":
+            // A tablet reads some of its glass along the axes of its panel, so a scene is worth seeing both ways up.
+            guard let way = Self.ways[fields[0]] else { return XCTFail("\(fields[0]) is no way up.") }
+            XCUIDevice.shared.orientation = way
         case "activate":
             app = XCUIApplication(bundleIdentifier: fields[0])
             app.activate()

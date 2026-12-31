@@ -3,6 +3,12 @@ package tv.quven.glass
 import android.app.Application
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -10,9 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -30,8 +33,8 @@ class GlassPillMotionTest {
         compose.setContent { scope = rememberCoroutineScope() }
         compose.mainClock.advanceTimeByFrame()
         fun moveBoth(index: Int) = compose.runOnIdle {
-            scope.launch { stretching.moveTo(index, Width, Width + Gap, dynamics(PillEdges.Stretching), reduceMotion = false) }
-            scope.launch { together.moveTo(index, Width, Width + Gap, dynamics(PillEdges.Together), reduceMotion = false) }
+            scope.launch { stretching.moveTo(index, Rooms, dynamics(PillEdges.Stretching), reduceMotion = false) }
+            scope.launch { together.moveTo(index, Rooms, dynamics(PillEdges.Together), reduceMotion = false) }
         }
         moveBoth(0)
         compose.mainClock.advanceTimeByFrame()
@@ -55,17 +58,17 @@ class GlassPillMotionTest {
         compose.setContent { scope = rememberCoroutineScope() }
         compose.mainClock.advanceTimeByFrame()
         val moves = dynamics(PillEdges.Together)
-        compose.runOnIdle { scope.launch { motion.moveTo(0, Width, Width + Gap, moves, reduceMotion = false) } }
+        compose.runOnIdle { scope.launch { motion.moveTo(0, Rooms, moves, reduceMotion = false) } }
         compose.mainClock.advanceTimeByFrame()
         lateinit var cutShort: Job
-        compose.runOnIdle { cutShort = scope.launch { motion.moveTo(2, Width, Width + Gap, moves, reduceMotion = false) } }
+        compose.runOnIdle { cutShort = scope.launch { motion.moveTo(2, Rooms, moves, reduceMotion = false) } }
         compose.mainClock.advanceTimeBy(100)
         compose.runOnIdle { cutShort.cancel() }
         // A drag lets go right over the option, so the pill stands where the next move sends it.
         compose.runOnIdle {
             scope.launch {
-                motion.follow(2 * (Width + Gap) + Width / 2f, Width, 3 * Width + 2 * Gap)
-                motion.moveTo(2, Width, Width + Gap, moves, reduceMotion = false)
+                motion.follow((2 * (Width + Gap) + Width / 2f).dp, Rooms)
+                motion.moveTo(2, Rooms, moves, reduceMotion = false)
             }
         }
         compose.mainClock.advanceTimeBy(400)
@@ -82,9 +85,9 @@ class GlassPillMotionTest {
         compose.mainClock.advanceTimeByFrame()
         // The tab bar's own spring, slow enough for a lens held a fixed while to settle before the pill arrives.
         val moves = PillDynamics(0.96f, 324f, PillEdges.Together, PressSprings(QuvenGlassStyle.Standard.slideSpring()))
-        compose.runOnIdle { scope.launch { motion.moveTo(0, Width, Width + Gap, moves, reduceMotion = false) } }
+        compose.runOnIdle { scope.launch { motion.moveTo(0, Rooms, moves, reduceMotion = false) } }
         compose.mainClock.advanceTimeByFrame()
-        compose.runOnIdle { scope.launch { motion.moveTo(2, Width, Width + Gap, moves, reduceMotion = false) } }
+        compose.runOnIdle { scope.launch { motion.moveTo(2, Rooms, moves, reduceMotion = false) } }
         val target = 2 * (Width + Gap)
 
         val lifts = (1..60).map {
@@ -98,11 +101,35 @@ class GlassPillMotionTest {
         assertEquals(0f, lifts.last().second, 0.001f)
     }
 
+    @Test
+    fun aPill_takesTheWidthOfTheOptionItMovesTo_andNeverStretchesForIt() {
+        val motion = GlassPillMotion()
+        val tabs = OptionRooms(listOf(60.dp, 100.dp), height = 36.dp, gap = 0.dp)
+        lateinit var scope: CoroutineScope
+        compose.mainClock.autoAdvance = false
+        compose.setContent { scope = rememberCoroutineScope() }
+        compose.mainClock.advanceTimeByFrame()
+        fun move(index: Int) = compose.runOnIdle { scope.launch { motion.moveTo(index, tabs, dynamics(PillEdges.Together), reduceMotion = false) } }
+        move(0)
+        compose.mainClock.advanceTimeByFrame()
+
+        move(1)
+        repeat(60) {
+            compose.mainClock.advanceTimeByFrame()
+            val frame = motion.frame(tabs.height, Density(1f))
+            assertEquals("as wide as it rests", frame.restWidth, frame.right - frame.left, 0.5f)
+        }
+
+        assertEquals(100f, motion.rest.value, 0.5f)
+        assertEquals(60f, motion.start.value, 0.5f)
+    }
+
     private fun dynamics(edges: PillEdges): PillDynamics =
         PillDynamics(QuvenGlassStyle.Standard.slideDamping, QuvenGlassStyle.Standard.slideStiffness, edges, PressSprings(QuvenGlassStyle.Standard.slideSpring()))
 
     private companion object {
         const val Width = 80f
         const val Gap = 2f
+        val Rooms = OptionRooms.alike(3, DpSize(Width.dp, 32.dp), Gap.dp)
     }
 }

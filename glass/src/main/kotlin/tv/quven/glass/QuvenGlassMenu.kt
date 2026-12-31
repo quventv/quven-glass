@@ -124,7 +124,7 @@ public fun QuvenGlassMenu(
     CompositionLocalProvider(LocalOpenMenu provides menu) {
         Column(
             modifier
-                .graphicsLayer { alpha = lerp(1f, CoveredAlpha, submenus?.coverage() ?: 0f) }
+                .graphicsLayer { alpha = submenus?.retreat()?.opacity ?: 1f }
                 .widthIn(min = metrics.width + menu.widening, max = metrics.maxWidth)
                 .width(IntrinsicSize.Max)
                 .onPlaced { touch.menu = it }
@@ -710,9 +710,6 @@ private const val LabelLineHeight = 1.22f
 private const val LabelSpacing = 1.194f
 private val LabelBreathing = 4.dp
 
-// Measured on a system menu holding a submenu open on an iPhone.
-private const val CoveredAlpha = 0.4f
-
 /**
  * A submenu a [QuvenGlassSubmenu] opens over its menu, kept in step with the entry's parameters.
  *
@@ -770,11 +767,11 @@ internal class SubmenuSlot(private val form: QuvenGlassSubmenuForm) {
     }
 
     /**
-     * Returns how far the menu stands covered by its submenu, from 0 to 1; one that stands beside it never covers it.
+     * Returns what the menu gives up to its submenu, as far as that has come.
      *
-     * @return The coverage.
+     * @return The retreat, or none without a submenu.
      */
-    fun coverage(): Float = shown?.takeIf { form.covers }?.morph?.progress?.value?.coerceIn(0f, 1f) ?: 0f
+    fun retreat(): MenuRetreat = shown?.morph?.progress?.value?.coerceIn(0f, 1f)?.let(form.retreat::at) ?: MenuRetreat.None
 }
 
 /** Provides the submenu slot of the menu a [QuvenGlassMenuHost] draws, `null` inside a submenu. */

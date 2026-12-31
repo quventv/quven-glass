@@ -149,16 +149,25 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
      * @param aura Where the recorded layer keeps the wide blur.
      * @param seeThrough Whether the backdrop's own alpha holds, letting what lies under the glass show where the backdrop
      * has no content.
+     * @param screen The screen it is drawn on.
      * @return The glass program, reading the backdrop the renderer has recorded.
      */
-    fun effect(surfaces: List<GlassSurface>, style: QuvenGlassStyle, blend: Float, density: Density, aura: GlassAura, seeThrough: Boolean = false): RenderEffect {
+    fun effect(
+        surfaces: List<GlassSurface>,
+        style: QuvenGlassStyle,
+        blend: Float,
+        density: Density,
+        aura: GlassAura,
+        seeThrough: Boolean = false,
+        screen: GlassScreen = GlassScreen(),
+    ): RenderEffect {
         val count = minOf(surfaces.size, MaxGlassSurfaces)
         pillLooks.fill(0f)
         val largest = surfaces.maxOf(GlassSurface::restSide)
         for (index in 0 until count) bind(index * 4, index, surfaces[index], largest, style, density)
         bindSurfaces(count, blend)
         bindBackdrop(aura, style, seeThrough)
-        bindMaterial(style, density.density)
+        bindMaterial(style, density.density, screen)
         bindPress(style, density.density)
         return RenderEffect.createRuntimeShaderEffect(shader, LiquidGlassContent)
     }
@@ -197,13 +206,14 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         with(shelf.bounds) { setFloatUniform(edge.uniform, left + 0.5f, top + 0.5f, right - 0.5f, bottom - 0.5f) }
     }
 
-    private fun bindMaterial(style: QuvenGlassStyle, dp: Float) = with(shader) {
+    private fun bindMaterial(style: QuvenGlassStyle, dp: Float, screen: GlassScreen) = with(shader) {
         val radians = Math.toRadians(style.lightAngle.toDouble())
         setFloatUniform(LiquidGlassUniform.Light.uniform, style.specular, sin(radians).toFloat(), -cos(radians).toFloat(), style.rim.below)
         with(style.rim) { setFloatUniform(LiquidGlassUniform.RimLook.uniform, mirrors, vivid, spares, bites) }
         setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp, style.lens.outset.value * dp)
         with(style.lens) { setFloatUniform(LiquidGlassUniform.LensLook.uniform, spreadWidth.value * dp, spread.value * dp, partingWidth.value * dp, parting.value * dp) }
-        setFloatUniform(LiquidGlassUniform.RimDark.uniform, style.rimShade, style.rim.rings, style.rim.evens, style.rim.shines)
+        with(style.lens.partingAxes(screen.isOnItsSide)) { setFloatUniform(LiquidGlassUniform.Parting.uniform, this[0] * dp, this[1] * dp, this[2] * dp, this[3] * dp) }
+        setFloatUniform(LiquidGlassUniform.RimDark.uniform, style.rimShade, style.rim.rings, style.rim.evens, style.rim.shines * screen.rimShare)
         with(GlassTint.of(style.tint, style.tintFollows)) {
             setFloatUniform(LiquidGlassUniform.Tint.uniform, base[0], base[1], base[2], style.tint.alpha)
             setFloatUniform(LiquidGlassUniform.TintLift.uniform, lift[0], lift[1], lift[2], through)

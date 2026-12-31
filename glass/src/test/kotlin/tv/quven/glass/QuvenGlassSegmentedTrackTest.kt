@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -217,7 +220,33 @@ class QuvenGlassSegmentedTrackTest {
         (1 until 4).forEach { assertEquals(first - it * (OptionWidth + FractionalGap), optionBounds(it).right.value, HundredthOfAPixel) }
     }
 
-    private fun render(followsDrags: Boolean = false, options: Int = 3, gap: Dp = Gap.dp, direction: LayoutDirection = LayoutDirection.Ltr) {
+    @Test
+    fun anOptionAskedFor_wearsTheHeldLookAtOnce_atTheTopOfATabletsWindow_andOnAPhoneOnlyUnderItsLens() {
+        var feel by mutableStateOf(QuvenGlassTrackFeel.TopTabBar)
+        render(feel = { feel })
+        fun dressed() = (0..2).filter { compose.onNodeWithTag(option(it)).fetchSemanticsNode().config[SemanticsProperties.Selected] }
+
+        compose.onNodeWithTag(option(2)).performTouchInput { down(center) }
+        compose.waitForIdle()
+        assertEquals(listOf(2), dressed())
+
+        compose.onNodeWithTag(option(2)).performTouchInput { cancel() }
+        compose.waitForIdle()
+        assertEquals(listOf(0), dressed())
+
+        compose.runOnIdle { feel = QuvenGlassTrackFeel.TabBar }
+        compose.onNodeWithTag(option(2)).performTouchInput { down(center) }
+        compose.waitForIdle()
+        assertEquals("the lens shows it, over the row", emptyList<Int>(), dressed())
+    }
+
+    private fun render(
+        followsDrags: Boolean = false,
+        options: Int = 3,
+        gap: Dp = Gap.dp,
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        feel: () -> QuvenGlassTrackFeel = { QuvenGlassTrackFeel.TabBar },
+    ) {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 Box(Modifier.size(400.dp)) {
@@ -234,8 +263,9 @@ class QuvenGlassSegmentedTrackTest {
                         backdrop = current,
                         reduceMotion = reduceMotion,
                         onDraggedTo = if (followsDrags) { option -> draggedTo += option; held = option } else null,
-                    ) { index, _ ->
-                        Box(Modifier.fillMaxSize().testTag(option(index)).clickable { held = index })
+                        feel = feel(),
+                    ) { index, isHeld ->
+                        Box(Modifier.fillMaxSize().testTag(option(index)).semantics { selected = isHeld }.clickable { held = index })
                     }
                 }
             }

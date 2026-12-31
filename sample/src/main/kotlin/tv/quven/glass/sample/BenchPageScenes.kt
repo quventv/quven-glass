@@ -84,16 +84,38 @@ internal fun BenchJoins() {
 @Composable
 private fun Piece(width: Dp, height: Dp) = Box(Modifier.size(width, height).quvenLiquidGlass(LocalQuvenGlassBackdrop.current, shape = CircleShape))
 
-/** Draws a page whose content meets a navigation bar and a toolbar with [style]. */
+/**
+ * Where a page of the bench stands under its bars.
+ *
+ * @property rise How far the page has scrolled under the bar at the top.
+ * @property topBar The room the bar at the top takes, from the window's edge.
+ * @property footBar The room the toolbar takes at the foot.
+ * @property titleTop The room above the title.
+ * @property footSide The room between the buttons at the foot and the window's sides.
+ * @property footGap The room under them.
+ * @property foot How large they are, which an iPad draws as those of its bar at the top.
+ */
+internal class PagePlaces(val rise: Dp, val topBar: Dp, val footBar: Dp, val titleTop: Dp, val footSide: Dp, val footGap: Dp, val foot: QuvenGlassToolbarPlace) {
+
+    companion object {
+        /** Gets the places an iPhone gives them. */
+        val Phone: PagePlaces = PagePlaces(rise = 78.dp, topBar = 122.dp, footBar = 86.dp, titleTop = 80.dp, footSide = 28.dp, footGap = 28.dp, foot = QuvenGlassToolbarPlace.Foot)
+
+        /** Gets the places an iPad gives them, its page in the middle of the window. */
+        val Tablet: PagePlaces = PagePlaces(rise = 136.2.dp, topBar = 64.dp, footBar = 77.dp, titleTop = 22.dp, footSide = 10.dp, footGap = 26.dp, foot = QuvenGlassToolbarPlace.Top)
+    }
+}
+
+/** Draws a page whose content meets a navigation bar and a toolbar with [style], where [places] stands them. */
 @Composable
-internal fun BoxScope.BenchEdges(style: QuvenGlassScrollEdgeStyle) {
+internal fun BoxScope.BenchEdges(style: QuvenGlassScrollEdgeStyle, places: PagePlaces = PagePlaces.Phone) {
     val page = rememberQuvenGlassBackdrop()
-    BenchScrollingPage(PageRise, Modifier.quvenGlassSource(page).quvenGlassScrollEdge(top = TopBar, bottom = BottomBar, style = style))
+    BenchScrollingPage(places.rise, Modifier.quvenGlassSource(page).quvenGlassScrollEdge(top = places.topBar, bottom = places.footBar, style = style))
     CompositionLocalProvider(LocalQuvenGlassBackdrop provides page) {
-        BasicText("Library", Modifier.align(Alignment.TopCenter).padding(top = 80.dp), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk())
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 28.dp), Arrangement.SpaceBetween) {
-            BenchFootGroup("share")
-            BenchFootGroup("play")
+        BasicText("Library", Modifier.align(Alignment.TopCenter).padding(top = places.titleTop), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk())
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = places.footSide, end = places.footSide, bottom = places.footGap), Arrangement.SpaceBetween) {
+            BenchFootGroup("share", place = places.foot)
+            BenchFootGroup("play", place = places.foot)
         }
     }
 }
@@ -110,7 +132,8 @@ internal fun BoxScope.BenchFootGroups() {
 }
 
 @Composable
-private fun BenchFootGroup(vararg glyphs: String) = QuvenGlassToolbarGroup(glyphs.map { QuvenGlassToolbarItem(barGlyph(it), it) {} }, place = QuvenGlassToolbarPlace.Foot)
+private fun BenchFootGroup(vararg glyphs: String, place: QuvenGlassToolbarPlace = QuvenGlassToolbarPlace.Foot) =
+    QuvenGlassToolbarGroup(glyphs.map { QuvenGlassToolbarItem(barGlyph(it), it) {} }, place = place)
 
 /** Draws the tab bar over a page that scrolls, which folds it, with a player's strip above it. */
 @Composable
@@ -153,7 +176,7 @@ internal fun BoxScope.BenchSidebar() {
 @Composable
 private fun BoxScope.BenchScrollingPage(from: Dp, modifier: Modifier) {
     val start = with(LocalDensity.current) { from.roundToPx() }
-    Box(Modifier.matchParentSize().background(Color.Black).then(modifier).verticalScroll(rememberScrollState(start))) {
+    Box(Modifier.matchParentSize().background(Color.Black).then(modifier).verticalScroll(rememberScrollState(start)), Alignment.TopCenter) {
         BenchPicture()
     }
 }
@@ -170,8 +193,3 @@ internal const val PicturePixels = 3f
 
 private val Int.pt: Dp get() = (this / PicturePixels).dp
 private val JoinSpacing = 24.dp
-
-// Where the iPhone's page of the same scene stands, and the room its bars take.
-private val PageRise = 78.dp
-private val TopBar = 122.dp
-private val BottomBar = 86.dp

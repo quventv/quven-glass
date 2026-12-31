@@ -69,8 +69,9 @@ public fun <T> QuvenGlassSegmentedControl(
 ) {
     val optionSize = DpSize(optionWidth, ControlHeight - PillInset * 2)
     val presses = remember { GlassTrackPresses() }
-    presses.lay(options.size, optionWidth, PillInset * 2, PillInset, LocalDensity.current)
-    val motion = rememberTrackedPillMotion(presses, selected, options.size, optionSize, PillInset * 2, SegmentDynamics, reduceMotion)
+    val rooms = remember(options.size, optionSize) { OptionRooms.alike(options.size, optionSize, gap = PillInset * 2) }
+    presses.lay(rooms, PillInset, LocalDensity.current)
+    val motion = rememberTrackedPillMotion(presses, selected, rooms, SegmentDynamics, reduceMotion)
     val answer = rememberDragAnswer(options, onSelect)
     val lens = remember { LensLift() }
     val current by rememberUpdatedState(selected)
@@ -91,7 +92,7 @@ public fun <T> QuvenGlassSegmentedControl(
             thumb = thumb,
             lift = { lens.value },
             centre = { size ->
-                val frame = motion.frame(optionSize, this)
+                val frame = motion.frame(rooms.height, this)
                 Offset(PillInset.toPx() + (frame.left + frame.right) / 2f, size.height / 2f)
             },
             liquid = QuvenGlass.isLiquidSupported && !reduceMotion,

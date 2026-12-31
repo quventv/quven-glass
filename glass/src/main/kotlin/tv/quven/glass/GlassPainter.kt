@@ -15,6 +15,7 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.requireView
 
 /**
  * Paints glass surfaces for the node that owns it: Liquid Glass over the backdrop once both stand in place, and the
@@ -83,7 +84,7 @@ internal class GlassPainter(private val node: DelegatableNode) {
             return
         }
         val drawer = renderer ?: LiquidGlassRenderer(node.requireGraphicsContext()).also { renderer = it }
-        with(drawer) { drawGlass(surfaces, style, blend, source, origin - sourceOrigin, backdrop.seeThrough) }
+        with(drawer) { drawGlass(surfaces, style, blend, source, origin - sourceOrigin, backdrop.seeThrough, GlassScreen.of(node.requireView().resources.configuration)) }
     }
 
     /**

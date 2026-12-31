@@ -9,12 +9,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,36 +38,6 @@ private const val ArrivedDp = 8f
 
 // Measured on the system's tab bar on an iPad: the platter is gone within 40 ms of the press, and comes back over about
 // 120 ms once the lens has been gone 50 ms.
-
-/**
- * Returns the index of the option under a point of a row of options.
- *
- * @param x The point's distance from the row's start.
- * @param count The number of options.
- * @param optionWidth The width of an option.
- * @param gap The space between two options.
- * @return The option's index, or -1 where the point falls before the row, past its end or in a gap.
- */
-internal fun optionAt(x: Float, count: Int, optionWidth: Float, gap: Float): Int {
-    if (x < 0f || count <= 0 || optionWidth <= 0f) return -1
-    val step = optionWidth + gap
-    val index = floor(x / step).toInt()
-    return if (index < count && x - index * step < optionWidth) index else -1
-}
-
-/**
- * Returns the index of the option nearest a point of a row of options, a point in a gap or past either end included.
- *
- * @param x The point's distance from the row's start.
- * @param count The number of options.
- * @param optionWidth The width of an option.
- * @param gap The space between two options.
- * @return The option's index, or -1 for a row of none.
- */
-internal fun optionNearest(x: Float, count: Int, optionWidth: Float, gap: Float): Int {
-    if (count <= 0) return -1
-    return ((x - optionWidth / 2f) / (optionWidth + gap)).roundToInt().coerceIn(0, count - 1)
-}
 
 /**
  * How the two edges of a pill slide to another option, each on a share of the slide spring's stiffness.
@@ -184,6 +153,9 @@ internal class GlassPillMotion {
     /** Gets the pill's end edge. */
     val end = Animatable(0f)
 
+    /** Gets the width the pill rests at, that of the option it holds, or one between two on its way from one to the other. */
+    val rest = Animatable(0f)
+
     /** Gets the pill's opacity. */
     val alpha = Animatable(0f)
 
@@ -207,34 +179,40 @@ internal class GlassPillMotion {
     /**
      * Returns where the pill stands at this frame, its height thinned by its stretch.
      *
-     * @param optionSize The size every option takes.
+     * @param height The height of an option.
      * @param density The density the frame is measured at.
      * @return The frame.
      */
-    fun frame(optionSize: DpSize, density: Density): PillFrame = with(density) {
+    fun frame(height: Dp, density: Density): PillFrame = with(density) {
         val left = start.value.dp.toPx()
         val right = end.value.dp.toPx()
-        val restWidth = optionSize.width.toPx()
-        val restHeight = optionSize.height.toPx()
+        val restWidth = rest.value.dp.toPx()
+        val restHeight = height.toPx()
         val drawn = restHeight * pillSquash(right - left, restWidth)
         val top = (restHeight - drawn) / 2f
         PillFrame(left, right, top, top + drawn, restWidth, restHeight, this.density)
     }
 
     /**
-     * Centres the pill under a dragging finger, within the row of options.
+     * Centres the pill under a dragging finger, within the row of options, as wide as the option it passes.
      *
      * @param centre The finger's distance from the first option's start.
-     * @param width The width of an option.
-     * @param span The width of the whole row of options.
+     * @param rooms Where the options stand.
      */
-    suspend fun follow(centre: Float, width: Float, span: Float) {
-        val from = (centre - width / 2f).coerceIn(0f, maxOf(0f, span - width))
+    suspend fun follow(centre: Dp, rooms: OptionRooms) {
+        val over = rooms.nearest(centre).takeIf { it >= 0 } ?: return
+        val width = rooms.widths[over]
+        val from = (centre - width / 2f).coerceIn(0.dp, maxOf(0.dp, rooms.span - width))
         placed = true
         asked = true
+        stand(from.value, width.value)
+        alpha.snapTo(1f)
+    }
+
+    private suspend fun stand(from: Float, width: Float) {
         start.snapTo(from)
         end.snapTo(from + width)
-        alpha.snapTo(1f)
+        rest.snapTo(width)
     }
 
     // Brings the travel's lift back to rest.
@@ -246,12 +224,11 @@ internal class GlassPillMotion {
      * Moves the pill to option [index], or fades it where it stands for a negative index.
      *
      * @param index The option's index, or a negative value for none.
-     * @param width The width of an option.
-     * @param step The distance from one option's start to the next one's.
+     * @param rooms Where the options stand.
      * @param dynamics How the pill moves.
      * @param reduceMotion Whether motion is reduced, which fades the pill out and in at its new place.
      */
-    suspend fun moveTo(index: Int, width: Float, step: Float, dynamics: PillDynamics, reduceMotion: Boolean): Unit = coroutineScope {
+    suspend fun moveTo(index: Int, rooms: OptionRooms, dynamics: PillDynamics, reduceMotion: Boolean): Unit = coroutineScope {
         // The first answer draws the pill at once; a pill shown later fades in.
         val first = !asked
         asked = true
@@ -260,12 +237,12 @@ internal class GlassPillMotion {
             alpha.animateTo(0f, tween(PillFadeMillis))
             return@coroutineScope
         }
-        val toStart = index * step
+        val width = rooms.widths[index].value
+        val toStart = rooms.startOf(index).value
         val toEnd = toStart + width
         if (!placed) {
             placed = true
-            start.snapTo(toStart)
-            end.snapTo(toEnd)
+            stand(toStart, width)
             if (first) alpha.snapTo(1f) else alpha.animateTo(1f, tween(PillFadeMillis))
             return@coroutineScope
         }
@@ -273,8 +250,7 @@ internal class GlassPillMotion {
             travel.snapTo(0f)
             if (start.value != toStart || end.value != toEnd) {
                 if (alpha.value > 0f) alpha.animateTo(0f, tween(ReducedMotionFadeMillis / 2))
-                start.snapTo(toStart)
-                end.snapTo(toEnd)
+                stand(toStart, width)
             }
             alpha.animateTo(1f, tween(ReducedMotionFadeMillis / 2))
             return@coroutineScope
@@ -292,9 +268,8 @@ internal class GlassPillMotion {
             // A travel a newer move cut short settles here too, so the lens never stays lifted.
             settleTravel()
         }
-        launch {
-            start.animateTo(toStart, dynamics.slide(leads = !forward))
-        }
+        launch { start.animateTo(toStart, dynamics.slide(leads = !forward)) }
+        launch { rest.animateTo(width, dynamics.slide(leads = forward)) }
         end.animateTo(toEnd, dynamics.slide(leads = forward))
     }
 }

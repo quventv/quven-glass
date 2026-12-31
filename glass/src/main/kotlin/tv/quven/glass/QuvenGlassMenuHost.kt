@@ -315,8 +315,7 @@ internal fun QuvenGlassMorphPlacement.within(top: Float, bottom: Float): QuvenGl
 internal fun QuvenGlassMorphPlacement.heldBetween(top: Float, bottom: Float): QuvenGlassMorphPlacement =
     QuvenGlassMorphPlacement { size, anchor, space, density ->
         val placed = place(size, anchor, space, density)
-        val highest = top.roundToInt()
-        IntOffset(placed.x, placed.y.coerceIn(highest, (bottom.roundToInt() - size.height).coerceAtLeast(highest)))
+        IntOffset(placed.x, placed.y.keptBetween(top.roundToInt(), bottom.roundToInt(), size.height))
     }
 
 /**

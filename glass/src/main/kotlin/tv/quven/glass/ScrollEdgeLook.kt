@@ -56,27 +56,35 @@ internal abstract class ScrollEdgeLook {
 }
 
 /**
- * The soft edge, which blurs and darkens towards the screen's edge and ends nowhere: as deep under a navigation bar as under a toolbar, and
- * under a taller bar the same shade standing further in, whole behind it.
+ * The soft edge, which blurs and darkens towards the screen's edge and ends nowhere. Under a bar of 80 dp or more it reaches as deep whatever stands
+ * there, and less under a shorter one, all of it in proportion; under one taller than a phone's navigation bar with its status bar the same shade
+ * stands further in, whole behind it.
  */
 internal object SoftScrollEdge : ScrollEdgeLook() {
     override val blurs: List<EdgeBlur> = listOf(
         // A veil of blur first, so no line turns from sharp to deep at once.
-        EdgeBlur(1.2f) { depth, bar -> 1f - smoothstep(75f, Reach, depth - wholeUnder(bar)) },
-        EdgeBlur(3f) { depth, bar -> 1f - smoothstep(10f, 75f, depth - wholeUnder(bar)) },
-        EdgeBlur(EdgeHaze) { depth, bar -> 0.52f * (1f - smoothstep(0f, 100f, depth - wholeUnder(bar))) },
+        EdgeBlur(1.2f) { depth, bar -> 1f - smoothstep(75f, Reach, at(depth, bar)) },
+        EdgeBlur(3f) { depth, bar -> 1f - smoothstep(10f, 75f, at(depth, bar)) },
+        EdgeBlur(EdgeHaze) { depth, bar -> 0.52f * (1f - smoothstep(0f, 100f, at(depth, bar))) },
     )
     override val tone: ColorFilter? get() = null
 
-    override fun reach(bar: Float): Float = Reach + wholeUnder(bar)
+    override fun reach(bar: Float): Float = reachPast(bar) + wholeUnder(bar)
 
-    override fun dimmed(depth: Float, bar: Float): Float =
-        MostBlack * (1f - smoothstep(0f, 1f, ((depth - wholeUnder(bar)) / Reach).coerceAtLeast(0f).pow(DimCurve)))
+    override fun dimmed(depth: Float, bar: Float): Float = MostBlack * (1f - smoothstep(0f, 1f, (at(depth, bar) / Reach).coerceAtLeast(0f).pow(DimCurve)))
+
+    // Where a depth stands in the shade of a bar tall enough for all of it.
+    private fun at(depth: Float, bar: Float): Float = (depth - wholeUnder(bar)) * Reach / reachPast(bar)
+
+    // Read under eight bars of an iPad, from 10 to 160 pt, within 0.3 pt.
+    private fun reachPast(bar: Float): Float = minOf(Reach, ShortestReach + ReachByBar * bar)
 
     // How deep the shade stays whole: nothing under the system's own bars, half of what a taller one adds.
     private fun wholeUnder(bar: Float): Float = TallShare * max(0f, bar - NavigationBar)
 
     private const val Reach = 115.4f
+    private const val ShortestReach = 38.4f
+    private const val ReachByBar = 0.96f
     private const val MostBlack = 0.562f
     private const val DimCurve = 1.132f
     private const val NavigationBar = 122f
@@ -84,14 +92,16 @@ internal object SoftScrollEdge : ScrollEdgeLook() {
 }
 
 /**
- * The hard edge, a band of dark glass as tall as the bar that ends on a sharp line, near which it blurs a little less.
+ * The hard edge, a band of dark glass as tall as the bar that ends on a sharp line, near which it blurs far less.
  *
  * @property cover The colour an application hides the content under, or [Color.Unspecified] for the system's glass.
  */
 internal class HardScrollEdge(override val cover: Color = Color.Unspecified) : ScrollEdgeLook() {
     override val blurs: List<EdgeBlur> = listOf(
-        EdgeBlur(5.6f) { depth, bar -> 1f - 0.3f * max(0f, 1f - (bar - depth) / 45f).pow(1.3f) },
-        EdgeBlur(EdgeHaze) { _, _ -> 0.42f },
+        // Read on an iPhone and an iPad from waves of 24, 48 and 96 pt under the band, which both leave alike.
+        EdgeBlur(2f) { _, _ -> 1f },
+        EdgeBlur(4.54f) { depth, bar -> smoothstep(12f, 58f, bar - depth) },
+        EdgeBlur(30f) { _, _ -> 0.49f },
     )
     override val tone: ColorFilter get() = DarkGlass
 

@@ -135,11 +135,7 @@ public fun QuvenGlassCircularGauge(
     val level = value.coerceIn(0f, 1f)
     Box(modifier.size(RingDiameter).progressSemantics(level), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(RingDiameter)) { with(style) { drawRing(level, color) } }
-        GlassWords(
-            valueLabel,
-            Modifier.padding(bottom = style.valueRise * 2),
-            style = GaugeValue.merge(textStyle).merge(TextStyle(color = color)),
-        )
+        Box(Modifier.padding(bottom = style.valueRise * 2)) { CentredWords(valueLabel, GaugeValue.merge(textStyle).merge(TextStyle(color = color))) }
         if (style.holdsCaption && label != null) {
             GlassWords(label, style = GaugeCaption.merge(textStyle).merge(TextStyle(color = color)), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = CaptionRise))
         }

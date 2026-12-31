@@ -24,8 +24,8 @@ import kotlin.math.min
  * @property topRight The radius of the top-right corner.
  * @property bottomRight The radius of the bottom-right corner.
  * @property bottomLeft The radius of the bottom-left corner.
- * @property wedge How far the form turns into a wedge filling [rect], its apex on the bottom edge's middle for a
- * positive value and the top edge's for a negative one, from -1 to 1; 0 for the rounded rectangle alone.
+ * @property wedge How far the form turns into a wedge filling [rect], up to 1: its apex on the middle of the bottom edge for a positive value and of
+ * the top edge for a negative one, or, from 1 to 2, of the right edge and of the left one; 0 for the rounded rectangle alone.
  */
 @Immutable
 internal data class GlassForm(

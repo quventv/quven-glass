@@ -87,7 +87,7 @@ internal class ArrivalMotion(private val opening: FiniteAnimationSpec<Float>, pr
  * The point of a panel, a wedge of glass joined to it.
  *
  * @property bounds The wedge's bounds, which reach inside the panel.
- * @property wedge 1 for a point that looks down, -1 for one that looks up, as [GlassForm.wedge] reads it.
+ * @property wedge Which way it looks, as [GlassForm.wedge] reads it and [PointLooks] writes it.
  */
 internal class PanelPoint(val bounds: Rect, val wedge: Float)
 
@@ -196,7 +196,7 @@ internal fun ArrivingPanel(
 /** Draws the body of glass at this frame, joined to the panel's point where it keeps one. */
 @Composable
 private fun ArrivingGlass(state: QuvenGlassMorphState, frame: MorphFrame, point: (Rect) -> PanelPoint?, glass: PanelGlass, modifier: Modifier) {
-    val style = glass.style.receded(state.coverage())
+    val style = glass.style.receded(state.retreat())
     val backdrop = glass.backdrop
     val body = remember(frame) { BodyShape(frame) }
     val tip = remember(frame) { PointShape { point(frame.open) } }

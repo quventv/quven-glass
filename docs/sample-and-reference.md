@@ -51,6 +51,17 @@ The script needs `numpy`, `pillow` and `scipy`; run it before building the iOS r
 `GLASS_BENCH`, `GLASS_BACKDROP` and `GLASS_OFFSET` name the same three. `flat_RRGGBB` and `wave_x_32_90` are pictures drawn on the
 spot, for reading a colour and a displacement. `adb shell wm size reset` and `wm density reset` give the phone its own screen back.
 
+On a tablet the canvas is an iPad's on its side, 1180 by 820 points: `wm size 2360x1640` and `wm density 320`. The scenes that lay
+controls where an iPad does are `tabs-top`, `bars-top`, `edges-soft-top` and `edges-hard-top`; the iPad shows them in `tabs`, `bars`,
+`edges-soft` and `edges-hard`.
+
+Two scenes of the reference ask the system for a choice instead of showing a control, at the places `GLASS_PLACES` lists:
+`askplaces` stands buttons that far from the window's side, each opening a confirmation, and `selections` fields at those heights,
+whose selected words open a menu. `readings` does the same with words that cannot be written.
+
+`reference/ios/driver` presses, drags, turns and photographs either device from a list of steps, and `fidelity.py` scores the captures
+of both. `reference/bench/tools/frames.swift` cuts a recording into the frames about each touch.
+
 ## iOS reference
 
 Needs Xcode with the iOS 26 SDK. `reference/ios/build-simulator.sh` builds for the simulator. For a device, run

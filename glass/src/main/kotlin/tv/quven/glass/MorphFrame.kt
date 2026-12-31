@@ -1,6 +1,7 @@
 package tv.quven.glass
 
 import android.os.Build
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -29,7 +30,6 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
-import kotlin.math.abs
 
 /**
  * Where a panel's glass stands at this frame, written by the layout and read, observed, by the glass's placement and shape and by
@@ -134,28 +134,46 @@ internal class Recession(val scale: Float, private val about: Offset) {
 }
 
 /**
- * Returns how the open panel recedes under the submenu over it.
+ * What a menu gives up while another is open from it.
  *
- * @param coverage How far the submenu covers it, from 0 to 1.
- * @return The recession.
+ * @property scale How large it stands, as a share of its own size.
+ * @property light What is left of the light from below on its rim.
+ * @property opacity How much of its entries shows.
  */
-internal fun QuvenGlassMorphState.recession(coverage: Float = this.coverage()): Recession {
-    if (coverage == 0f || openBounds == null) return Recession.None
-    return Recession(lerp(1f, RecededScale, coverage), heldCorner)
+@Immutable
+internal data class MenuRetreat(val scale: Float, val light: Float = 1f, val opacity: Float = 1f) {
+
+    /**
+     * Returns this retreat on its way.
+     *
+     * @param share How far along it is, from 0 to 1.
+     * @return The retreat so far.
+     */
+    fun at(share: Float): MenuRetreat = if (share == 0f) None else MenuRetreat(lerp(1f, scale, share), lerp(1f, light, share), lerp(1f, opacity, share))
+
+    companion object {
+        /** Gets the retreat of a menu that gives up nothing. */
+        val None: MenuRetreat = MenuRetreat(scale = 1f)
+    }
 }
 
 /**
- * Returns the material of a menu as it recedes under the submenu over it: the light from below fades on its rim.
+ * Returns how the open panel recedes while another is open from it.
  *
- * @param coverage How far the submenu covers it, from 0 to 1.
+ * @param retreat What it gives up.
+ * @return The recession.
+ */
+internal fun QuvenGlassMorphState.recession(retreat: MenuRetreat = this.retreat()): Recession =
+    if (retreat.scale == 1f || openBounds == null) Recession.None else Recession(retreat.scale, heldCorner)
+
+/**
+ * Returns the material of a menu as it recedes: the light from below fades on its rim.
+ *
+ * @param retreat What the menu gives up.
  * @return The material.
  */
-internal fun QuvenGlassStyle.receded(coverage: Float): QuvenGlassStyle =
-    if (coverage == 0f) this else copy(rim = rim.copy(below = rim.below * lerp(1f, RecededLight, coverage)))
-
-// Read on an iPhone with iOS 27.
-private const val RecededScale = 0.9725f
-private const val RecededLight = 0.4f
+internal fun QuvenGlassStyle.receded(retreat: MenuRetreat): QuvenGlassStyle =
+    if (retreat.light == 1f) this else copy(rim = rim.copy(below = rim.below * retreat.light))
 
 /**
  * Places a panel, telling whoever watches the opening where it stands open and whether it rises from its control: it does when it
@@ -172,7 +190,7 @@ internal fun QuvenGlassMorphState.open(size: IntSize, anchor: Rect, placement: Q
     val open = Rect(placement.place(size, anchor.toIntRectRounded(), space, density).toOffset(), size.toSize())
     rises = open.top < anchor.top && open.bottom in anchor.top..anchor.bottom + 1f
     openBounds = open
-    val x = if (abs(open.left - anchor.left) <= abs(open.right - anchor.right)) open.left else open.right
+    val x = if (open.center.x >= anchor.center.x) open.left else open.right
     heldCorner = Offset(x, if (rises) open.bottom else open.top)
     return open
 }

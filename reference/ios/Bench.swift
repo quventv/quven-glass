@@ -21,6 +21,9 @@ enum Bench {
     static let series = (environment["GLASS_SERIES"] ?? "").split(separator: ",").map(String.init)
     /// Whether the next picture of the series comes by itself a little after each touch, so one recording presses over them all.
     static let advances = environment["GLASS_ADVANCE"] != nil
+
+    /// Where a scene that asks how the system answers a place stands what it is asked with, in points.
+    static let places: [CGFloat] = (environment["GLASS_PLACES"] ?? "").split(separator: ",").compactMap { Double($0) }.map { CGFloat($0) }
     /// How fast the picture scrolls, in points a second, or 0 for a still one.
     static let sweep = CGFloat(Double(environment["GLASS_SWEEP"] ?? "") ?? 0)
     /// The tints of the scene that shows some, each as six digits, separated by commas.
@@ -373,6 +376,8 @@ struct BenchScreen: View {
     var body: some View {
         BenchScene(scene: scene)
             .environment(scroll)
+            // The keyboard covers a scene and never moves it: a tablet's would push a field out of the window.
+            .ignoresSafeArea(.keyboard)
             .statusBarHidden()
             .persistentSystemOverlays(.hidden)
             .preferredColorScheme(.dark)
@@ -414,7 +419,9 @@ struct BenchScene: View {
                     case "buttons": BenchButtons()
                     case "values": BenchValues()
                     case "fields": BenchFields()
-                    case "wheel": BenchWheel()
+                    case "selections": BenchSelections()
+        case "readings": BenchReadings()
+        case "wheel": BenchWheel()
                     case "calendar": BenchCalendar()
                     case "menus": BenchMenus()
                     case "menuplaces": BenchMenuPlaces()
@@ -423,6 +430,7 @@ struct BenchScene: View {
                     case "context": BenchContext()
                     case "dialogs": BenchDialogs()
                     case "asks": BenchAsks()
+        case "askplaces": BenchAskPlaces()
                     case "presses": BenchPresses()
                     case "interactive": BenchInteractive()
                     case "wide": BenchWideButtons()
@@ -548,7 +556,7 @@ struct BenchFields: View {
     @State private var open = true
 
     var body: some View {
-        Color.black.frame(width: 420, height: 912).at(0, 0)
+        Color.black
         TextField("Server name", text: $empty).textFieldStyle(.roundedBorder).inter(17).frame(width: 372).at(24, 90)
         TextField("Server name", text: $full).textFieldStyle(.roundedBorder).inter(17).frame(width: 372).at(24, 140)
         DisclosureGroup(isExpanded: $closed) { Text("Hidden") } label: { Text("Advanced").inter(17) }.frame(width: 372).at(24, 200)
@@ -559,12 +567,24 @@ struct BenchFields: View {
     }
 }
 
+/// The same words in fields at the heights of `Bench.places`, to see on which side of a selection its menu opens.
+struct BenchSelections: View {
+    @State private var words = Array(repeating: "Living room", count: Bench.places.count)
+
+    var body: some View {
+        Color.black
+        ForEach(Bench.places.indices, id: \.self) { index in
+            TextField("", text: $words[index]).textFieldStyle(.roundedBorder).inter(17).frame(width: 372).at(24, Bench.places[index])
+        }
+    }
+}
+
 /// The system's wheel.
 struct BenchWheel: View {
     @State private var hour = 7
 
     var body: some View {
-        Color.black.frame(width: 420, height: 912).at(0, 0)
+        Color.black
         Picker("", selection: $hour) { ForEach(0..<24, id: \.self) { Text("\($0)").inter(23).tag($0) } }
             .pickerStyle(.wheel).labelsHidden().frame(width: 300).at(60, 100)
     }
@@ -575,7 +595,7 @@ struct BenchCalendar: View {
     @State private var date = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 12))!
 
     var body: some View {
-        Color.black.frame(width: 420, height: 912).at(0, 0)
+        Color.black
         DatePicker("", selection: $date, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden().frame(width: 340).at(40, 100)
     }
 }
@@ -780,6 +800,26 @@ struct BenchAsks: View {
         BenchAsk(name: "Short", title: "Remove?", actions: ["Remove"]).at(24, 90)
         BenchAsk(name: "Long", title: "Remove this collection and every title it holds?", actions: ["Remove"]).at(150, 90)
         BenchAsk(name: "Two", title: "Remove this collection?", actions: ["Remove", "Remove with files"]).at(280, 90)
+    }
+}
+
+/// Words that can be selected and not written, at the heights of `Bench.places`: a selection's menu with no keyboard in the way.
+struct BenchReadings: View {
+    var body: some View {
+        Color.black
+        ForEach(Bench.places.indices, id: \.self) { index in
+            Text("Living room").inter(17).foregroundStyle(.white).textSelection(.enabled).at(32, Bench.places[index])
+        }
+    }
+}
+
+/// Buttons that start at `Bench.places` from the window's side, one under another, each asking for confirmation, to see how near the side the panel
+/// comes and where it turns to stand beside its button.
+struct BenchAskPlaces: View {
+    var body: some View {
+        ForEach(Bench.places.indices, id: \.self) { index in
+            BenchAsk(name: "At \(Int(Bench.places[index]))", title: "Remove?", actions: ["Remove"]).at(Bench.places[index], 60 + 80 * CGFloat(index))
+        }
     }
 }
 

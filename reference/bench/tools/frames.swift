@@ -1,7 +1,8 @@
 import AVFoundation
 import CoreImage
 
-// Reads a recording of the bench frame by frame: `frames <video> <folder> <seconds before> <seconds after>`.
+// Reads a recording of the bench frame by frame: `frames <video> <folder> <seconds before> <seconds after> [<width> <height>]`,
+// the bench being 420 by 912 points, a phone, unless its size is given. A film kept on its side is turned to the bench's way up.
 //
 // The strip at the top of the bench says when a finger is down and how far the picture is scrolled. Each touch gives a file
 // `touch-<n>.rgb` of the frames about it, a pixel to a point, and `touch-<n>.txt` of their times from the touch, whether the
@@ -11,7 +12,8 @@ let arguments = CommandLine.arguments
 let asset = AVURLAsset(url: URL(fileURLWithPath: arguments[1]))
 let folder = URL(fileURLWithPath: arguments[2])
 let before = Double(arguments[3])!, after = Double(arguments[4])!
-let width = 420, height = 912, cell = 8, left = 60
+let isSized = arguments.count > 6
+let width = isSized ? Int(arguments[5])! : 420, height = isSized ? Int(arguments[6])! : 912, cell = 8, left = 60
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
 let track = try await asset.loadTracks(withMediaType: .video)[0]
@@ -27,7 +29,8 @@ func eachFrame(from start: Double, to end: Double, _ body: (Double, CIImage) -> 
     reader.startReading()
     while let sample = output.copyNextSampleBuffer() {
         guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
-        let picture = CIImage(cvPixelBuffer: buffer)
+        let film = CIImage(cvPixelBuffer: buffer)
+        let picture = (film.extent.width > film.extent.height) == (width > height) ? film : film.oriented(.left)
         let scaled = picture.transformed(by: CGAffineTransform(scaleX: CGFloat(width) / picture.extent.width, y: CGFloat(height) / picture.extent.height), highQualityDownsample: true)
         autoreleasepool { body(CMSampleBufferGetPresentationTimeStamp(sample).seconds, scaled) }
     }

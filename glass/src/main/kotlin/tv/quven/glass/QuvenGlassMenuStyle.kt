@@ -81,7 +81,7 @@ public data class QuvenGlassMenuMetrics(
     val paletteInset: Dp = highlightInset,
     val submenuForm: QuvenGlassSubmenuForm = QuvenGlassSubmenuForm.OverRow,
     val submenuWidening: Dp = 0.dp,
-    val windowInset: Dp = 16.dp,
+    val windowInset: Dp = 8.dp,
 ) {
     /** Gets the distance from a menu's top to the middle of its first row. */
     internal val firstRowCentre: Dp
@@ -112,9 +112,12 @@ public data class QuvenGlassMenuMetrics(
             highlightInset = 8.dp,
             trailingCentre = 23.8.dp,
             highlightSliver = 0.25.dp,
-            paletteInset = 13.dp,
+            paletteInset = 5.dp,
+            paletteHeight = 52.dp,
+            paletteIconCentre = 16.75.dp,
+            paletteLabelCentre = 37.dp,
             submenuForm = QuvenGlassSubmenuForm.Beside,
-            submenuWidening = 8.5.dp,
+            submenuWidening = 10.5.dp,
         )
 
         /** Gets the layout of a menu on a phone, as iOS lays out its system menus. */

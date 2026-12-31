@@ -25,6 +25,12 @@ class QuvenGlassScrollEdgeTest {
     }
 
     @Test
+    fun underAShortBar_theSoftEdgeReachesLess_asReadOnAnIpad() {
+        mapOf(10f to 48f, 30f to 67.2f, 50f to 86.4f, 64f to 100f, 80f to 115.3f, 122f to 115.3f).forEach { (bar, reach) -> assertEquals(reach, SoftScrollEdge.reach(bar), 0.3f) }
+        assertEquals("the same shade, drawn together", SoftScrollEdge.dimmed(60f, bar = 122f), SoftScrollEdge.dimmed(60f * SoftScrollEdge.reach(50f) / SoftScrollEdge.reach(122f), bar = 50f), 0.001f)
+    }
+
+    @Test
     fun theSoftEdge_blursEveryRowAtTheScreensEdge_andNoneWhereItEnds_theFinestLast() {
         val (veil, deep, haze) = SoftScrollEdge.blurs
 
@@ -43,11 +49,12 @@ class QuvenGlassScrollEdgeTest {
     @Test
     fun aHardEdge_isAsTallAsItsBar_andSharpensTowardsItsLine() {
         val edge = HardScrollEdge()
-        val near = edge.blurs.first()
+        val (fine, deep) = edge.blurs
 
         assertEquals(122f, edge.reach(122f), 0f)
-        assertEquals(1f, near.share(40f, 122f), 0f)
-        assertEquals(0.7f, near.share(122f, 122f), 0.001f)
+        assertEquals(1f, fine.share(122f, 122f), 0f)
+        assertEquals("far from the line", 1f, deep.share(40f, 122f), 0f)
+        assertEquals("on the line", 0f, deep.share(122f, 122f), 0f)
         assertEquals(0f, edge.dimmed(0f, bar = 122f), 0f)
     }
 

@@ -58,6 +58,7 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     RimLook("rimLook", 4),
     Detail("detail", 3),
     LensLook("lensLook", 4),
+    Parting("parting", 4),
     RimDark("rimDark", 4),
     Tint("tint", 4),
     TintLift("tintLift", 4),
@@ -142,6 +143,7 @@ uniform float4 light;
 uniform float4 rimLook;
 uniform float3 detail;
 uniform float4 lensLook;
+uniform float4 parting;
 uniform float4 rimDark;
 uniform float4 tint;
 uniform float4 tintLift;
@@ -175,10 +177,6 @@ const float PILL_MAGNIFY = 0.25;
 const float PILL_FOLD_DP = 17.6;
 const float PILL_CURVE = 2.5;
 const float MIN_SPREAD_PX = 0.5;
-// The way red goes from green, read all round two lenses on an iPhone with iOS 27: along the long edges, a little against the normal at the short
-// ones, and along those as far in either lens.
-const float PARTING_AGAINST = -0.38;
-const float PARTING_SIDES_DP = 2.4;
 // How much further a lens gathers for its shorter side, read on three from 38 to 73 pt tall.
 const float SPREAD_BY_SIDE = 0.0152;
 // How much more a lens bends the furthest red of its spectrum, and less the furthest blue.
@@ -288,10 +286,15 @@ float3 outlineOf(float2 p, float4 rect, float4 radii, float wedge) {
     if (!LIVE || wedge == 0.0) {
         return box;
     }
+    // A wedge that looks to a side is one that looks down or up with its axes changed over.
+    bool lies = abs(wedge) > 1.0;
+    float2 at = lies ? p.yx : p;
+    float4 room = lies ? rect.yxwz : rect;
+    float apex = lies ? 0.5 * wedge : wedge;
     float tip = WEDGE_TIP_DP * detail.y;
-    float here = wedgeBox(p, rect, wedge, tip);
-    float2 rises = float2(wedgeBox(p + float2(1.0, 0.0), rect, wedge, tip), wedgeBox(p + float2(0.0, 1.0), rect, wedge, tip)) - here;
-    return mix(box, float3(rises, here), abs(wedge));
+    float here = wedgeBox(at, room, apex, tip);
+    float2 rises = float2(wedgeBox(at + float2(1.0, 0.0), room, apex, tip), wedgeBox(at + float2(0.0, 1.0), room, apex, tip)) - here;
+    return mix(box, float3(lies ? rises.yx : rises, here), abs(apex));
 }
 
 // How far in from a pixel at a depth inside the edge the backdrop it shows lies.
@@ -312,7 +315,7 @@ float2 leaning(float2 n, float2 coord, float4 rect) {
 
 // How far the furthest of a lens's spectrum is gathered along its edge, `n` the edge's normal: red this way, blue the other.
 float2 spectrumReach(float2 n) {
-    return float2(lensLook.w * (n.y + PARTING_AGAINST * n.x), PARTING_SIDES_DP * detail.y * n.x);
+    return float2(dot(parting.xy, n), dot(parting.zw, n));
 }
 
 half3 pictureAt(float2 at) {

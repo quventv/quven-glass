@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -54,6 +55,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.size
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import kotlin.math.ceil
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tv.quven.glass.LocalQuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassActivityIndicator
 import tv.quven.glass.QuvenGlassActivityIndicatorSize
@@ -98,9 +103,6 @@ import tv.quven.glass.quvenEvenInk
 import tv.quven.glass.quvenGlassAnchor
 import tv.quven.glass.quvenLiquidGlass
 import tv.quven.glass.rememberQuvenGlassMorphState
-import java.time.LocalDate
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** The scenes of the bench by name, each control where the iOS reference's bench places the system's. */
 private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
@@ -127,11 +129,15 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "interactive" to { BenchInteractive() },
     "tints" to { BenchTints() },
     "tabs" to { BenchTabBar() },
-    "bars" to { BenchBars() },
+    "tabs-top" to { BenchTopTabs() },
+    "bars" to { BenchBars(PhoneBar) },
+    "bars-top" to { BenchBars(TabletBar) },
     "list" to { BenchList() },
     "joins" to { BenchJoins() },
     "edges-soft" to { BenchEdges(QuvenGlassScrollEdgeStyle.Soft) },
     "edges-hard" to { BenchEdges(QuvenGlassScrollEdgeStyle.Hard) },
+    "edges-soft-top" to { BenchEdges(QuvenGlassScrollEdgeStyle.Soft, PagePlaces.Tablet) },
+    "edges-hard-top" to { BenchEdges(QuvenGlassScrollEdgeStyle.Hard, PagePlaces.Tablet) },
     "folding" to { BenchFolding() },
     "footgroups" to { BenchFootGroups() },
     "sidebar" to { BenchSidebar() },
@@ -371,9 +377,10 @@ private fun Card(colour: Color, x: Int, y: Int) {
     ) { Box(Modifier.size(150.dp, 200.dp).background(colour, RoundedCornerShape(14.dp))) }
 }
 
-// Confirmations that say no more than their title, a long one and one of two actions.
+// Confirmations that say no more than their title: a short one beside its button, a long one and one of two actions.
 @Composable
 private fun BenchAsks() {
+    BenchAsk("Short", 24, "Remove?", "Remove")
     BenchAsk("Long", 150, "Remove this collection and every title it holds?", "Remove")
     BenchAsk("Two", 280, "Remove this collection?", "Remove", "Remove with files")
 }
@@ -480,16 +487,35 @@ private fun BenchTints() = listOf(0xFF0A64E8, 0xFFC83228, 0xFF28A046, 0xFF808080
     }
 }
 
+/**
+ * Where a navigation bar stands its buttons and its title.
+ *
+ * @property side The room between the buttons and the window's sides.
+ * @property top The room above them.
+ * @property apart The room between two groups.
+ * @property title Where the title stands across.
+ * @property titleStart The room before it, where it stands at the start.
+ * @property titleTop The room above the title.
+ */
+private class BarPlaces(val side: Dp, val top: Dp, val apart: Dp, val title: Alignment, val titleStart: Dp, val titleTop: Dp)
+
+private val PhoneBar = BarPlaces(side = 20.dp, top = 68.dp, apart = 10.6.dp, title = Alignment.TopStart, titleStart = 76.dp, titleTop = 80.dp)
+private val TabletBar = BarPlaces(side = 10.dp, top = 10.dp, apart = 12.2.dp, title = Alignment.TopCenter, titleStart = 0.dp, titleTop = 22.dp)
+
 @Composable
-private fun BoxScope.BenchBars() {
-    Row(Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 68.dp, end = 20.dp).fillMaxWidth(), Arrangement.SpaceBetween) {
+private fun BoxScope.BenchBars(places: BarPlaces) {
+    Row(Modifier.align(Alignment.TopStart).padding(start = places.side, top = places.top, end = places.side).fillMaxWidth(), Arrangement.SpaceBetween) {
         QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("back"), "Back") {}))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(places.apart)) {
             QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("share"), "Share") {}, QuvenGlassToolbarItem(barGlyph("heart"), "Like") {}))
             QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("more"), "More") {}))
         }
     }
-    BasicText("Library", Modifier.align(Alignment.TopStart).padding(start = 76.dp, top = 80.dp), style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk())
+    BasicText(
+        "Library",
+        Modifier.align(places.title).padding(start = places.titleStart, top = places.titleTop),
+        style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk(),
+    )
 }
 
 // Where the iPhone's navigation bar stands its trailing group.
@@ -505,6 +531,9 @@ private fun BoxScope.BenchGroupMenu() {
     )
 }
 
+// A line of 17 pt and its padding, which the system rounds up to a pixel.
+private val ListRow = 50.57.dp
+
 @Composable
 private fun BoxScope.BenchList() {
     var reading by remember { mutableStateOf(false) }
@@ -513,7 +542,7 @@ private fun BoxScope.BenchList() {
     QuvenGlassPullToRefresh(reading, { reading = true; scope.launch { delay(2000); reading = false } }, "Reading", Modifier.fillMaxSize().padding(top = 68.dp)) {
         LazyColumn(Modifier.fillMaxSize()) {
             items(20) { row ->
-                Box(Modifier.height(50.67.dp)) {
+                Box(Modifier.height(with(LocalDensity.current) { ceil(ListRow.toPx()).toDp() })) {
                     // Under the row, so it keeps its place as the row lifts.
                     Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp).fillMaxWidth().height(0.33.dp).background(Color(0xFF38383A)))
                     QuvenGlassSwipeActions(

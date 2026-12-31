@@ -417,9 +417,10 @@ public data class QuvenGlassStyle(
      * Returns this material as a tab bar's track of options draws it: the whole track grows under the finger and lights
      * around it, and the chosen option stands on [tabPlatter], as Apple's tab bar does.
      *
+     * @param expansion How far the track's longer side grows.
      * @return The track's material.
      */
-    internal fun forTracks(): QuvenGlassStyle = forTabBarContainers().litByTouch().copy(pressGrowth = 0f, pressExpansion = TrackPressExpansion)
+    internal fun forTracks(expansion: Dp): QuvenGlassStyle = forTabBarContainers().litByTouch().copy(pressGrowth = 0f, pressExpansion = expansion)
 
     /**
      * Returns this material as a container holding a tab bar draws it. One program draws every surface of a container, so
@@ -483,8 +484,6 @@ public data class QuvenGlassStyle(
         private const val TintTouchDeepens = 4f
         private val ToolbarTouchSpread = 43.dp
         private val BarItemPressExpansion = 9.dp
-        // Measured on the system's tab bar on an iPhone with iOS 27: it grows from 379.3 pt to 393.3 under the finger.
-        private val TrackPressExpansion = 14.dp
         private const val MenuPressGlow = 3.6f
 
         // Read on an iPhone with iOS 27, a row held in a menu of 146 pt and in one of 352 against the same menus at rest, within half a level of 255.

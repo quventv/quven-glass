@@ -132,7 +132,7 @@ public fun interface QuvenGlassMorphPlacement {
 
         /**
          * Returns the placement that stands the opened glass above or below the anchor, [gap] away from it on the side
-         * with more room, centred on it and kept at least [edge] inside the space, as a popover points at its control.
+         * with more room, centred on it and kept at least [edge] inside the space.
          *
          * @param gap The room between the glass and the anchor.
          * @param edge The least room between the glass and the space's sides.
@@ -204,8 +204,8 @@ public class QuvenGlassMorphState {
     /** Gets the light a finger gathers on the open panel, where what the panel holds brings it. */
     internal val finger: FingerLight = FingerLight()
 
-    /** Reads how far the submenu open over this panel, if any, covers it, from 0 to 1. */
-    internal var coverage: () -> Float by mutableStateOf({ 0f })
+    /** Reads what this panel gives up while another is open from it. */
+    internal var retreat: () -> MenuRetreat by mutableStateOf({ MenuRetreat.None })
 
     /** Gets the requester of the control's focus, which a menu opened from the keys hands back as it closes. */
     internal val anchorFocus: FocusRequester = FocusRequester()
@@ -322,7 +322,7 @@ public fun QuvenGlassMorph(
     content: @Composable () -> Unit,
 ) {
     if (keepsSource) {
-        val origin = with(LocalDensity.current) { PointedOrigin(anchor.center.x, whenAbove = anchor.bottom, whenBelow = anchor.top, this) }
+        val origin = PointedOrigin(PointTarget(anchor, whenAbove = anchor.bottom, whenBelow = anchor.top), LocalDensity.current)
         ArrivingPanel(state, expanded, origin, anchor, placement, modifier, PanelGlass(style, cornerRadius, backdrop, reduceMotion), width, content)
     } else {
         QuvenGlassMorph(state, expanded, anchor, width, placement, modifier, style, cornerRadius, backdrop, reduceMotion, face, fromControl, content)
@@ -412,7 +412,7 @@ private fun MorphingGlass(state: QuvenGlassMorphState, frame: MorphFrame, glass:
         Modifier
             .standingAt { frame.body }
             .graphicsLayer { alpha = player.pose.glass }
-            .liquidGlass(glass.backdrop, material.receded(state.coverage()), shape, lift = still, adapts = false, glow = lit, finger = state.finger),
+            .liquidGlass(glass.backdrop, material.receded(state.retreat()), shape, lift = still, adapts = false, glow = lit, finger = state.finger),
     )
 }
 
@@ -454,7 +454,14 @@ private fun alignedStart(size: IntSize, anchor: IntRect, space: IntSize): Int =
     if (anchor.center.x > space.width / 2) anchor.right - size.width else anchor.left
 
 // Moves a start along one axis so the extent it begins stands inside the space, or at the inset where it cannot.
-internal fun Int.keptInside(extent: Int, space: Int, inset: Int): Int = coerceIn(inset, maxOf(inset, space - inset - extent))
+internal fun Int.keptInside(extent: Int, space: Int, inset: Int): Int = keptBetween(inset, space - inset, extent)
+
+// Moves a start along one axis so the extent it begins stands between two edges, or at the first where it cannot.
+internal fun Int.keptBetween(first: Int, last: Int, extent: Int): Int = coerceIn(first, maxOf(first, last - extent))
+
+// Moves a corner so the piece it begins stands in a room, or at the room's own corner where it cannot.
+internal fun IntOffset.keptIn(room: IntRect, size: IntSize): IntOffset =
+    IntOffset(x.keptBetween(room.left, room.right, size.width), y.keptBetween(room.top, room.bottom, size.height))
 
 internal fun Rect.toIntRectRounded(): IntRect = IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
 

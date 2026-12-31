@@ -190,7 +190,7 @@ public fun QuvenGlassConfirmationDialog(
 ) {
     val width = if (standsInTabletWindow()) TabletConfirmationWidth else ConfirmationWidth
     QuvenGlassPopover(state, expanded, onDismissRequest, modifier.width(width).semantics { paneTitle = title }) {
-        AlertContent(title, message, actions, rememberAlertPresses(actions.size), textStyle, sideBySide = false, titleStyle = if (message == null) LoneTitleStyle else TitleStyle)
+        AlertContent(title, message, actions, rememberAlertPresses(actions.size), textStyle, sideBySide = false, words = if (message == null) AlertTitle.Alone else AlertTitle.OverMessage)
     }
 }
 
@@ -434,7 +434,7 @@ private fun rememberAlertPresses(count: Int): List<AlertPress> = List(count) {
  * @param presses The press of each action.
  * @param textStyle The style its words start from.
  * @param sideBySide Whether the actions share a row; otherwise, they stand one above another.
- * @param titleStyle The style of the title.
+ * @param words How the title is set.
  * @param content Draws what the caller adds under the message, or `null` for nothing.
  */
 @Composable
@@ -445,16 +445,17 @@ private fun ColumnScope.AlertContent(
     presses: List<AlertPress>,
     textStyle: TextStyle,
     sideBySide: Boolean,
-    titleStyle: TextStyle = TitleStyle,
+    words: AlertTitle = AlertTitle.OverMessage,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Column(
         Modifier
             .weight(1f, fill = false)
             .verticalScroll(rememberScrollState())
+            .fillMaxWidth()
             .padding(start = TextInset, end = TextInset, top = TopInset),
     ) {
-        GlassWords(title, style = textStyle.merge(titleStyle))
+        GlassWords(title, Modifier.align(words.alignment), style = textStyle.merge(words.style))
         message?.let {
             Spacer(Modifier.height(MessageGap))
             // The last word never stands alone on its line; what is read out and looked for stays as the caller wrote it.
@@ -462,7 +463,7 @@ private fun ColumnScope.AlertContent(
         }
         content?.invoke(this)
     }
-    Spacer(Modifier.height(ActionsGap))
+    Spacer(Modifier.height(words.gap))
     val arrangement = Arrangement.spacedBy(ActionGap)
     val inset = Modifier.padding(horizontal = ActionInset).fillMaxWidth()
     if (sideBySide) {
@@ -523,7 +524,6 @@ private val AlertShape = RoundedCornerShape(33.dp)
 private val TextInset = 29.5.dp
 private val TopInset = 22.5.dp
 private val MessageGap = 7.3.dp
-private val ActionsGap = 20.4.dp
 private val ActionInset = 15.5.dp
 private val ActionGap = 8.dp
 private val ActionHeight = 48.dp
@@ -537,9 +537,20 @@ private const val LightDownMillis = 250
 private const val ActionLight = 0.11f
 private const val PressedActionLight = 0.047f
 private val DestructiveInk = Color(0xFFFF4245)
-private val TitleStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 20.3.sp, fontWeight = FontWeight.SemiBold)
+/**
+ * How the title of a panel is set.
+ *
+ * @property style Its style.
+ * @property alignment Where it stands in the panel, where it is narrower.
+ * @property gap The room between the words and the actions.
+ */
+private enum class AlertTitle(val style: TextStyle, val alignment: Alignment.Horizontal, val gap: Dp) {
+    /** Over a message, whose start it shares. */
+    OverMessage(TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 20.3.sp, fontWeight = FontWeight.SemiBold), Alignment.Start, gap = 20.4.dp),
 
-// Read on an iPhone and an iPad: a confirmation that says no more than its title sets it as plain words.
-private val LoneTitleStyle = TitleStyle.copy(fontWeight = FontWeight.Normal)
+    /** Alone, as plain words in the middle, as read on an iPhone and an iPad under a confirmation that says no more. */
+    Alone(OverMessage.style.copy(fontWeight = FontWeight.Normal), Alignment.CenterHorizontally, gap = 17.9.dp),
+}
+
 private val MessageStyle = TextStyle(color = Color(0x99EBEBF5), fontSize = 15.sp, lineHeight = 18.sp)
 private val ActionStyle = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)

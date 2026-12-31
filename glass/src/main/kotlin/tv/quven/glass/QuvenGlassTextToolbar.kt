@@ -8,9 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -64,8 +66,8 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Gives the text fields and selectable text in [content] the menu of cut, copy and paste on glass, as Apple's edit menu
- * draws it: a capsule of the actions the selection allows, parted by hairlines, standing above the selection, or below it
- * where there is no room, and settling in as it appears.
+ * draws it: a capsule of the actions the selection allows, parted by hairlines, standing above the selection or below it,
+ * where the bars and the keyboard leave more room, and settling in as it appears.
  *
  * @param style The material of the menu's glass.
  * @param backdrop The backdrop the glass stands over, or `null` to draw the static material.
@@ -272,7 +274,9 @@ private fun EditMenu(request: Any, selection: Rect, origin: Offset, actions: Lis
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
     val metrics = if (standsInTabletWindow()) EditMenuMetrics.Tablet else EditMenuMetrics.Phone
-    val place = with(density) { EditMenuPlace(selection, origin, window, gap = MenuGap.toPx(), margin = MenuMargin.roundToPx()) }
+    // What the bars and the keyboard leave of the window.
+    val clear = WindowInsets.safeDrawing.let { bars -> bars.getTop(density).toFloat()..(window.height - bars.getBottom(density)).toFloat() }
+    val place = with(density) { EditMenuPlace(selection, origin, window, clear, gap = MenuGap.toPx(), margin = MenuMargin.roundToPx(), favour = AboveFavour.toPx()) }
     val room = minOf(window.width - place.margin * 2, with(density) { metrics.maxWidth.roundToPx() })
     val hairlines = remember { LaidOut(emptyList<Float>()) }
     val bar = remember(request) { LaidOut(Rect.Zero) }
@@ -312,20 +316,32 @@ private fun EditMenu(request: Any, selection: Rect, origin: Offset, actions: Lis
  * @property selection The selection's bounds, in the provider's coordinates.
  * @property origin The provider's place in the window.
  * @property window The window's size.
+ * @property clear From where to where the window is clear of its bars and of the keyboard, in pixels.
  * @property gap The room between the menu and the selection, in pixels.
  * @property margin The least room between the menu and the window's edges, in pixels.
+ * @property favour How much less room than below still sends the menu above, in pixels.
  */
-private class EditMenuPlace(val selection: Rect, val origin: Offset, val window: IntSize, val gap: Float, val margin: Int) {
+internal class EditMenuPlace(
+    private val selection: Rect,
+    private val origin: Offset,
+    private val window: IntSize,
+    private val clear: ClosedFloatingPointRange<Float>,
+    private val gap: Float,
+    val margin: Int,
+    private val favour: Float,
+) {
 
     /**
-     * Returns where the capsule stands: above the selection, or below it without room.
+     * Returns where the capsule stands: on the side of the selection with more room.
      *
      * @param size The capsule's size.
      * @return Its top left corner, in the provider's coordinates.
      */
     fun beside(size: Size): Offset {
-        val above = selection.top - gap - size.height
-        return Offset((selection.center.x - size.width / 2f).coerceAtLeast(margin - origin.x), if (origin.y + above >= 0f) above else selection.bottom + gap)
+        val over = origin.y + selection.top - clear.start
+        val under = clear.endInclusive - origin.y - selection.bottom
+        val top = if (over >= under - favour) selection.top - gap - size.height else selection.bottom + gap
+        return Offset((selection.center.x - size.width / 2f).coerceAtLeast(margin - origin.x), top)
     }
 
     /**
@@ -487,9 +503,10 @@ internal class EditMenuMetrics(
         val Phone: EditMenuMetrics =
             EditMenuMetrics(44.3.dp, 15.sp, 17.dp, 18.3.dp, Color(0x1FFFFFFF), endInset = 4.dp, Dp.Infinity, QuvenGlassMenuMetrics.Phone)
 
-        /** Gets the layout on a tablet, measured on the system's edit menu on an iPad. */
-        val Tablet: EditMenuMetrics =
-            EditMenuMetrics(43.dp, 15.sp, 17.dp, 17.dp, Color(0x80545454), endInset = 0.dp, 500.dp, QuvenGlassMenuMetrics.Tablet)
+        /** Gets the layout on a tablet: an iPhone's capsule no wider than this, and a menu of its own, measured on an iPad with iPadOS 27. */
+        val Tablet: EditMenuMetrics = with(Phone) {
+            EditMenuMetrics(height, actionSize, actionPadding, hairlineHeight, hairlineColor, endInset, 500.dp, QuvenGlassMenuMetrics.Tablet.copy(width = 236.dp))
+        }
     }
 }
 
@@ -559,6 +576,9 @@ internal fun ReadEditLabels(toolbar: GlassTextToolbar) {
 
 // Measured on the system's edit menu on an iPhone; a tablet's layout is EditMenuMetrics.Tablet.
 private val MenuGap: Dp = 14.dp
+
+// Read on an iPhone and an iPad, fields and plain words at 25 heights with and without a keyboard: the menu turns between 15 and 25 pt.
+private val AboveFavour: Dp = 20.dp
 private val HairlineWidth: Dp = 1.dp
 private val PressedColor = Color(0x1FFFFFFF)
 private val MenuMargin: Dp = 8.dp

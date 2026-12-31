@@ -68,11 +68,11 @@ public enum class QuvenGlassButtonSize(
     /** The size of a small control, 28 dp tall. */
     Small(10.dp, 5.dp, 15.sp, 18.sp, 16.dp, 6.dp),
 
-    /** The size of a regular control, 34.5 dp tall. */
-    Regular(12.dp, 7.dp, 17.sp, 20.5.sp, 18.dp, 7.7.dp),
+    /** The size of a regular control, 34.6 dp tall. */
+    Regular(12.dp, 7.dp, 17.sp, 20.57.sp, 18.dp, 7.7.dp),
 
-    /** The size of a large control, 50.5 dp tall. */
-    Large(20.dp, 15.dp, 17.sp, 20.5.sp, 18.dp, 7.7.dp),
+    /** The size of a large control, 50.6 dp tall. */
+    Large(20.dp, 15.dp, 17.sp, 20.57.sp, 18.dp, 7.7.dp),
 }
 
 /**
@@ -239,7 +239,7 @@ public fun QuvenGlassButton(
         modifier = modifier,
         tint = tint,
         style = style,
-        contentPadding = if (icon == null) size.padding else size.paddingAfterIcon,
+        contentPadding = size.padding,
         enabled = enabled,
         backdrop = backdrop,
         reduceMotion = reduceMotion,
@@ -319,10 +319,6 @@ private fun ButtonGlyph(icon: Painter, ink: Color, size: QuvenGlassButtonSize, m
 
 private val QuvenGlassButtonSize.padding: PaddingValues
     get() = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding)
-
-// The system sets a label that follows a glyph a point nearer the end.
-private val QuvenGlassButtonSize.paddingAfterIcon: PaddingValues
-    get() = PaddingValues(start = horizontalPadding, top = verticalPadding, end = horizontalPadding - 1.dp, bottom = verticalPadding)
 
 private val NoPadding = PaddingValues(0.dp)
 

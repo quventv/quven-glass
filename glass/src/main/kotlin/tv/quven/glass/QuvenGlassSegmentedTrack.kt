@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.filter
 
 /**
@@ -60,7 +59,7 @@ import kotlinx.coroutines.flow.filter
  * @param T The type of an option.
  * @param options The options, in the order they stand.
  * @param held The index of the held option, or a negative value for none.
- * @param optionSize The size every option takes.
+ * @param optionHeight The height of an option.
  * @param modifier Modifier applied to the track.
  * @param style The material.
  * @param shape The shape of the track and of the pill.
@@ -73,6 +72,8 @@ import kotlinx.coroutines.flow.filter
  * its own press; `null` keeps the pill from following a drag.
  * @param appearance The appearance the track reports to its options, or `null` where they do not read it.
  * @param feel How the track answers a press and a move: as Apple's tab bar, or as a selector standing in a page.
+ * @param optionWidth How wide each option is where they differ, as the tabs of an iPad's bar do by their words, or `null` for the width of
+ * [optionSize].
  * @param option Draws one option, told whether it is held.
  */
 @Composable
@@ -91,27 +92,32 @@ public fun <T> QuvenGlassSegmentedTrack(
     onDraggedTo: ((option: T) -> Unit)? = null,
     appearance: QuvenGlassAppearance? = null,
     feel: QuvenGlassTrackFeel = QuvenGlassTrackFeel.TabBar,
+    optionWidth: ((option: T) -> Dp)? = null,
     option: @Composable (option: T, held: Boolean) -> Unit,
 ) {
+    val widths = options.map { optionWidth?.invoke(it) ?: optionSize.width }
+    val rooms = remember(widths, optionSize.height, gap) { OptionRooms(widths, optionSize.height, gap) }
     val presses = remember { GlassTrackPresses() }
-    presses.lay(options.size, optionSize.width, gap, inset, LocalDensity.current)
+    presses.lay(rooms, inset, LocalDensity.current)
     val track = remember(style, feel, reduceMotion) { feel.material(style).growingUnless(reduceMotion) }
-    val motion = rememberTrackedPillMotion(presses, held, options.size, optionSize, gap, feel.dynamics, reduceMotion)
+    val motion = rememberTrackedPillMotion(presses, held, rooms, feel.dynamics, reduceMotion)
     val dragAnswer = rememberDragAnswer(options, onDraggedTo)
     val liquid = backdrop != null && QuvenGlass.isLiquidSupported
-    val intoLens = remember { PillLifting.IntoLens() }
+    val intoLens = remember(feel) { PillLifting.IntoLens(feel.lens) }
     val lifting = feel.lifting(intoLens, liquid, reduceMotion, options.size)
-    val pillSource = rememberGlassPillSource(motion, optionSize, inset, shape, track, lifting)
+    val pillSource = rememberGlassPillSource(motion, rooms.height, inset, shape, track, lifting)
     val trackLift = remember(motion, lifting) { GlassLiftSource { lifting.trackLift(motion) } }
-    val growth = rememberTrackGrowth(DpSize(optionSize.width * options.size + gap * (options.size - 1), optionSize.height), inset, track.pressExpansion, trackLift)
+    val growth = rememberTrackGrowth(DpSize(rooms.span, rooms.height), inset, track.pressExpansion, trackLift)
     val grounds = rememberGrounds(backdrop)
     // The held look stays inside the pill, or the lens it lifts into, and travels with it: while either is away from the held
-    // option every option outside stands as it is, as in Apple's tab bar.
+    // option every option outside stands as it is, as in Apple's tab bar on a phone. At the top of a tablet's window it goes to the option asked for.
     val away by remember(motion, presses) { derivedStateOf { presses.pressed >= 0 || motion.isCrossing } }
-    val shownHeld = if (away) -1 else held
+    val asked = if (presses.pressed >= 0) presses.pressed else held
+    val dressed = if (feel.dressesAtOnce) asked else -1
+    val shownHeld = if (away) dressed else held
     // The held look shows inside the pill as far as the pill itself shows.
     val pillShown = { motion.alpha.value }
-    val pill: Density.() -> Rect = { growth.carried(lifting.body(motion, optionSize, this), this) }
+    val pill: Density.() -> Rect = { growth.carried(lifting.body(motion, rooms.height, this), this) }
     // The option under the lens is drawn over the glass and takes the touch there, so the track follows the finger for its glass.
     val finger = remember { FingerLight() }
     Box(modifier.glassTrackPresses(presses, dragAnswer).lightsUnderFinger(finger), propagateMinConstraints = true) {
@@ -120,13 +126,13 @@ public fun <T> QuvenGlassSegmentedTrack(
                 .liquidGlass(backdrop, track, shape, interactionSource = null, reduceMotion, trackLift, pillSource.takeIf { liquid }, appearance, finger = finger)
                 .padding(inset),
         ) {
-            GlassTrackPill(motion, optionSize, pillTag, drawsStaticPill = !liquid, track, shape)
-            OptionRow(options, optionSize, gap, Modifier.capsuleHole(pillShown, pill).then(growth.modifier), { it == shownHeld }, option)
+            GlassTrackPill(motion, rooms.height, pillTag, drawsStaticPill = !liquid, track, shape)
+            OptionRow(options, rooms, Modifier.capsuleHole(pillShown, pill).then(growth.modifier), { it == shownHeld }, option)
         }
         Box(Modifier.matchParentSize().padding(inset)) {
-            with(lifting) { Lens(motion, optionSize, growth) }
+            with(lifting) { Lens(motion, rooms.height, growth) }
             val magnified = Modifier.insideCapsule(pillShown, pill).scaledAbout(lifting::magnification) { pill().center }.then(growth.modifier)
-            OptionRow(options, optionSize, gap, magnified.clearAndSetSemantics {}, { true }, option)
+            OptionRow(options, rooms, magnified.clearAndSetSemantics {}, { !feel.dressesAtOnce || it == asked }, option)
         }
     }
 }
@@ -136,8 +142,7 @@ public fun <T> QuvenGlassSegmentedTrack(
  *
  * @param T The type of an option.
  * @param options The options, in the order they stand.
- * @param optionSize The size every option takes.
- * @param gap The space between two options.
+ * @param rooms Where they stand.
  * @param modifier Modifier applied to the row.
  * @param held Returns whether the option at an index is drawn as held.
  * @param option Draws one option, told whether it is held.
@@ -145,8 +150,7 @@ public fun <T> QuvenGlassSegmentedTrack(
 @Composable
 private fun <T> OptionRow(
     options: List<T>,
-    optionSize: DpSize,
-    gap: Dp,
+    rooms: OptionRooms,
     modifier: Modifier,
     held: (index: Int) -> Boolean,
     option: @Composable (option: T, held: Boolean) -> Unit,
@@ -154,17 +158,15 @@ private fun <T> OptionRow(
     Layout(
         content = {
             options.forEachIndexed { index, item ->
-                Box(Modifier.size(optionSize)) { option(item, held(index)) }
+                Box(Modifier.size(rooms.widths[index], rooms.height)) { option(item, held(index)) }
             }
         },
         modifier = modifier,
     ) { measurables, constraints ->
         // An option stands at its own place, between two pixels where that is where it falls, as the pill does: gaps rounded one by one add up.
-        val step = (optionSize.width + gap).toPx()
         val placed = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
-        val width = (step * (placed.size - 1)).roundToInt() + optionSize.width.roundToPx()
-        layout(constraints.constrainWidth(width), constraints.constrainHeight(optionSize.height.roundToPx())) {
-            placed.forEachIndexed { index, piece -> placeAt(step * index, piece, layoutDirection) }
+        layout(constraints.constrainWidth(rooms.span.roundToPx()), constraints.constrainHeight(rooms.height.roundToPx())) {
+            placed.forEachIndexed { index, piece -> placeAt(rooms.startOf(index).toPx(), piece, layoutDirection) }
         }
     }
 }
@@ -198,9 +200,7 @@ internal fun <T> rememberDragAnswer(options: List<T>, onDraggedTo: ((option: T) 
  *
  * @param presses The track's presses.
  * @param held The index of the held option, or a negative value for none.
- * @param count The number of options.
- * @param optionSize The size every option takes.
- * @param gap The space between two options.
+ * @param rooms Where the options stand.
  * @param dynamics How the pill moves.
  * @param reduceMotion Whether motion is reduced.
  * @return The pill's motion.
@@ -209,25 +209,22 @@ internal fun <T> rememberDragAnswer(options: List<T>, onDraggedTo: ((option: T) 
 internal fun rememberTrackedPillMotion(
     presses: GlassTrackPresses,
     held: Int,
-    count: Int,
-    optionSize: DpSize,
-    gap: Dp,
+    rooms: OptionRooms,
     dynamics: PillDynamics,
     reduceMotion: Boolean,
 ): GlassPillMotion {
     val motion = remember { GlassPillMotion() }
     val density = LocalDensity.current
     val pressed = presses.pressed
-    val target = if (dynamics.followsPress && pressed in 0 until count) pressed else held
+    val target = if (dynamics.followsPress && pressed in 0 until rooms.count) pressed else held
     val dragging = presses.dragging
-    LaunchedEffect(target, dragging, optionSize, gap, dynamics, reduceMotion) {
-        if (!dragging) motion.moveTo(target, optionSize.width.value, (optionSize.width + gap).value, dynamics, reduceMotion)
+    LaunchedEffect(target, dragging, rooms, dynamics, reduceMotion) {
+        if (!dragging) motion.moveTo(target, rooms, dynamics, reduceMotion)
     }
-    LaunchedEffect(presses, count, optionSize, gap, density) {
-        val span = optionSize.width.value * count + gap.value * (count - 1).coerceAtLeast(0)
+    LaunchedEffect(presses, rooms, density) {
         snapshotFlow { presses.dragX }
             .filter { !it.isNaN() }
-            .collect { x -> motion.follow(with(density) { x.toDp() }.value, optionSize.width.value, span) }
+            .collect { x -> motion.follow(with(density) { x.toDp() }, rooms) }
     }
     LaunchedEffect(pressed >= 0, reduceMotion, dynamics) {
         motion.press.animateTo(if (pressed >= 0) 1f else 0f, dynamics.press.spec(held = pressed >= 0, reduceMotion))
@@ -254,25 +251,21 @@ internal class GlassTrackPresses {
     val dragging: Boolean
         get() = !dragX.isNaN()
 
-    private var count = 0
-    private var optionWidth = 0f
-    private var optionGap = 0f
-    private var trackInset = 0f
+    private var rooms = OptionRooms(emptyList(), 0.dp, 0.dp)
+    private var inset = 0.dp
+    private var density = Density(1f)
 
     /**
      * Records the track's layout.
      *
-     * @param count The number of options.
-     * @param width The width of an option.
-     * @param gap The space between two options.
+     * @param rooms Where the options stand.
      * @param inset The space between the track's edge and its options.
      * @param density The density the layout is measured at.
      */
-    fun lay(count: Int, width: Dp, gap: Dp, inset: Dp, density: Density) {
-        this.count = count
-        optionWidth = with(density) { width.toPx() }
-        optionGap = with(density) { gap.toPx() }
-        trackInset = with(density) { inset.toPx() }
+    fun lay(rooms: OptionRooms, inset: Dp, density: Density) {
+        this.rooms = rooms
+        this.inset = inset
+        this.density = density
     }
 
     /**
@@ -281,7 +274,7 @@ internal class GlassTrackPresses {
      * @param x The point's distance from the track's start edge.
      */
     fun press(x: Float) {
-        pressed = optionAt(x - trackInset, count, optionWidth, optionGap)
+        pressed = rooms.at(alongRow(x))
     }
 
     /**
@@ -290,7 +283,7 @@ internal class GlassTrackPresses {
      * @param x The finger's distance from the track's start edge.
      */
     fun drag(x: Float) {
-        dragX = x - trackInset
+        dragX = with(density) { alongRow(x).toPx() }
     }
 
     /**
@@ -299,11 +292,13 @@ internal class GlassTrackPresses {
      * @return The index of the option the drag ended over, or -1 where none was dragged or it ended between options.
      */
     fun release(): Int {
-        val over = if (dragging) optionNearest(dragX, count, optionWidth, optionGap) else -1
+        val over = if (dragging) rooms.nearest(with(density) { dragX.toDp() }) else -1
         pressed = -1
         dragX = Float.NaN
         return over
     }
+
+    private fun alongRow(x: Float): Dp = with(density) { x.toDp() } - inset
 }
 
 /**
@@ -352,7 +347,7 @@ private suspend fun AwaitPointerEventScope.followDrag(down: PointerInputChange, 
  * lens and lift.
  *
  * @param motion The pill's motion.
- * @param optionSize The size every option takes.
+ * @param optionHeight The height of an option.
  * @param inset The space between the track's edge and its options.
  * @param shape The pill's shape.
  * @param style The material.
@@ -362,7 +357,7 @@ private suspend fun AwaitPointerEventScope.followDrag(down: PointerInputChange, 
 @Composable
 internal fun rememberGlassPillSource(
     motion: GlassPillMotion,
-    optionSize: DpSize,
+    optionHeight: Dp,
     inset: Dp,
     shape: Shape,
     style: QuvenGlassStyle,
@@ -370,9 +365,9 @@ internal fun rememberGlassPillSource(
 ): GlassPillSource {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    return remember(motion, density, layoutDirection, optionSize, inset, shape, style, lifting) {
+    return remember(motion, density, layoutDirection, optionHeight, inset, shape, style, lifting) {
         GlassPillSource { _ ->
-            val frame = motion.frame(optionSize, density)
+            val frame = motion.frame(optionHeight, density)
             val swell = motion.lift.coerceAtLeast(0f) * style.pressGrowth * PillPressShare * frame.restHeight / 2f
             val offset = with(density) { inset.toPx() }
             val rect = Rect(frame.left + offset - swell, frame.top + offset - swell, frame.right + offset + swell, frame.bottom + offset + swell)
@@ -387,17 +382,17 @@ internal fun rememberGlassPillSource(
  * static pill where the track draws no Liquid Glass.
  *
  * @param motion The pill's motion.
- * @param optionSize The size every option takes.
+ * @param optionHeight The height of an option.
  * @param tag The pill's test tag, or `null` for none.
  * @param drawsStaticPill Whether the box draws the static pill.
  * @param style The material.
  * @param shape The pill's shape.
  */
 @Composable
-internal fun GlassTrackPill(motion: GlassPillMotion, optionSize: DpSize, tag: String?, drawsStaticPill: Boolean, style: QuvenGlassStyle, shape: Shape) {
+internal fun GlassTrackPill(motion: GlassPillMotion, optionHeight: Dp, tag: String?, drawsStaticPill: Boolean, style: QuvenGlassStyle, shape: Shape) {
     Box(
         Modifier
-            .standingAt { motion.frame(optionSize, this).rect }
+            .standingAt { motion.frame(optionHeight, this).rect }
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .then(if (drawsStaticPill) Modifier.graphicsLayer { alpha = motion.alpha.value }.quvenGlassPill(style, shape) else Modifier),
     )

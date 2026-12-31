@@ -40,8 +40,8 @@ internal fun GlassWords(
 ) = BasicText(text, modifier, style.quvenEvenInk(), maxLines = maxLines, overflow = overflow)
 
 /**
- * Draws a word at the very middle of the room it is given, between two pixels where that is where the middle falls, as the system sets a
- * calendar's days: the word is drawn on whole pixels, and that picture of it laid where it belongs. Its middle is that of its exact width
+ * Draws a word at the very middle of the room it is given, between two pixels where that is where the middle falls, as the system sets the
+ * days of a calendar and the value in a ring: the word is drawn on whole pixels, and that picture of it laid where it belongs. Its middle is that of its exact width
  * rounded up, where a layout sums widths rounded letter by letter and keeps to whole pixels.
  *
  * @param text The word, on one line.

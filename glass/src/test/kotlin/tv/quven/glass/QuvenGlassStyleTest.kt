@@ -129,7 +129,7 @@ class QuvenGlassStyleTest {
 
     @Test
     fun aTrack_growsAlongItsLengthUnderTheFinger_lightsAroundIt_andDarkensItsChoice() {
-        val track = QuvenGlassStyle.Standard.forTracks()
+        val track = QuvenGlassStyle.Standard.forTracks(14.dp)
 
         assertEquals(0f, track.pressGrowth, 0f)
         assertEquals(14.dp, track.pressExpansion)
@@ -137,19 +137,19 @@ class QuvenGlassStyleTest {
         assertEquals(QuvenGlassStyle.Standard.tabTone, track.platterTone)
         assertTrue(track.platterTone.gain < 1f && track.platterTone.saturation > 1f)
         assertEquals(0f, track.platter.red, 0f)
-        assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTracks().platter)
+        assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTracks(14.dp).platter)
         assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTabBarContainers().platter)
     }
 
     @Test
     fun glassThatLightsAboutTheFinger_hasNoOtherLightUnderAPress() {
         assertEquals(0.05f, QuvenGlassStyle.Standard.pressLight, 0f)
-        with(QuvenGlassStyle.Standard) { listOf(forButtons(), forTracks(), forToolbarItems(), interactive()) }.forEach { assertEquals(0f, it.pressLight, 0f) }
+        with(QuvenGlassStyle.Standard) { listOf(forButtons(), forTracks(14.dp), forToolbarItems(), interactive()) }.forEach { assertEquals(0f, it.pressLight, 0f) }
     }
 
     @Test
     fun whereMotionIsReduced_aMaterialNoLongerGrows_andOtherwiseStaysAsItIs() {
-        val track = QuvenGlassStyle.Standard.forTracks()
+        val track = QuvenGlassStyle.Standard.forTracks(14.dp)
 
         val still = track.growingUnless(reduceMotion = true)
 
@@ -165,9 +165,12 @@ class QuvenGlassStyleTest {
     fun aMenuUnderASubmenu_losesTheLightFromBelow_asFarAsItIsCovered() {
         val glass = QuvenGlassStyle.Standard
 
-        assertEquals("nothing covers it", glass, glass.receded(0f))
-        assertEquals(0.7f, glass.receded(0.5f).rim.below, 0.001f)
-        assertEquals(0.4f, glass.receded(1f).rim.below, 0.001f)
-        assertEquals("the light from above stays", glass, glass.receded(1f).let { it.copy(rim = it.rim.copy(below = 1f)) })
+        val retreat = QuvenGlassSubmenuForm.OverRow.retreat
+
+        assertEquals("nothing covers it", glass, glass.receded(retreat.at(0f)))
+        assertEquals(0.7f, glass.receded(retreat.at(0.5f)).rim.below, 0.001f)
+        assertEquals(0.4f, glass.receded(retreat.at(1f)).rim.below, 0.001f)
+        assertEquals("the light from above stays", glass, glass.receded(retreat.at(1f)).let { it.copy(rim = it.rim.copy(below = 1f)) })
+        assertEquals("beside its second menu it keeps its light", glass, glass.receded(QuvenGlassSubmenuForm.Beside.retreat))
     }
 }

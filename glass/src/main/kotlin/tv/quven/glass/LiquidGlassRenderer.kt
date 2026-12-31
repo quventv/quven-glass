@@ -84,6 +84,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
      * @param source The layer the backdrop's source records into.
      * @param sourceOffset The position of this scope's origin in the source.
      * @param seeThrough Whether the source's own alpha holds, letting what lies under the glass show where it is empty.
+     * @param screen The screen it is drawn on.
      */
     fun DrawScope.drawGlass(
         surfaces: List<GlassSurface>,
@@ -92,6 +93,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         source: GraphicsLayer,
         sourceOffset: Offset,
         seeThrough: Boolean = false,
+        screen: GlassScreen = GlassScreen(),
     ) {
         val forms = surfaces.map(GlassSurface::form)
         // One blur serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
@@ -120,7 +122,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
             )
         }
         val shader = LiquidGlassShader.of(LiquidGlassShader.formFor(surfaces, style, seeThrough))
-        layer.renderEffect = shader.effect(local, style, blend, this, aura, seeThrough).asComposeRenderEffect()
+        layer.renderEffect = shader.effect(local, style, blend, this, aura, seeThrough, screen).asComposeRenderEffect()
         // The program's output is unbounded; clipped, it runs over the region alone rather than the whole window.
         layer.clip = true
         layer.topLeft = IntOffset(region.left, region.top)

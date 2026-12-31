@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
  * @property partingWidth How deep inside the edge the spectrum has given way to the picture whole.
  * @property outset How far outside the edge that shows the lens begins, as if its glass went on a little under the rim: the bend reads its
  * depth from there.
+ * @property partingAgainst How much of [parting] goes against the edge's normal at the lens's ends, and not along the edge.
  */
 @Immutable
 public data class QuvenGlassLens(
@@ -37,6 +38,7 @@ public data class QuvenGlassLens(
     val parting: Dp = 0.dp,
     val partingWidth: Dp = 0.dp,
     val outset: Dp = 0.dp,
+    val partingAgainst: Float = 0.38f,
 ) {
 
     /**
@@ -46,4 +48,25 @@ public data class QuvenGlassLens(
      * @return The distance, in pixels; 0 for a lens that shows what lies inside.
      */
     internal fun outreach(shorterSide: Float): Float = (-reachShare * shorterSide).coerceAtLeast(0f)
+
+    /**
+     * Returns which way red is gathered for a normal of the edge, blue going the other: two rows of a matrix, what it goes across and what it goes
+     * down.
+     *
+     * Read all round two lenses of an iPhone with iOS 27: along the long edges by [parting], by [partingAgainst] of it against the normal at the short ones,
+     * and along those as far in either. Apple parts the colours along the axes of the panel, not of the window: on an iPhone or an iPad on its
+     * side red stands where blue does on the same device upright.
+     *
+     * @param isOnItsSide Whether the screen is wider than it is tall.
+     * @return The matrix, in dp.
+     */
+    internal fun partingAxes(isOnItsSide: Boolean): FloatArray {
+        val along = parting.value
+        val against = -partingAgainst * along
+        return if (isOnItsSide) floatArrayOf(0f, -PartingSides, -along, against) else floatArrayOf(against, along, PartingSides, 0f)
+    }
+
+    private companion object {
+        const val PartingSides = 2.4f
+    }
 }

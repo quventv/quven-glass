@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.pow
@@ -50,11 +51,11 @@ internal sealed interface PillLifting {
      * Returns where the pill stands at this frame, as far as it has lifted, which is where the options take their held look.
      *
      * @param motion The pill's motion.
-     * @param optionSize The size every option takes.
+     * @param optionHeight The height of an option.
      * @param density The density the frame is measured at.
      * @return The bounds, in pixels from the first option's start.
      */
-    fun body(motion: GlassPillMotion, optionSize: DpSize, density: Density): Rect = motion.frame(optionSize, density).rect
+    fun body(motion: GlassPillMotion, optionHeight: Dp, density: Density): Rect = motion.frame(optionHeight, density).rect
 
     /**
      * Returns how many times larger the option under the pill stands: its own size, for a pill that does not magnify.
@@ -75,11 +76,11 @@ internal sealed interface PillLifting {
      * Draws what stands over the track while the pill is lifted: nothing, for a pill that stays in the track's glass.
      *
      * @param motion The pill's motion.
-     * @param optionSize The size every option takes.
+     * @param optionHeight The height of an option.
      * @param growth How the track has grown, which carries what stands over it.
      */
     @Composable
-    fun BoxScope.Lens(motion: GlassPillMotion, optionSize: DpSize, growth: TrackGrowth) = Unit
+    fun BoxScope.Lens(motion: GlassPillMotion, optionHeight: Dp, growth: TrackGrowth) = Unit
 
     /** The pill lifts within the track's glass: it bends what lies under it and swells the glass where it stands. */
     data object WithinGlass : PillLifting {
@@ -103,8 +104,10 @@ internal sealed interface PillLifting {
      * The pill lifts into a lens of clear glass taller than the track, which stands over the page and the track's glass and bends them
      * together; the option it holds stands over it, larger and as sharp as at rest. The platter travels with it and fades as it rises, so
      * the lens is clear once lifted and dark again as it settles.
+     *
+     * @param look The lens.
      */
-    class IntoLens : PillLifting {
+    class IntoLens(private val look: TabLens) : PillLifting {
 
         private val lens = LensLift(LensMotion.TabBar)
         private val together = QuvenGlassBackdrop()
@@ -114,17 +117,17 @@ internal sealed interface PillLifting {
             return GlassPill(body, radius * body.height / rect.height, motion.alpha.value * platterUnder(lens.value), lens = 0f, lift = 0f)
         }
 
-        override fun body(motion: GlassPillMotion, optionSize: DpSize, density: Density): Rect {
-            val pill = motion.frame(optionSize, density)
+        override fun body(motion: GlassPillMotion, optionHeight: Dp, density: Density): Rect {
+            val pill = motion.frame(optionHeight, density)
             return lensAbout(pill.rect.center, Size(pill.restWidth, pill.restHeight), LensGrowth.inPixels(pill.density), lens.value)
         }
 
-        override fun magnification(): Float = 1f + LensMagnifies * lens.value
+        override fun magnification(): Float = 1f + look.magnifies * lens.value
 
         override fun track(grounds: List<GlassGround>): Modifier = Modifier.quvenGlassSource(together, grounds)
 
         @Composable
-        override fun BoxScope.Lens(motion: GlassPillMotion, optionSize: DpSize, growth: TrackGrowth) {
+        override fun BoxScope.Lens(motion: GlassPillMotion, optionHeight: Dp, growth: TrackGrowth) {
             LaunchedEffect(motion) {
                 snapshotFlow { motion.press.targetValue > 0f || motion.isCrossing }.collectLatest { lens.follow(it) }
             }
@@ -132,13 +135,13 @@ internal sealed interface PillLifting {
             if (!shown) return
             // The lens stands over the track, apart from any container its glass would otherwise join.
             CompositionLocalProvider(LocalGlassContainer provides null) {
-                val frame: Density.() -> Rect = { growth.carried(body(motion, optionSize, this), this) }
+                val frame: Density.() -> Rect = { growth.carried(body(motion, optionHeight, this), this) }
                 Box(
                     Modifier
                         .matchParentSize()
                         .standingAt(frame)
                         .graphicsLayer { alpha = smoothstep(0f, LensShown, lens.value) }
-                        .lensGlass(together, TabLensMaterial, frame),
+                        .lensGlass(together, look.material, frame),
                 )
             }
         }
@@ -173,16 +176,32 @@ internal fun platterUnder(lift: Float): Float = 1f - lift.coerceIn(0f, 1f).pow(5
 /** How much larger the lens is than the pill it lifts from, before the track grows it, as read on an iPhone with iOS 27. */
 private val LensGrowth = DpSize(16.9.dp, 15.95.dp)
 
-/** How much larger the option a lens holds stands once lifted, as a share of its size: 1.2 times in all, with the track's own growth. */
-private const val LensMagnifies = 0.158f
-
 /** The share of the lift by which the lens has fully appeared. */
 private const val LensShown = 0.3f
 
-/** The glass of a tab bar's lens: it gathers what lies about it, parted into colours. */
-private val TabLensMaterial: QuvenGlassStyle = GlassLensThumb.LensMaterial.copy(
-    rim = GlassLensThumb.LensMaterial.rim.copy(shines = 0.57f, rings = 0.32f),
-    lens = GlassLensThumb.heldEdge(fold = 15.4.dp, gathers = true).copy(bevel = 7.37.dp, parting = 6.34.dp, partingWidth = 14.2.dp, outset = 0.09.dp),
-)
+/**
+ * The lens the pill of a tab bar lifts into.
+ *
+ * @property magnifies How much larger the option it holds stands once lifted, as a share of its size and beside the track's own growth.
+ * @property material Its glass, which gathers what lies about it, parted into colours.
+ */
+internal class TabLens(val magnifies: Float, val material: QuvenGlassStyle) {
+    companion object {
+        private fun glass(shines: Float, rings: Float, edge: QuvenGlassLens): QuvenGlassStyle =
+            GlassLensThumb.LensMaterial.copy(rim = GlassLensThumb.LensMaterial.rim.copy(shines = shines, rings = rings), lens = edge)
+
+        /** Gets the lens of an iPhone's bar, 71 pt tall. */
+        val Phone: TabLens = TabLens(
+            magnifies = 0.158f,
+            glass(shines = 0.57f, rings = 0.32f, GlassLensThumb.heldEdge(fold = 15.4.dp, gathers = true).copy(bevel = 7.37.dp, parting = 6.34.dp, partingWidth = 14.2.dp, outset = 0.09.dp)),
+        )
+
+        /** Gets the lens of the bar at the top of an iPad's window, 53.5 pt tall, read upright and on its side: it leaves the words at their size. */
+        val Tablet: TabLens = TabLens(
+            magnifies = 0f,
+            glass(shines = 1.18f, rings = 0.48f, GlassLensThumb.heldEdge(fold = 10.dp, gathers = true).copy(bevel = 7.2.dp, parting = 3.4.dp, partingWidth = 10.dp, outset = 0.09.dp, partingAgainst = 0.14f)),
+        )
+    }
+}
 
 private fun DpSize.inPixels(density: Float): Size = Size(width.value * density, height.value * density)

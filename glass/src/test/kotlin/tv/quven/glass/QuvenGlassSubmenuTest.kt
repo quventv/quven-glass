@@ -108,17 +108,18 @@ class QuvenGlassSubmenuTest {
     }
 
     @Test
-    fun aTabletsSubmenu_standsBesideItsMenu_levelWithItsEntry_andTheMenuStaysAsItIs() {
+    fun aTabletsSubmenu_standsBesideItsMenu_levelWithItsEntry_andBothStandALittleSmaller() {
         render(metrics = QuvenGlassMenuMetrics.Tablet, left = 100f)
-        val menu = boundsOf("Download")
+        val rows = middleOf(boundsOf("Share")) - middleOf(boundsOf("Download"))
         compose.onNodeWithText("Share").performClick()
         compose.waitForIdle()
 
         compose.onAllNodesWithText("Share").assertCountEquals(1)
-        assertEquals(menu, boundsOf("Download"))
+        assertEquals("the first menu's rows", 0.989f * rows, middleOf(boundsOf("Share")) - middleOf(boundsOf("Download")), 0.1f)
+        assertEquals("the second's", 0.989f * rows, middleOf(boundsOf("Mail")) - middleOf(boundsOf("Message")), 0.1f)
         assertEquals(middleOf(boundsOf("Share")), middleOf(boundsOf("Message")), 1f)
         // Both names stand as far into their rows, so they part by the menu's width less what the two overlap.
-        assertEquals(224f + 8.5f - 8.5f, boundsOf("Message").left.value - boundsOf("Share").left.value, 1f)
+        assertEquals(224f, boundsOf("Message").left.value - boundsOf("Share").left.value, 1f)
     }
 
     @Test
@@ -127,7 +128,7 @@ class QuvenGlassSubmenuTest {
         compose.onNodeWithText("Share").performClick()
         compose.waitForIdle()
 
-        assertEquals(8.5f - 224f, boundsOf("Message").left.value - boundsOf("Share").left.value, 1f)
+        assertEquals(10.5f - 224f, boundsOf("Message").left.value - boundsOf("Share").left.value, 1f)
     }
 
     @Test
@@ -146,7 +147,7 @@ class QuvenGlassSubmenuTest {
         compose.onNodeWithText("Share").performClick()
         compose.waitForIdle()
 
-        assertEquals("the foot 49 off the window's, the last row 27 above it", 600f - 49f - 27f, middleOf(boundsOf("Message")), 1f)
+        assertEquals("the foot 29 off the window's, the last row 27 above it", 600f - 29f - 27f, middleOf(boundsOf("Message")), 1f)
     }
 
     private fun boundsOf(text: String): DpRect = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()

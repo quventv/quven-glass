@@ -19,7 +19,7 @@ Liquid Glass opacity, and its motion and controls on an iPad and an iPhone.
 At the left an iPhone Air with iOS 27, at the right this library on a Moto g73. Both draw the same controls at the same places over the
 same picture. The figure is the share of a control's pixels that match the iPhone's: a pixel matches
 when a colour within a CIEDE2000 difference of 5 lies at the same place or up to two pixels, two thirds of a point, away.
-[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 192 controls, open and held states 190 score at least 96%. The lowest is at 81.3% and the average at 98.7%.
+[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 193 controls, open and held states 193 score at least 96%. The lowest is at 96.1% and the average at 98.9%.
 
 **Glass from 28 to 170 dp**, 97.8% to 100.0%
 
@@ -57,13 +57,29 @@ when a colour within a CIEDE2000 difference of 5 lies at the same place or up to
 
 <img src="docs/assets/gallery/alert.webp" alt="An alert on both phones" width="100%">
 
-**Popover**, 96.7%
+**Popover**, 96.6%
 
 <img src="docs/assets/gallery/popover.webp" alt="A popover pointing at its button on both phones" width="100%">
 
 **Sheet**, 97.0%
 
 <img src="docs/assets/gallery/sheet.webp" alt="A sheet at half height on both phones" width="100%">
+
+### On a tablet
+
+At the left an iPad with iPadOS 27, at the right this library on an Honor tablet with the same canvas, taken and compared in the same way.
+
+**Confirmation beside its control**, 99.2%
+
+<img src="docs/assets/gallery/tablet-confirmation.webp" alt="A confirmation that stands beside its button on both tablets" width="100%">
+
+**Menu with its second menu beside it**, 98.5%
+
+<img src="docs/assets/gallery/tablet-submenu.webp" alt="A menu and the second menu that opens beside it on both tablets" width="100%">
+
+**Sheet at half height**, 99.7%
+
+<img src="docs/assets/gallery/tablet-sheet.webp" alt="A sheet at half height in the middle of the window on both tablets" width="100%">
 
 ### In motion
 

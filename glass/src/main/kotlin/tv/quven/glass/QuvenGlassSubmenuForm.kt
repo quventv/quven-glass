@@ -18,8 +18,14 @@ import kotlin.math.roundToInt
 @Immutable
 public sealed class QuvenGlassSubmenuForm {
 
-    /** Gets a value indicating whether the second menu covers the first, which recedes and fades under it; otherwise the entry stays lit. */
+    /** Gets a value indicating whether the second menu covers the first; otherwise the entry it opens from stays lit. */
     internal abstract val covers: Boolean
+
+    /** Gets what the first menu gives up while the second is open. */
+    internal abstract val retreat: MenuRetreat
+
+    /** Gets what the second menu gives up itself. */
+    internal abstract val ownRetreat: MenuRetreat
 
     /**
      * Returns where the second menu's glass arrives from.
@@ -63,12 +69,17 @@ public sealed class QuvenGlassSubmenuForm {
     public data object OverRow : QuvenGlassSubmenuForm() {
         internal override val covers: Boolean get() = true
 
+        // Read on an iPhone with iOS 27.
+        internal override val retreat: MenuRetreat = MenuRetreat(scale = 0.9725f, light = 0.4f, opacity = 0.4f)
+
+        internal override val ownRetreat: MenuRetreat get() = MenuRetreat.None
+
         internal override fun origin(row: Rect, density: Density): GlassOrigin = SeedOrigin(row)
 
         internal override fun placement(menu: QuvenGlassMorphState, room: SubmenuRoom): QuvenGlassMorphPlacement =
             QuvenGlassMorphPlacement { size, row, space, density ->
                 with(density) {
-                    val onRow = menu.recession(coverage = 1f).of(row.center.toOffset()).y - (room.metrics.firstRowCentre + HeadAboveRow).toPx()
+                    val onRow = menu.recession(retreat).of(row.center.toOffset()).y - (room.metrics.firstRowCentre + HeadAboveRow).toPx()
                     val lowest = menu.openBounds?.takeIf { menu.rises }?.let { it.bottom - FootAboveMenus.toPx() - size.height } ?: Float.POSITIVE_INFINITY
                     IntOffset(row.left, minOf(onRow, lowest).roundToInt().coerceIn(0, (space.height - size.height).coerceAtLeast(0)))
                 }
@@ -94,6 +105,11 @@ public sealed class QuvenGlassSubmenuForm {
     public data object Beside : QuvenGlassSubmenuForm() {
         internal override val covers: Boolean get() = false
 
+        // Read on an iPad with iPadOS 27: the rows of both menus stand 37.6 pt apart where those of a menu alone stand 38.
+        internal override val retreat: MenuRetreat = MenuRetreat(scale = 0.989f)
+
+        internal override val ownRetreat: MenuRetreat get() = retreat
+
         internal override fun origin(row: Rect, density: Density): GlassOrigin = with(density) { BesideOrigin(row, SeedWidth.toPx(), SeedHeight.toPx()) }
 
         internal override fun placement(menu: QuvenGlassMorphState, room: SubmenuRoom): QuvenGlassMorphPlacement =
@@ -104,8 +120,8 @@ public sealed class QuvenGlassSubmenuForm {
                     val fitsRight = right + size.width <= space.width
                     val fitsLeft = left >= 0f
                     val goesRight = if (room.direction == LayoutDirection.Ltr) fitsRight || !fitsLeft else fitsRight && !fitsLeft
-                    val level = row.center.y - room.metrics.firstRowCentre.toPx()
-                    val lowest = minOf(space.height - FootRoom.toPx(), room.bottom - MenuEdge.toPx()) - size.height
+                    val level = menu.recession(retreat).of(row.center.toOffset()).y - room.metrics.firstRowCentre.toPx() * ownRetreat.scale
+                    val lowest = room.bottom - FootRoom.toPx() - size.height * ownRetreat.scale
                     IntOffset(
                         (if (goesRight) right else left).roundToInt().coerceIn(0, (space.width - size.width).coerceAtLeast(0)),
                         minOf(level, lowest).roundToInt().coerceAtLeast(0),
@@ -118,10 +134,10 @@ public sealed class QuvenGlassSubmenuForm {
         @Composable
         internal override fun Head(submenu: SubmenuRequest, onClose: () -> Unit) = Unit
 
-        // Read on an iPad with iPadOS 27: how far the two menus overlap, what the second leaves of the window under it, and what it
-        // grows from.
-        private val Overlap = 8.5.dp
-        private val FootRoom = 49.dp
+        // Read on an iPad with iPadOS 27: how far the second menu starts inside the first at its own size, what it leaves over the bar at the
+        // window's foot, and what it grows from.
+        private val Overlap = 10.5.dp
+        private val FootRoom = 29.dp
         private val SeedWidth = 105.dp
         private val SeedHeight = 22.dp
     }

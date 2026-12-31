@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import tv.quven.glass.QuvenGlassBadgedBox
 import tv.quven.glass.QuvenGlassSegmentedTrack
 import tv.quven.glass.QuvenGlassStyle
+import tv.quven.glass.QuvenGlassTrackFeel
 import tv.quven.glass.quvenEvenInk
 import tv.quven.glass.quvenGlassInk
 
@@ -80,6 +81,36 @@ internal object BenchTabs {
 internal fun BoxScope.BenchTabBar(badges: Map<Int, String> = emptyMap()) {
     var held by remember { mutableIntStateOf(0) }
     BenchTabTrack(held, { held = it }, Modifier.align(Alignment.BottomCenter).padding(bottom = 21.dp), badges)
+}
+
+// The words of an iPad's bar: the chosen one heavier, the others a little smaller.
+private val TopChosen = BenchText.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+private val TopOther = BenchText.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Medium)
+
+/** Draws the tab bar where an iPad stands it, at the top of the window: words alone, each tab as wide as its own. */
+@Composable
+internal fun BoxScope.BenchTopTabs() {
+    var held by remember { mutableIntStateOf(0) }
+    val widths = listOf(78.5.dp, 73.5.dp, 80.dp, 72.5.dp)
+    QuvenGlassSegmentedTrack(
+        options = BenchTabs.Entries,
+        held = held,
+        optionSize = DpSize(widths.first(), 36.dp),
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+        inset = BenchTabs.Inset,
+        onDraggedTo = { held = BenchTabs.Entries.indexOf(it) },
+        feel = QuvenGlassTrackFeel.TopTabBar,
+        optionWidth = { widths[BenchTabs.Entries.indexOf(it)] },
+    ) { tab, chosen ->
+        val index = BenchTabs.Entries.indexOf(tab)
+        val ink = if (chosen) SystemBlue else Color.White
+        Box(
+            Modifier.fillMaxSize().selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { held = index }.then(if (chosen) Modifier.quvenGlassInk() else Modifier),
+            Alignment.Center,
+        ) {
+            BasicText(tab.name, style = (if (chosen) TopChosen else TopOther).copy(color = ink).quvenEvenInk())
+        }
+    }
 }
 
 /** Draws the tabs on their glass. */

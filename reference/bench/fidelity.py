@@ -8,7 +8,7 @@ never counts. A wait is compared with the iPhone's capture nearest to it in its 
 Usage: fidelity.py <captures> [--below 96]
 
 The folder holds `ios/` and `android/`, each with `<scene>-<backdrop>.png` for the scenes and states below, `backdrops/<backdrop>.png`,
-and `ios/wait-<n>.png` for the wait at other moments. Needs numpy, scipy, scikit-image and Pillow.
+`backdrops/tablet-<backdrop>.png` for those of a tablet, and `ios/wait-<n>.png` for the wait at other moments. Needs numpy, scipy, scikit-image and Pillow.
 """
 import argparse
 import io
@@ -34,7 +34,7 @@ class Canvas(NamedTuple):
 PHONE = Canvas(420, 912, 3)
 TABLET = Canvas(1180, 820, 2)
 # The scenes read on a tablet held on its side; every other is read on a phone.
-ON_TABLET = {'sidebar'}
+ON_TABLET = {'sidebar', 'tablet-ask', 'tablet-submenu', 'tablet-sheet', 'tablet-bars'}
 NEAR = 5
 REACH = 2
 MARGIN = 14
@@ -75,7 +75,9 @@ SCENES = {
         'wait': (20, 345, 160, 44),
     },
     'wheel': {'wheel': (56, 96, 308, 224)},
-    'sidebar': {'docked sidebar': (0, 14, 320, 792)},
+    'sidebar': {'docked sidebar': (0, 14, 320, 792)}, 'tablet-ask': {'confirmation beside its control, on a tablet': (118, 53, 290, 126)},
+    'tablet-submenu': {'menu and submenu beside it, on a tablet': (24, 538, 446, 228)}, 'tablet-sheet': {'sheet on a tablet': (300, 373, 580, 422)},
+    'tablet-bars': {'back on a tablet': (10, 10, 44, 44), 'group on a tablet': (1014, 10, 100, 44), 'more on a tablet': (1126, 10, 44, 44)},
     'calendar': {'calendar': (36, 96, 348, 380)},
     'tabs': {'tab bar': (16, 824, 388, 60)},
     'bars': {'back': (8, 60, 64, 60), 'title': (150, 60, 90, 60), 'group': (240, 60, 180, 60)},
@@ -100,7 +102,7 @@ SCENES = {
     'submenu-hanging-last': {'submenu hanging, last row': (141, 90, 256, 272)}, 'submenu-rising-second': {'submenu rising, second row': (24, 654, 262, 202)},
     'submenu-rising-last': {'submenu rising, last row': (141, 594, 256, 262)},
     'row-menu': {'menu, a row held': (24, 90, 262, 146)}, 'row-options': {'tall menu, a row held': (140, 90, 256, 352)},
-    'row-submenu': {'submenu, a row held': (24, 90, 262, 212)}, 'press-stepper': {'stepper held': (24, 300, 93, 32)}, 'ask-long': {'confirmation of a title alone': (65, 150, 250, 172)}, 'ask-two': {'confirmation of two actions': (148, 150, 250, 210)}, 'press-sheet': {'sheet, a finger on it': (14, 434, 392, 452)},
+    'row-submenu': {'submenu, a row held': (24, 90, 262, 212)}, 'press-stepper': {'stepper held': (24, 300, 93, 32)}, 'ask-short': {'confirmation beside its control': (104, 64, 262, 132)}, 'ask-long': {'confirmation of a title alone': (65, 150, 250, 172)}, 'ask-two': {'confirmation of two actions': (148, 150, 250, 210)}, 'press-sheet': {'sheet, a finger on it': (14, 434, 392, 452)},
     'press-alert': {'alert, a button held': (44, 394, 332, 162)}, 'press-confirm': {'confirmation, its button held': (74, 154, 272, 192)},
     'alert': {'alert': (44, 394, 332, 162)}, 'confirm': {'confirmation': (74, 154, 272, 192)}, 'popover': {'popover': (64, 314, 282, 162)},
     'context': {'context menu': (18, 184, 272, 412)}, 'context2': {'context menu above': (144, 374, 258, 452)}, 'sheet': {'sheet': (14, 434, 392, 452)},
@@ -134,6 +136,8 @@ def page(folder, scene, backdrop, box):
     """Gives the bare picture a scene stands over in a box, black for a scene with a page of its own."""
     if scene in OWN_PAGE:
         return np.zeros((*(side.stop - side.start for side in box), 3), np.float32)
+    if scene in ON_TABLET:
+        return load(folder / 'backdrops' / f'tablet-{backdrop}.png', TABLET)[box]
     return load(folder / 'backdrops' / f'{backdrop}.png', above=SCROLLED.get(scene, 0))[box]
 
 

@@ -72,6 +72,7 @@ import tv.quven.glass.rememberQuvenGlassSheetHostState
 class BenchActivity : ComponentActivity() {
 
     private var pressed by mutableStateOf(false)
+    private var isDrawn = false
     private val hands = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,16 +87,33 @@ class BenchActivity : ComponentActivity() {
             .takeIf(File::exists)?.let { BitmapFactory.decodeFile(it.path).asImageBitmap() }
         val offset = intent.getFloatExtra("offset", 0f)
         val sweep = intent.getFloatExtra("sweep", 0f)
-        val root = PhoneCanvas(this)
-        root.addView(ComposeView(this).apply { setContent { Bench(scene, picture, offset, sweep) { pressed } } })
+        val root = AppleCanvas(this)
+        val page = ComposeView(this)
+        page.setContent {
+            Bench(scene, picture, offset, sweep) { pressed }
+            LaunchedEffect(Unit) {
+                repeat(DrawnFrames) { withFrameNanos {} }
+                isDrawn = true
+                begin()
+            }
+        }
+        root.addView(page)
         setContentView(root)
-        intent.getStringExtra("script")?.let { perform(it, run = intent.getStringExtra("run").orEmpty()) }
     }
 
     // The bars leave once the window is the viewer's, or the system brings them back.
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
+        if (!hasFocus) return
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
+        begin()
+    }
+
+    // Begins the script once, when the scene is drawn and the window takes a finger: one that came sooner would be lost.
+    private fun begin() {
+        if (!isDrawn || !hasWindowFocus()) return
+        intent.getStringExtra("script")?.let { perform(it, run = intent.getStringExtra("run").orEmpty()) }
+        intent.removeExtra("script")
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -103,7 +121,7 @@ class BenchActivity : ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
-    // Performs the script from a moment after launch, a straight move between two points in steps of a frame.
+    // Performs the script from a moment on, a straight move between two points in steps of a frame.
     private fun perform(script: String, run: String) {
         val density = resources.displayMetrics.density
         val start = SystemClock.uptimeMillis() + SettleMillis
@@ -144,6 +162,7 @@ class BenchActivity : ComponentActivity() {
 
     private companion object {
         const val Told = "QuvenBench"
+        const val DrawnFrames = 10
         const val SettleMillis = 1500L
         const val FrameMillis = 8L
     }
@@ -188,19 +207,34 @@ private fun pattern(name: String): ImageBitmap? {
     return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
-/** Hands its content an iPhone Air's insets, 68 at the top and 34 at the foot, whatever bars the device has. */
-private class PhoneCanvas(context: Context) : FrameLayout(context) {
+/**
+ * The room the system takes from the window of the device a scene is read on.
+ *
+ * @property top What it takes at the top, in dp.
+ * @property foot What it takes at the foot, in dp.
+ */
+private enum class AppleBars(val top: Int, val foot: Int) {
+    /** An iPhone Air, upright. */
+    Phone(68, 34),
+
+    /** An iPad on its side, with its status bar hidden. */
+    Tablet(0, 26),
+}
+
+/** Hands its content the insets of the Apple device it is read against, whatever bars its own has. */
+private class AppleCanvas(context: Context) : FrameLayout(context) {
     override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val density = resources.displayMetrics.density
-        val top = Insets.of(0, (68 * density).roundToInt(), 0, 0)
-        val foot = Insets.of(0, 0, 0, (34 * density).roundToInt())
-        val phone = WindowInsetsCompat.Builder()
+        val bars = if (resources.configuration.smallestScreenWidthDp >= TabletWidth) AppleBars.Tablet else AppleBars.Phone
+        val top = Insets.of(0, (bars.top * density).roundToInt(), 0, 0)
+        val foot = Insets.of(0, 0, 0, (bars.foot * density).roundToInt())
+        val apple = WindowInsetsCompat.Builder()
             .setInsets(WindowInsetsCompat.Type.statusBars(), top)
             .setInsets(WindowInsetsCompat.Type.navigationBars(), foot)
             .setVisible(WindowInsetsCompat.Type.statusBars(), true)
             .setVisible(WindowInsetsCompat.Type.navigationBars(), true)
             .build()
-        return super.dispatchApplyWindowInsets(phone.toWindowInsets() ?: insets)
+        return super.dispatchApplyWindowInsets(apple.toWindowInsets() ?: insets)
     }
 }
 
@@ -266,3 +300,6 @@ private fun Marker(pressed: () -> Boolean, offset: () -> Float) {
 }
 
 private const val PictureHeight = 1600f
+
+// From this width of its shorter side on, Android calls a device a tablet.
+private const val TabletWidth = 600

@@ -29,7 +29,7 @@ class PillLiftingTest {
 
     @Test
     fun intoALens_aPillAtRestIsItsPlatter_andNeverBendsTheTracksGlass() {
-        val pill = PillLifting.IntoLens().pill(liftedMotion(), frame, rect, radius = 27f)
+        val pill = PillLifting.IntoLens(TabLens.Phone).pill(liftedMotion(), frame, rect, radius = 27f)
 
         assertEquals(rect, pill.rect)
         assertEquals(1f, pill.alpha, 0f)
@@ -66,17 +66,18 @@ class PillLiftingTest {
         assertEquals(0f, pill.lens, 0f)
         assertEquals(0f, pill.lift, 0f)
         assertEquals(0f, PillLifting.Flat.trackLift(motion), 0f)
-        assertEquals(1f, PillLifting.IntoLens().trackLift(motion), 0f)
+        assertEquals(1f, PillLifting.IntoLens(TabLens.Phone).trackLift(motion), 0f)
     }
 
     @Test
     fun aSelector_neverLiftsItsPill_whileATabBarLiftsARowsIntoALens() {
-        val lens = PillLifting.IntoLens()
+        val lens = PillLifting.IntoLens(TabLens.Phone)
 
         assertEquals(PillLifting.Flat, QuvenGlassTrackFeel.Selector.lifting(lens, liquid = true, reduceMotion = false, count = 3))
         assertEquals(lens, QuvenGlassTrackFeel.TabBar.lifting(lens, liquid = true, reduceMotion = false, count = 3))
         assertEquals(PillLifting.WithinGlass, QuvenGlassTrackFeel.TabBar.lifting(lens, liquid = true, reduceMotion = true, count = 3))
         assertEquals(0f, QuvenGlassTrackFeel.Selector.material(QuvenGlassStyle.Standard).pressGrowth, 0f)
+        assertEquals("the words at the top of an iPad keep their size", 0f, QuvenGlassTrackFeel.TopTabBar.lens.magnifies, 0f)
     }
 
     private fun liftedMotion(): GlassPillMotion = GlassPillMotion().apply {
@@ -96,6 +97,6 @@ class PillLiftingTest {
 
     @Test
     fun onlyAPillThatLiftsIntoALens_magnifiesTheOptionItHolds_andNotBeforeItLifts() {
-        listOf(PillLifting.Flat, PillLifting.WithinGlass, PillLifting.IntoLens()).forEach { assertEquals(1f, it.magnification(), 0f) }
+        listOf(PillLifting.Flat, PillLifting.WithinGlass, PillLifting.IntoLens(TabLens.Phone)).forEach { assertEquals(1f, it.magnification(), 0f) }
     }
 }

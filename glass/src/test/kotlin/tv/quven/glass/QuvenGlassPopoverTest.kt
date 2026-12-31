@@ -65,12 +65,43 @@ class QuvenGlassPopoverTest {
 
     @Test
     fun justBelowTheMiddleOfTheWindow_thePopover_opensAboveItsControl_whateverTheBarsTake() {
-        // An iPhone Air's window, its bars taking twice as much at the top as at the foot, and a control just below its middle.
-        val placed = QuvenGlassMorphPlacement.aboveOrBelowCentred(gap = PopoverGap, edge = MenuEdge)
-            .heldBetween(68f, 878f)
-            .place(IntSize(280, 111), IntRect(150, 440, 260, 490), IntSize(420, 912), Density(1f))
+        assertEquals(IntOffset(65, 440 - 13 - 111), onIphone(IntSize(280, 111), IntRect(150, 440, 260, 490)))
+    }
 
-        assertEquals(IntOffset(65, 440 - 13 - 111), placed)
+    @Test
+    fun aPopover_standsWhereItMovesLeast_asReadOnAnIphone() {
+        val asked = IntSize(240, 124)
+        fun button(start: Int, top: Int) = IntRect(start, top, start + 83, top + 52)
+
+        assertEquals("centred below", IntOffset(27, 125), onIphone(asked, button(24, 60)))
+        assertEquals("beside, held under the bar", IntOffset(120, 68), onIphone(asked, button(24, 90)))
+        assertEquals("beside", IntOffset(150, 264), onIphone(asked, button(54, 300)))
+        assertEquals("beside, over the button's end", IntOffset(153, 424), onIphone(asked, button(74, 460)))
+        assertEquals("above, moved less than beside", IntOffset(27, 403), onIphone(asked, button(90, 540)))
+        assertEquals("above as soon as it fits", IntOffset(121, 83), onIphone(asked, button(200, 220)))
+        assertEquals("beside, before the button", IntOffset(27, 344), onIphone(asked, button(260, 380)))
+        assertEquals("beside, at its place", IntOffset(37, 424), onIphone(asked, button(290, 460)))
+        assertEquals("a taller panel moves less below", IntOffset(153, 155), onIphone(IntSize(240, 200), button(280, 90)))
+    }
+
+    @Test
+    fun aPopover_onAWiderWindow_standsBesideAnyControlTooNearTheSideToCentreIt() {
+        val placement = PointingPlacement(12.dp, top = 20f, bottom = 800f)
+        fun left(start: Int, top: Int) = placement.place(IntSize(288, 126), IntRect(start, top, start + 83, top + 52), IntSize(1180, 820), Density(1f)).x
+
+        assertEquals("beside", 24 + 83 + 13, left(24, 60))
+        assertEquals("beside", 90 + 83 + 13, left(90, 540))
+        assertEquals("a little off its middle", 12, left(100, 60))
+        assertEquals("centred", 150 + 41 - 144, left(150, 90))
+    }
+
+    @Test
+    fun aPopoverBesideItsControl_pointsAtTheSideThatFacesIt() {
+        val control = Rect(24f, 90f, 100f, 141f)
+        val point = checkNotNull(PointedOrigin(PointTarget(control), Density(1f)).point(Rect(113f, 68f, 353f, 192f)))
+
+        assertEquals(PointLooks.Left.wedge, point.wedge, 0f)
+        assertEquals(Rect(100f, 102.5f, 122f, 128.5f), point.bounds)
     }
 
     @Test
@@ -120,7 +151,7 @@ class QuvenGlassPopoverTest {
 
     @Test
     fun thePoint_reachesFromInsideThePanelToTheControlsEdge_onWhicheverSideThePanelStands() {
-        val origin = PointedOrigin(x = 150f, whenAbove = 100f, whenBelow = 140f, density = Density(1f))
+        val origin = PointedOrigin(PointTarget(Rect(120f, 100f, 180f, 140f)), Density(1f))
 
         val below = origin.point(Rect(0f, 153f, 300f, 253f))
         val above = origin.point(Rect(0f, -13f, 300f, 87f))
@@ -134,7 +165,7 @@ class QuvenGlassPopoverTest {
     @Test
     fun thePanel_growsWholeOutOfTheTipOfItsPoint() {
         val open = Rect(0f, 153f, 300f, 253f)
-        val origin = PointedOrigin(x = 150f, whenAbove = 100f, whenBelow = 140f, density = Density(1f))
+        val origin = PointedOrigin(PointTarget(Rect(120f, 100f, 180f, 140f)), Density(1f))
 
         assertEquals(Rect(Offset(150f, 140f), Size.Zero), origin.seed(open))
     }
@@ -161,4 +192,8 @@ class QuvenGlassPopoverTest {
         const val ControlTag = "control"
         const val PanelTag = "panel"
     }
+
+    // Where a popover stands in the window of an iPhone Air, whose bars take twice as much at the top as at the foot.
+    private fun onIphone(size: IntSize, control: IntRect): IntOffset =
+        PointingPlacement(27.dp, top = 68f, bottom = 878f).place(size, control, IntSize(420, 912), Density(1f))
 }
