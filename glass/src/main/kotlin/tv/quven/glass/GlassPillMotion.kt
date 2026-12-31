@@ -36,9 +36,6 @@ private const val TravelSettleStiffness = 1500f
 /** How far from its option a pill is taken to have arrived, in density-independent pixels: the rest is too little to see. */
 private const val ArrivedDp = 8f
 
-// Measured on the system's tab bar on an iPad: the platter is gone within 40 ms of the press, and comes back over about
-// 120 ms once the lens has been gone 50 ms.
-
 /**
  * How the two edges of a pill slide to another option, each on a share of the slide spring's stiffness.
  *

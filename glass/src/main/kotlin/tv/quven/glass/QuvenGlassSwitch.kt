@@ -41,8 +41,8 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Draws a switch as Apple's: a capsule track, green while on, whose white thumb lifts into a lens of glass while it is
- * held, dragged or carried across, and settles back into a thumb once it rests. The lens shows the track through its
- * body, a fifth smaller, and folds it at its rim.
+ * held, dragged or carried across, and settles back into a thumb once it rests. The lens shows the track where
+ * it lies and bends it at its rim.
  *
  * A tap turns the switch over; a drag carries the thumb and turns the switch to the side it is let go nearer.
  *

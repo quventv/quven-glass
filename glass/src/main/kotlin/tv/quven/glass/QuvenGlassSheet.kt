@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 
 /** The heights a [QuvenGlassSheet] rests at. */
 public enum class QuvenGlassSheetDetent {
-    /** About half the window, the sheet floating on clear glass inside the window's edges. */
+    /** About half the window, the sheet floating on glass inside the window's edges. */
     Medium,
 
     /** The window's height below its top inset, the sheet opaque and edge to edge. */

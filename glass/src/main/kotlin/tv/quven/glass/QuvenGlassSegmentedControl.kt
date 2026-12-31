@@ -144,7 +144,7 @@ internal fun segmentThumb(optionSize: DpSize, colour: Color = PillColour): Glass
 )
 
 // Measured on the system's segmented control on an iPad, in the dark appearance: the track is the system's tertiary
-// fill, the pill about a quarter of white 2 inside it; its lens, on an iPhone with iOS 27, is 24 wider and 16 taller.
+// fill, the pill about three tenths of white 2 inside it; its lens, on an iPhone with iOS 27, is 24 wider and 16 taller.
 private val ControlHeight = 32.dp
 
 // The room a press has, whatever the track draws: Android's accessibility guidance asks for 48 dp, and the track

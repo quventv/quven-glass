@@ -104,7 +104,7 @@ public class QuvenGlassToolbarMenu(
 /**
  * Draws a group of toolbar buttons on one capsule of glass, as Apple's toolbars group their items: a single button
  * stands in a circle, more share a capsule. A press on any of them swells the whole capsule as a glass button swells and
- * lights it towards white around the finger, so that it joins a neighbouring group it comes close to inside the same
+ * lights it around the finger, so that it joins a neighbouring group it comes close to inside the same
  * [QuvenGlassContainer]. Lay groups out in a row, [QuvenGlassToolbarGap] apart, inside a container whose spacing is
  * [QuvenGlassToolbarJoin].
  *
@@ -204,7 +204,7 @@ internal fun groupWidth(count: Int, place: QuvenGlassToolbarPlace = QuvenGlassTo
 // The room a capsule keeps before its first button and after its last; a circle is its one button.
 private fun endInset(count: Int): Dp = if (count == 1) 0.dp else SharedEndInset
 
-/** The room between two toolbar groups standing side by side, as Apple's toolbars part them. */
+/** The room between two toolbar groups standing side by side. The toolbars of iOS 27 leave 10.6. */
 public val QuvenGlassToolbarGap: Dp = 13.dp
 
 /**

@@ -76,9 +76,10 @@ public enum class QuvenGlassButtonSize(
 }
 
 /**
- * Draws a button of glass of [shape] holding [content], as Apple's glass buttons: clear glass that swells and lights
- * what lies under it while pressed, or, given a [tint], a prominent button of glass tinted nearly opaque. Plain glass
- * over a bright backdrop turns light, and the ink handed to [content] turns with it.
+ * Draws a button of glass of [shape] holding [content], as Apple's glass buttons: plain glass that swells and lights
+ * what lies under it while pressed, or, given a [tint], a prominent button of glass tinted nearly opaque. Where
+ * its style has an [QuvenGlassStyle.adaptation], plain glass over a bright backdrop turns light, and the ink handed to [content]
+ * turns with it.
  *
  * @param onClick Invoked when the button is pressed.
  * @param modifier Modifier applied to the button, which sizes it.

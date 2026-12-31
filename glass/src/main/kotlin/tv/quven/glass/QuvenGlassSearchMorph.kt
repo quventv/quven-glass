@@ -40,7 +40,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Turns a tab bar into a search field and back, as Apple's tab bar does on a phone when its Search tab is chosen: the
+ * Turns a tab bar into a search field and back, as Apple's tab bar did on an iPhone with iOS 26, where iOS 27 draws Search as one more tab: the
  * capsule of tabs folds into a circle at the start, carrying the held tab's glyph to its centre, while the Search circle
  * stretches into a field across the rest of the bar, and both sink a little into the bar's height; ending the search
  * unfolds them again. The Search circle is a glass button throughout, so the light of the press that opens the field

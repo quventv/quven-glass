@@ -60,12 +60,12 @@ import androidx.compose.ui.unit.dp
  * @property pressGlow How brightly a pressed surface lights its backdrop: fully pressed, the glass shows the backdrop
  * this many times brighter and untoned, as a glass button lights under the finger; 0 keeps the toned glass.
  * @property rimGlow How brightly the rim shows what lies just outside the glass: the backdrop there, this many times
- * brighter and untoned, as the rim of a system menu shows it; 0 keeps the toned rim.
+ * brighter and untoned; 0 keeps the toned rim.
  * @property shadow The colour of the soft shadow under a Liquid Glass surface at its deepest, from [largeFrostSize]; smaller
  * glass, thinner, casts less of it.
  * @property shadowRadius The blur radius of the shadow from [largeFrostSize].
  * @property zoom How much smaller Liquid Glass shows what lies under its body: 1 shows it at its own size, and 1.25 a
- * fifth smaller, as the lens a control's thumb lifts into shows its track.
+ * fifth smaller.
  * @property backdropDim The share of black Liquid Glass sees laid over its backdrop before it tones it, from 0 to 1, as
  * glass standing over a dimmed screen reads the screen dimmed; its rim reads it dimmed too.
  * @property pressExpansion How far a pressed surface's longer side grows, the shorter growing in proportion, as Apple's
@@ -75,7 +75,7 @@ import androidx.compose.ui.unit.dp
  * @property rimLight The share of white the rim turns all the way round, from 0 to 1, as a glass button's rim catches the
  * light; 0 leaves the rim to [specular].
  * @property pressLighten How far a pressed surface turns towards white, the whole surface alike, as a multiple of the
- * mean luminance of what lies under it, as Apple's glass buttons lighten under the finger: barely over dark content, to
+ * mean luminance of what lies under it, as Apple's glass buttons did on iPadOS 26: barely over dark content, to
  * white over bright content; 0 leaves it to [pressGlow].
  * @property pressWhite The share of white a pressed surface turns towards at least, whatever lies under it, from 0 to 1, as
  * the items of Apple's tab bar light under the finger even over black; 0 leaves it to [pressLighten].
@@ -83,9 +83,9 @@ import androidx.compose.ui.unit.dp
  * @property pressSaturation How saturated a pressed surface shows its backdrop as [pressGlow] lights it: 1 keeps its
  * colours, more deepens them, as Apple's glass buttons deepen what lies under them while they light.
  * @property pressZoom How much further from its centre a pressed surface reads its backdrop, as Apple's glass buttons
- * show more of what lies around them while they swell; 1 reads it where it lies.
+ * did on iPadOS 26; 1 reads it where it lies.
  * @property pressBlur How much further a pressed surface blurs its backdrop as [pressGlow] lights it, as the radius it
- * softens it over, as Apple's glass buttons soften what lies under them while they light.
+ * softens it over, as Apple's glass buttons did on iPadOS 26.
  * @property pressBrighten How much light a pressed surface adds to its backdrop as [pressGlow] lights it, from 0 to 1,
  * the same whatever lies under it, so it lights even over black, as Apple's glass buttons do.
  * @property touchLight How much white light gathers under the finger on interactive glass and follows it, at its middle,
@@ -420,7 +420,7 @@ public data class QuvenGlassStyle(
 
     /**
      * Returns this material as a group of toolbar buttons draws it: it grows under the finger as a glass button does and
-     * lights towards white around the finger even over black, as Apple's toolbar items do.
+     * lights around the finger, even over black, as Apple's toolbar items do.
      *
      * @return The group's material.
      */

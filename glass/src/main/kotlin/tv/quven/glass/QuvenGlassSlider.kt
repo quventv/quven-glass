@@ -47,8 +47,8 @@ import kotlin.math.roundToInt
 
 /**
  * Draws a slider as Apple's: a thin track filled up to the thumb, whose white thumb lifts into a lens of glass while it
- * is held or dragged and settles back once it is let go. The lens shows the track through its body, a fifth smaller,
- * and folds it at its rim. The thumb moves only under a drag that starts on it, as Apple's does, so a press elsewhere on
+ * is held or dragged and settles back once it is let go. The lens shows the track where it lies and bends
+ * it at its rim. The thumb moves only under a drag that starts on it, as Apple's does, so a press elsewhere on
  * the track changes nothing; the arrow keys and a remote step it along.
  *
  * @param value The value the thumb stands at, within [valueRange].

@@ -49,7 +49,7 @@ import androidx.compose.ui.util.lerp
 /**
  * Lifts [content], a card, out of the screen on a long press and opens its glass menu beside it, as a system context
  * menu does: the card grows while it is held, the screen dims behind it as it lifts, and the menu grows out of the
- * card's glass on the side with more room. A press runs [onClick]; the menu closes on a choice, a press elsewhere or
+ * card's glass, below it where it fits and above it otherwise, or beside it on a phone on its side. A press runs [onClick]; the menu closes on a choice, a press elsewhere or
  * Back, and the card settles back into its place.
  *
  * @param menu The menu's entries: [QuvenGlassMenuTitle], [QuvenGlassMenuItem], [QuvenGlassMenuChoice] and
@@ -61,8 +61,8 @@ import androidx.compose.ui.util.lerp
  * @param menuLabel The name accessibility services give the long press that opens the menu, or `null` for theirs.
  * @param reduceMotion Whether motion is reduced: the card then does not grow while it is held.
  * @param interactionSource The source of the card's presses and focus, or `null` for one of its own.
- * @param preview Draws what lifts out of the screen in the card's place, at its own size, or `null` to lift the card a
- * tenth larger.
+ * @param preview Draws what lifts out of the screen in the card's place, at its own size, or `null` to lift the card
+ * itself, larger by [QuvenGlassMenuMetrics.previewLift].
  * @param content Draws the card.
  * @throws IllegalStateException No [QuvenGlassMenuHost] is provided above the card.
  */

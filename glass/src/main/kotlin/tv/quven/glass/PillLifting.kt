@@ -102,8 +102,8 @@ internal sealed interface PillLifting {
 
     /**
      * The pill lifts into a lens of clear glass taller than the track, which stands over the page and the track's glass and bends them
-     * together; the option it holds stands over it, larger and as sharp as at rest. The platter travels with it and fades as it rises, so
-     * the lens is clear once lifted and dark again as it settles.
+     * together; the option it holds stands over it, as large as the look asks, enlarged as a picture. The platter travels with it
+     * and fades as it rises, so the lens is clear once lifted and dark again as it settles.
      *
      * @param look The lens.
      */

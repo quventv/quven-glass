@@ -47,11 +47,11 @@ import kotlinx.coroutines.flow.filter
 /**
  * Draws options in a row on a glass track, with a pill that marks the held one, as Apple's tab bar does. Pressed, the
  * whole track grows and lights around the finger, and the pill lifts into a lens of clear glass over it that crosses to
- * the pressed option, showing the options under it a quarter larger; the platter under the lens comes back once it has
- * settled. Sent to another option, the pill slides there on a spring, lifted into the lens. Where none is held it fades where it last stood; where motion is reduced
- * it fades out and in at its new place and the track does not grow. Each option draws itself and answers its own press;
- * given [onDraggedTo], a finger dragging along the track carries the lens under it, and the option it lets go over is
- * handed to it.
+ * the pressed option, showing the option under it larger where the [feel] magnifies, as at the foot of a phone; the
+ * platter under the lens comes back once it has settled. Sent to another option, the pill slides there on a spring, lifted into the
+ * lens. Where none is held it fades where it last stood; where motion is reduced it fades out and in at its new place and the
+ * track does not grow. Each option draws itself and answers its own press; given [onDraggedTo], a finger dragging along the
+ * track carries the lens under it, and the option it lets go over is handed to it.
  *
  * The track is Liquid Glass over [backdrop] from Android 13, joined with its neighbours inside a
  * [QuvenGlassContainer], and the static material elsewhere.

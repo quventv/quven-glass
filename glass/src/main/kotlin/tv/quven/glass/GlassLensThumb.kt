@@ -35,8 +35,8 @@ import androidx.compose.ui.util.lerp
 
 /**
  * The thumb of a control that lifts into a lens of glass while it is held, as the thumbs of Apple's switches and sliders
- * do: a white capsule that blurs away into clear glass, larger than itself, which spreads: towards its rim it shows
- * what lies further and further beyond it.
+ * do: a white capsule that blurs away into clear glass, larger than itself, which shows what lies under it at its own size
+ * and bends it near its rim.
  *
  * @property thumb The size of the thumb at rest.
  * @property lens The size of the lens it lifts into.

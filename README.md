@@ -212,7 +212,7 @@ val menus = rememberQuvenGlassMenuHostState()
 CompositionLocalProvider(LocalQuvenGlassBackdrop provides backdrop, LocalQuvenGlassMenuHost provides menus) {
     Box(Modifier.fillMaxSize()) {
         Screen()
-        QuvenGlassMenuHost(menus, style = QuvenGlassStyle.Standard.forMenus())
+        QuvenGlassMenuHost(menus)
     }
 }
 
