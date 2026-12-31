@@ -51,6 +51,12 @@ public abstract class QuvenGlassTrackFeel internal constructor() {
         public val TopTabBar: QuvenGlassTrackFeel = TabBarFeel(TabLens.Tablet, damping = 1f, stiffness = 900f, dressesAtOnce = true)
 
         /**
+         * Gets the feel of the low tab bar of a phone on its side, 44 dp tall with each glyph beside its word: that of [TabBar], with a lens
+         * that bends less and a bar that grows as a button does.
+         */
+        public val CompactTabBar: QuvenGlassTrackFeel = TabBarFeel(TabLens.PhoneOnItsSide, damping = 0.96f, stiffness = 324f)
+
+        /**
          * Gets the feel of a selector standing in a page, such as a catalogue's density: the held pill slides to the
          * option pressed and the glass holds still.
          */

@@ -132,6 +132,7 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "heights" to { BenchHeights() },
     "tabs" to { BenchTabBar() },
     "tabs-top" to { BenchTopTabs() },
+    "tabs-side" to { BenchSideTabs() },
     "bars" to { BenchBars(PhoneBar) },
     "bars-top" to { BenchBars(TabletBar) },
     "list" to { BenchList() },

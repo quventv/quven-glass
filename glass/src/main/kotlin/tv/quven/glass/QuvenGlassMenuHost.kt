@@ -38,10 +38,12 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
@@ -137,7 +139,6 @@ public fun QuvenGlassMenuHost(
         // Until the host is placed, the control's place in it is unknown and nothing is drawn.
         val placed = origin ?: return@BoxWithConstraints
         val density = LocalDensity.current
-        val bars = WindowInsets.safeDrawing
         if (opening.expanded) {
             BackHandler(onBack = opening.onDismissRequest)
             Box(
@@ -151,9 +152,7 @@ public fun QuvenGlassMenuHost(
             OpeningStage(
                 origin = placed,
                 size = IntSize(constraints.maxWidth, constraints.maxHeight),
-                // The host spans the window from its foot, so the bars' room is read from its own edges.
-                roomTop = (bars.getTop(density) - placed.y).coerceAtLeast(0f),
-                roomBottom = (constraints.maxHeight - bars.getBottom(density)).toFloat(),
+                room = WindowInsets.safeDrawing.roomIn(IntSize(constraints.maxWidth, constraints.maxHeight), placed, density, LocalLayoutDirection.current),
                 density = density,
                 look = look,
                 panel = opening.panelModifier
@@ -306,29 +305,31 @@ internal fun QuvenGlassMorphPlacement.within(top: Float, bottom: Float): QuvenGl
 }
 
 /**
- * Returns this placement, chosen for the whole window, moved no further than keeps the glass between [top] and [bottom].
+ * Returns what these insets leave of a host that spans the window to its foot and its end.
  *
- * @param top The top edge of the room between the system bars, in the host's pixels.
- * @param bottom The bottom edge of that room.
- * @return The placement.
+ * @param size The host's size, in pixels.
+ * @param origin Where the host begins in the window.
+ * @param density The density of the host.
+ * @param direction The direction the host is laid out in.
+ * @return The room, in the host's pixels.
  */
-internal fun QuvenGlassMorphPlacement.heldBetween(top: Float, bottom: Float): QuvenGlassMorphPlacement =
-    QuvenGlassMorphPlacement { size, anchor, space, density ->
-        val placed = place(size, anchor, space, density)
-        IntOffset(placed.x, placed.y.keptBetween(top.roundToInt(), bottom.roundToInt(), size.height))
-    }
+private fun WindowInsets.roomIn(size: IntSize, origin: Offset, density: Density, direction: LayoutDirection): Rect = Rect(
+    left = (getLeft(density, direction) - origin.x).coerceAtLeast(0f),
+    top = (getTop(density) - origin.y).coerceAtLeast(0f),
+    right = (size.width - getRight(density, direction)).toFloat(),
+    bottom = (size.height - getBottom(density)).toFloat(),
+)
 
 /**
- * Returns this placement moved no further than keeps the glass [inset] away from the window's sides.
+ * Returns this placement, chosen for the whole window, moved no further than keeps the glass in [room].
  *
- * @param inset The least room between the glass and either side.
+ * @param room The room, in the host's pixels.
  * @return The placement.
  */
-internal fun QuvenGlassMorphPlacement.offTheSides(inset: Dp): QuvenGlassMorphPlacement =
-    QuvenGlassMorphPlacement { size, anchor, space, density ->
-        val placed = place(size, anchor, space, density)
-        IntOffset(placed.x.keptInside(size.width, space.width, with(density) { inset.roundToPx() }), placed.y)
-    }
+internal fun QuvenGlassMorphPlacement.heldIn(room: Rect): QuvenGlassMorphPlacement {
+    val bounds = room.toIntRectRounded()
+    return QuvenGlassMorphPlacement { size, anchor, space, density -> place(size, anchor, space, density).keptIn(bounds, size) }
+}
 
 /**
  * Keeps a press anywhere on this layer, and whatever it goes on to do, from what lies under it, and invokes [onLift] as the

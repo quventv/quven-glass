@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Opens a popover out of the control [state] marks with [quvenGlassAnchor], in the [QuvenGlassMenuHost] the screen
@@ -57,7 +56,7 @@ private class PopoverOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) 
             expanded = expanded,
             origin = PointedOrigin(PointTarget(control), LocalDensity.current),
             anchor = control,
-            placement = PointingPlacement(if (standsInTabletWindow()) TabletSides else PhoneSides, stage.roomTop, stage.roomBottom),
+            placement = PointingPlacement(stage.roomOffTheSides(if (standsInTabletWindow()) TabletSides else PhoneSides)),
             modifier = Modifier.fillMaxSize(),
             glass = stage.look.panelGlass,
         ) {
@@ -253,19 +252,17 @@ internal val PanelCornerRadius = 34.dp
  * the first of them where two are alike. A place that puts its point on the round of a corner gives way to one that does not, or that does less.
  * iOS and iPadOS 27 stand their popovers and confirmations so.
  *
- * @param sides The least room between the panel and the window's sides.
- * @param top Where the room the system bars leave begins, in pixels.
- * @param bottom Where it ends, in pixels.
+ * @param room The room it stands in, in pixels.
  */
-internal class PointingPlacement(private val sides: Dp, private val top: Float, private val bottom: Float) : QuvenGlassMorphPlacement {
+internal class PointingPlacement(room: Rect) : QuvenGlassMorphPlacement {
+
+    private val room = room.toIntRectRounded()
 
     override fun place(size: IntSize, anchor: IntRect, space: IntSize, density: Density): IntOffset = with(density) {
-        val inset = sides.roundToPx()
-        val room = IntRect(inset, top.roundToInt(), space.width - inset, bottom.roundToInt())
-        PointLooks.entries.map { stand(it, size, anchor, room) }.minWith(compareBy(Stand::pastCorner, Stand::cost)).at
+        PointLooks.entries.map { stand(it, size, anchor) }.minWith(compareBy(Stand::pastCorner, Stand::cost)).at
     }
 
-    private fun Density.stand(looks: PointLooks, size: IntSize, anchor: IntRect, room: IntRect): Stand {
+    private fun Density.stand(looks: PointLooks, size: IntSize, anchor: IntRect): Stand {
         val centred = looks.stand(size, anchor, PopoverGap.roundToPx())
         val held = centred.keptIn(room, size)
         val edge = looks.edge

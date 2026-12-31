@@ -187,24 +187,30 @@ private const val LensShown = 0.3f
  */
 internal class TabLens(val magnifies: Float, val material: QuvenGlassStyle) {
     companion object {
+        /** How much larger an iPhone draws the tab its lens holds. */
+        private const val PhoneMagnifies = 0.158f
+
+        // The edge of the lens over a bar 44 pt tall, that of an iPad and that of an iPhone on its side.
+        private val LowEdge =
+            GlassLensThumb.heldEdge(fold = 8.3.dp, gathers = true).copy(bevel = 4.64.dp, parting = 4.8.dp, partingWidth = 9.9.dp, outset = 0.09.dp, partingSides = 1.45.dp)
+
         private fun glass(shines: Float, edge: QuvenGlassLens): QuvenGlassStyle =
             GlassLensThumb.LensMaterial.copy(rim = GlassLensThumb.LensMaterial.rim.copy(shines = shines), lens = edge)
 
         /** Gets the lens of an iPhone's bar, 71 pt tall. */
         val Phone: TabLens = TabLens(
-            magnifies = 0.158f,
+            magnifies = PhoneMagnifies,
             glass(shines = 0.57f, GlassLensThumb.heldEdge(fold = 15.4.dp, gathers = true).copy(bevel = 7.37.dp, parting = 6.37.dp, partingWidth = 13.8.dp, outset = 0.09.dp)),
         )
 
         /** Gets the lens of the bar at the top of an iPad's window, 53.5 pt tall, read upright and on its side: it leaves the words at their size. */
         val Tablet: TabLens = TabLens(
             magnifies = 0f,
-            glass(
-                shines = 1.18f,
-                GlassLensThumb.heldEdge(fold = 8.3.dp, gathers = true)
-                    .copy(bevel = 4.64.dp, parting = 4.8.dp, partingWidth = 9.9.dp, outset = 0.09.dp, partingSides = 1.45.dp),
-            ),
+            glass(shines = 1.18f, LowEdge),
         )
+
+        /** Gets the lens of an iPhone's bar with the phone on its side, 54 pt tall: the edge of an iPad's, over a tab drawn larger. */
+        val PhoneOnItsSide: TabLens = TabLens(magnifies = PhoneMagnifies, glass(shines = 0.85f, LowEdge))
     }
 }
 

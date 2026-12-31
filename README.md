@@ -157,7 +157,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 |---|---|---|
 | Surface | `Modifier.quvenLiquidGlass` | Any shape; swells under a press |
 | Container | `QuvenGlassContainer` | Up to four surfaces inside it melt together when close |
-| Tab track | `QuvenGlassSegmentedTrack` | Glass track with a sliding pill; drag with `onDraggedTo` |
+| Tab track | `QuvenGlassSegmentedTrack` | Glass track with a sliding pill; drag with `onDraggedTo`. Its `feel` is `TabBar` at the foot of a phone, `TopTabBar` at the top of a tablet, `CompactTabBar` on a phone on its side |
 | Segmented control | `QuvenGlassSegmentedControl` | The flat control used inside a page |
 | Search bar | `QuvenGlassSearchMorph` | The tab bar turns into a search field |
 | Minimizing bar | `QuvenGlassMinimizingBar` | The tab bar folds into a circle on scroll, with an optional accessory above |

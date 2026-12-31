@@ -79,6 +79,8 @@ class PillLiftingTest {
         assertEquals(PillLifting.WithinGlass, QuvenGlassTrackFeel.TabBar.lifting(lens, liquid = true, reduceMotion = true, count = 3))
         assertEquals(0f, QuvenGlassTrackFeel.Selector.material(QuvenGlassStyle.Standard).pressGrowth, 0f)
         assertEquals("the words at the top of an iPad keep their size", 0f, QuvenGlassTrackFeel.TopTabBar.lens.magnifies, 0f)
+        assertEquals("those of a phone on its side grow as upright", QuvenGlassTrackFeel.TabBar.lens.magnifies, QuvenGlassTrackFeel.CompactTabBar.lens.magnifies, 0f)
+        assertEquals("a low bar has one edge of lens", QuvenGlassTrackFeel.TopTabBar.lens.material.lens, QuvenGlassTrackFeel.CompactTabBar.lens.material.lens)
     }
 
     private fun liftedMotion(): GlassPillMotion = GlassPillMotion().apply {

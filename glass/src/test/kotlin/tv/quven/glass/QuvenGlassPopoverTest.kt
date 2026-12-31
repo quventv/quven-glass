@@ -86,7 +86,7 @@ class QuvenGlassPopoverTest {
 
     @Test
     fun aPopover_onAWiderWindow_standsBesideAnyControlTooNearTheSideToCentreIt() {
-        val placement = PointingPlacement(12.dp, top = 20f, bottom = 800f)
+        val placement = PointingPlacement(Rect(12f, 20f, 1168f, 800f))
         fun left(start: Int, top: Int) = placement.place(IntSize(288, 126), IntRect(start, top, start + 83, top + 52), IntSize(1180, 820), Density(1f)).x
 
         assertEquals("beside", 24 + 83 + 13, left(24, 60))
@@ -195,5 +195,5 @@ class QuvenGlassPopoverTest {
 
     // Where a popover stands in the window of an iPhone Air, whose bars take twice as much at the top as at the foot.
     private fun onIphone(size: IntSize, control: IntRect): IntOffset =
-        PointingPlacement(27.dp, top = 68f, bottom = 878f).place(size, control, IntSize(420, 912), Density(1f))
+        PointingPlacement(Rect(27f, 68f, 393f, 878f)).place(size, control, IntSize(420, 912), Density(1f))
 }

@@ -56,6 +56,9 @@ On a tablet the canvas is an iPad's on its side, 1180 by 820 points: `wm size 23
 held upright. The scenes that lay controls where an iPad does are `tabs-top`, `bars-top`, `edges-soft-top` and `edges-hard-top`; the iPad
 shows them in `tabs`, `bars`, `edges-soft` and `edges-hard`.
 
+A phone on its side has a low window, in which an iPhone stands a scene higher: `--ef rise 228` does the same for `menus`, 180 for
+`context` and 45.3 for `dialogs`.
+
 A law of colours cannot be seen over grey, so every control is compared over a page of one colour and over the picture of many as well:
 `flat_C84040` as the backdrop is a red page, `photo` the picture. `heights` lays long pieces of glass from 30 to 80 points tall, for how far
 the light about a finger reaches on each.

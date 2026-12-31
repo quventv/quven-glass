@@ -19,6 +19,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -88,10 +89,11 @@ class BenchActivity : ComponentActivity() {
             .takeIf(File::exists)?.let { BitmapFactory.decodeFile(it.path).asImageBitmap() }
         val offset = intent.getFloatExtra("offset", 0f)
         val sweep = intent.getFloatExtra("sweep", 0f)
+        val rise = intent.getFloatExtra("rise", 0f)
         val root = AppleCanvas(this)
         val page = ComposeView(this)
         page.setContent {
-            Bench(scene, picture, offset, sweep) { pressed }
+            Bench(scene, picture, offset + rise, sweep, rise) { pressed }
             LaunchedEffect(Unit) {
                 repeat(DrawnFrames) { withFrameNanos {} }
                 isDrawn = true
@@ -214,25 +216,39 @@ private fun pattern(name: String, window: Configuration): ImageBitmap? {
  *
  * @property top What it takes at the top, in dp.
  * @property foot What it takes at the foot, in dp.
+ * @property sides What the camera takes at either side, in dp.
  */
-private enum class AppleBars(val top: Int, val foot: Int) {
+private enum class AppleBars(val top: Int, val foot: Int, val sides: Int = 0) {
     /** An iPhone Air, upright. */
     Phone(68, 34),
 
+    /** An iPhone Air on its side. */
+    PhoneOnItsSide(0, 21, sides = 68),
+
     /** An iPad on its side, with its status bar hidden. */
-    Tablet(0, 26),
+    Tablet(0, 26);
+
+    companion object {
+        fun of(screen: Configuration): AppleBars = when {
+            screen.smallestScreenWidthDp >= TabletWidth -> Tablet
+            screen.orientation == Configuration.ORIENTATION_LANDSCAPE -> PhoneOnItsSide
+            else -> Phone
+        }
+    }
 }
 
 /** Hands its content the insets of the Apple device it is read against, whatever bars its own has. */
 private class AppleCanvas(context: Context) : FrameLayout(context) {
     override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val density = resources.displayMetrics.density
-        val bars = if (resources.configuration.smallestScreenWidthDp >= TabletWidth) AppleBars.Tablet else AppleBars.Phone
+        val bars = AppleBars.of(resources.configuration)
+        val sides = (bars.sides * density).roundToInt()
         val top = Insets.of(0, (bars.top * density).roundToInt(), 0, 0)
         val foot = Insets.of(0, 0, 0, (bars.foot * density).roundToInt())
         val apple = WindowInsetsCompat.Builder()
             .setInsets(WindowInsetsCompat.Type.statusBars(), top)
             .setInsets(WindowInsetsCompat.Type.navigationBars(), foot)
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(sides, 0, sides, 0))
             .setVisible(WindowInsetsCompat.Type.statusBars(), true)
             .setVisible(WindowInsetsCompat.Type.navigationBars(), true)
             .build()
@@ -241,7 +257,7 @@ private class AppleCanvas(context: Context) : FrameLayout(context) {
 }
 
 @Composable
-private fun Bench(scene: String, picture: ImageBitmap?, from: Float, sweep: Float, pressed: () -> Boolean) {
+private fun Bench(scene: String, picture: ImageBitmap?, from: Float, sweep: Float, rise: Float, pressed: () -> Boolean) {
     var offset by remember { mutableFloatStateOf(from) }
     if (sweep > 0f) {
         LaunchedEffect(Unit) {
@@ -266,7 +282,7 @@ private fun Bench(scene: String, picture: ImageBitmap?, from: Float, sweep: Floa
                     LocalQuvenGlassSheetHost provides sheets,
                     LocalQuvenGlassMenuHost provides menus,
                     LocalBenchPicture provides picture,
-                ) { BenchScene(scene) }
+                ) { Box(Modifier.fillMaxSize().offset(y = -rise.dp)) { BenchScene(scene) } }
             }
             QuvenGlassMenuHost(menus, metrics = windowMenuMetrics(), backdrop = screen, textStyle = BenchText)
             QuvenGlassSheetHost(sheets, backdrop = screen)

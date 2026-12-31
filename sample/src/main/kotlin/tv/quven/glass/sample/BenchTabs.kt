@@ -89,27 +89,50 @@ private val TopOther = BenchText.copy(fontSize = 16.5.sp, fontWeight = FontWeigh
 
 /** Draws the tab bar where an iPad stands it, at the top of the window: words alone, each tab as wide as its own. */
 @Composable
-internal fun BoxScope.BenchTopTabs() {
+internal fun BoxScope.BenchTopTabs() = LowTabs(
+    widths = listOf(78.5.dp, 73.5.dp, 80.dp, 72.5.dp),
+    feel = QuvenGlassTrackFeel.TopTabBar,
+    modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+) { tab, chosen, ink ->
+    BasicText(tab.name, Modifier.align(Alignment.Center), style = (if (chosen) TopChosen else TopOther).copy(color = ink).quvenEvenInk())
+}
+
+// The words of an iPhone's bar with the phone on its side.
+private val SideChosen = BenchText.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+private val SideOther = BenchText.copy(fontSize = 12.sp)
+
+/** Draws the tab bar as an iPhone on its side has it, at the foot of the window: each glyph beside its word. */
+@Composable
+internal fun BoxScope.BenchSideTabs() = LowTabs(
+    widths = listOf(84.67.dp, 81.dp, 86.33.dp, 80.67.dp),
+    feel = QuvenGlassTrackFeel.CompactTabBar,
+    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
+    gap = 4.dp,
+) { tab, chosen, ink ->
+    Row(Modifier.align(Alignment.CenterStart).padding(start = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        BenchTabGlyph(tab, ink)
+        BasicText(tab.name, style = (if (chosen) SideChosen else SideOther).copy(color = ink).quvenEvenInk())
+    }
+}
+
+/** Draws a bar 44 dp tall whose tabs are as wide as what each shows, its first tab held. */
+@Composable
+private fun LowTabs(widths: List<Dp>, feel: QuvenGlassTrackFeel, modifier: Modifier, gap: Dp = 0.dp, face: @Composable BoxScope.(tab: BenchTab, chosen: Boolean, ink: Color) -> Unit) {
     var held by remember { mutableIntStateOf(0) }
-    val widths = listOf(78.5.dp, 73.5.dp, 80.dp, 72.5.dp)
     QuvenGlassSegmentedTrack(
         options = BenchTabs.Entries,
         held = held,
         optionSize = DpSize(widths.first(), 36.dp),
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+        modifier = modifier,
+        gap = gap,
         inset = BenchTabs.Inset,
         onDraggedTo = { held = BenchTabs.Entries.indexOf(it) },
-        feel = QuvenGlassTrackFeel.TopTabBar,
+        feel = feel,
         optionWidth = { widths[BenchTabs.Entries.indexOf(it)] },
     ) { tab, chosen ->
         val index = BenchTabs.Entries.indexOf(tab)
-        val ink = if (chosen) SystemBlue else Color.White
-        Box(
-            Modifier.fillMaxSize().selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { held = index }.then(if (chosen) Modifier.quvenGlassInk() else Modifier),
-            Alignment.Center,
-        ) {
-            BasicText(tab.name, style = (if (chosen) TopChosen else TopOther).copy(color = ink).quvenEvenInk())
-        }
+        val choose = Modifier.selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { held = index }
+        Box(Modifier.fillMaxSize().then(choose).then(if (chosen) Modifier.quvenGlassInk() else Modifier)) { face(tab, chosen, if (chosen) SystemBlue else Color.White) }
     }
 }
 

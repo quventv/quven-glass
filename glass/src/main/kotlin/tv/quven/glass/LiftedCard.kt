@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 
 /**
@@ -22,9 +21,9 @@ import androidx.compose.ui.util.lerp
  * @property bounds Its bounds, which its menu is placed beside.
  * @property shift How far it has moved to stand whole inside the room, before its menu moves it.
  * @property fit The share of its lifted size it keeps so its menu has room, 1 where the room holds both.
- * @property gap The room between it and its menu, in pixels.
+ * @property layout How it and its menu share the window.
  */
-internal class LiftedCard(val bounds: Rect, val shift: Offset, val fit: Float, val gap: Float) {
+internal class LiftedCard(val bounds: Rect, val shift: Offset, val fit: Float, val layout: LiftedLayout) {
     companion object {
         /**
          * Lifts [preview] on [stage].
@@ -37,14 +36,14 @@ internal class LiftedCard(val bounds: Rect, val shift: Offset, val fit: Float, v
          * @return The lifted card.
          */
         fun of(preview: GlassMenuPreview, control: Rect, stage: OpeningStage, lift: Float, density: Density): LiftedCard = with(density) {
-            val gap = preview.gap.toPx()
+            val layout = LiftedLayout.of(stage, density)
+            val room = layout.roomFor(stage, density)
             val full = preview.lifted(control, lift)
             // A card too tall to leave its menu room shrinks as it lifts, as the system's preview does, never the menu.
-            val fit = liftedFit(full.height, stage.roomBottom - stage.roomTop, gap, MenuMinimumRoom.toPx())
+            val fit = liftedFit(full.height, layout.heightOfCard(room.height, density))
             val held = full.scaledAboutCentre(fit)
-            val edge = LiftedEdge.toPx()
-            val shift = Offset(shiftInside(held.left, held.right, edge, stage.size.width - edge), liftedInside(held, stage.roomTop, stage.roomBottom))
-            LiftedCard(held.translate(shift), shift, fit, gap)
+            val shift = Offset(shiftInside(held.left, held.right, room.left, room.right), liftedInside(held, room.top, room.bottom))
+            LiftedCard(held.translate(shift), shift, fit, layout)
         }
     }
 }
@@ -129,17 +128,14 @@ internal fun shiftInside(start: Float, end: Float, low: Float, high: Float): Flo
 private const val MinimumFit = 0.35f
 
 /**
- * Returns the share of its size a lifted card keeps so that, with the gap, its menu has at least [minimumMenu] of the
- * room: all of it where both fit, never less than [MinimumFit].
+ * Returns the share of its size a lifted card keeps to stand in a height: all of it where it fits, never less than [MinimumFit].
  *
  * @param height The lifted card's height.
- * @param room The room's height.
- * @param gap The gap between the card and its menu.
- * @param minimumMenu The least height the menu keeps.
+ * @param most The most of the room it may take.
  * @return The share, from [MinimumFit] to 1.
  */
-internal fun liftedFit(height: Float, room: Float, gap: Float, minimumMenu: Float): Float =
-    if (height <= 0f) 1f else ((room - gap - minimumMenu) / height).coerceIn(MinimumFit, 1f)
+internal fun liftedFit(height: Float, most: Float): Float =
+    if (height <= 0f) 1f else (most / height).coerceIn(MinimumFit, 1f)
 
 // The rectangle grown or shrunk to a share of its size about its centre.
 private fun Rect.scaledAboutCentre(share: Float): Rect {
@@ -147,12 +143,6 @@ private fun Rect.scaledAboutCentre(share: Float): Rect {
     val halfHeight = height * share / 2f
     return Rect(center.x - halfWidth, center.y - halfHeight, center.x + halfWidth, center.y + halfHeight)
 }
-
-/** The least height a context menu keeps beside its lifted card: about three rows between its edges. */
-internal val MenuMinimumRoom = 176.dp
-
-/** The least room between a lifted card and the screen's sides. */
-private val LiftedEdge = 20.dp
 
 /** The share of its menu's opening from which a lifted card comes out from under the dimming. */
 private const val CardClearsFrom = 0.5f

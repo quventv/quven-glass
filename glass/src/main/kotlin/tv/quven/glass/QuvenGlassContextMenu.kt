@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -123,11 +122,11 @@ public fun QuvenGlassContextMenuBox(
         }
     }
     val lifted = remember(preview != null) {
-        if (preview != null) GlassMenuPreview(own, held::liftedFrom, ContextMenuGap) { ownSize } else GlassMenuPreview(card, held::liftedFrom, ContextMenuGap)
+        if (preview != null) GlassMenuPreview(own, held::liftedFrom) { ownSize } else GlassMenuPreview(card, held::liftedFrom)
     }
     val opening = remember(state) { ContextMenuOpening(state, lifted) }
     SideEffect { opening.preview = lifted }
-    PresentOpening(opening, held.isOpen, held::close, Modifier, Modifier, ContextMenuPlacement, menu)
+    PresentOpening(opening, held.isOpen, held::close, Modifier, Modifier, content = menu)
 }
 
 /** A card under a finger, which grows while it is held, and the size it lifts from once its menu opens. */
@@ -190,20 +189,21 @@ internal class ContextMenuOpening(morph: QuvenGlassMorphState, preview: GlassMen
     override fun Draw(stage: OpeningStage) {
         val look = stage.look
         val control = stage.controlOf(morph)
-        val card = with(LocalDensity.current) { LiftedCard.of(preview, control, stage, look.metrics.previewLift, this) }
-        val shift = card.shift + Offset(0f, morph.openBounds?.let { liftedShift(card.bounds, it, card.gap, stage.roomTop, stage.roomBottom) } ?: 0f)
+        val density = LocalDensity.current
+        val card = LiftedCard.of(preview, control, stage, look.metrics.previewLift, density)
+        val shift = card.shift + Offset(0f, morph.openBounds?.let { card.layout.follow(card.bounds, it, stage.room, density) } ?: 0f)
         // The glass passes over the lifted card, so it stands over the page, its veil and the card together.
         val together = remember { QuvenGlassBackdrop() }
         val ground = look.backdrop?.let { together }
         LiftedPreview(preview, control, shift, look.metrics.previewLift, card.fit, Modifier.quvenGlassSource(together, beneath = listOfNotNull(look.backdrop))) { morph.progress.value }
         // A lifted card and its menu share the room: the menu scrolls rather than push the card under a bar.
-        OpenedMenu(this, stage, stage.panelHeight(taken = card.bounds.height + card.gap), ground) { entries ->
+        OpenedMenu(this, stage, stage.panelHeight(taken = card.layout.takenBy(card.bounds.height, density)), ground) { entries ->
             ArrivingPanel(
                 state = morph,
                 expanded = expanded,
-                origin = with(LocalDensity.current) { LiftedCardOrigin(control.center, this) },
+                origin = LiftedCardOrigin(control.center, density),
                 anchor = control,
-                placement = placement.within(stage.roomTop, stage.roomBottom).around(card.bounds),
+                placement = card.layout.placement.within(stage.room.top, stage.room.bottom).around(card.bounds),
                 modifier = Modifier.fillMaxSize(),
                 glass = look.menuGlass.over(ground),
                 content = entries,
@@ -238,13 +238,11 @@ internal class LiftedCardOrigin(centre: Offset, density: Density) : GlassOrigin 
  *
  * @property layer The layer the control, or the preview drawn in its place, records itself into.
  * @property liftedFrom Reads the size the control grows from as it lifts, a share of its own; 1 once the menu closes.
- * @property gap The room between the lifted control and its menu.
  * @property ownSize Reads the size of the preview drawn in the control's place, or `null` when the control lifts itself.
  */
 internal class GlassMenuPreview(
     val layer: GraphicsLayer,
     val liftedFrom: () -> Float,
-    val gap: Dp,
     val ownSize: (() -> IntSize)? = null,
 ) {
 
@@ -321,7 +319,6 @@ private fun PreviewRecording(layer: GraphicsLayer, onSize: (IntSize) -> Unit, pr
 }
 
 /** The room between a lifted card and its menu, as measured on the system's. */
-private val ContextMenuGap = 22.dp
 
 /**
  * The view configuration of a context menu's card: the system's, its long press held at least as long as iOS holds a
@@ -349,5 +346,3 @@ private const val GrowthDelayMillis = 170
 /** How a held card grows: at once, then less and less, until its menu opens. */
 private val GrowthEasing = CubicBezierEasing(0.39f, 0.575f, 0.565f, 1f)
 
-/** Where a context menu stands: below its lifted card wherever it fits there, as the system's does, and above otherwise. */
-private val ContextMenuPlacement = QuvenGlassMorphPlacement.belowWhereItFits(gap = ContextMenuGap, edge = MenuEdge)

@@ -33,8 +33,11 @@ class Canvas(NamedTuple):
 
 PHONE = Canvas(420, 912, 3)
 TABLET = Canvas(1180, 820, 2)
+PHONE_ON_ITS_SIDE = Canvas(912, 420, 3)
 # The scenes read on a tablet held on its side; every other is read on a phone.
 ON_TABLET = {'sidebar', 'tablet-ask', 'tablet-submenu', 'tablet-sheet', 'tablet-bars'}
+# The scenes read on a phone held on its side.
+ON_ITS_SIDE = {'tabs-side', 'tab-side-first', 'tab-side-second', 'tab-side-last'}
 NEAR = 5
 REACH = 2
 MARGIN = 14
@@ -79,7 +82,9 @@ SCENES = {
     'tablet-submenu': {'menu and submenu beside it, on a tablet': (24, 538, 446, 228)}, 'tablet-sheet': {'sheet on a tablet': (300, 373, 580, 422)},
     'tablet-bars': {'back on a tablet': (10, 10, 44, 44), 'group on a tablet': (1014, 10, 100, 44), 'more on a tablet': (1126, 10, 44, 44)},
     'calendar': {'calendar': (36, 96, 348, 380)},
-    'tabs': {'tab bar': (16, 824, 388, 60)},
+    'tabs': {'tab bar': (16, 824, 388, 60)}, 'tabs-side': {'tab bar on its side': (276, 352, 361, 52)},
+    'tab-side-first': {'bar on its side, first tab held': (264, 346, 384, 64)}, 'tab-side-second': {'bar on its side, second tab held': (264, 346, 384, 64)},
+    'tab-side-last': {'bar on its side, last tab held': (264, 346, 384, 64)},
     'bars': {'back': (8, 60, 64, 60), 'title': (150, 60, 90, 60), 'group': (240, 60, 180, 60)},
     'list': {'rows': (0, 60, 420, 800)}, 'swiped': {'swiped row': (0, 178, 420, 34)}, 'pulled': {'pulled wheel': (180, 74, 60, 48)},
     'joins': {
@@ -118,7 +123,8 @@ SCENES |= {f'held-{length}{row}': {f'{length} {tint} held': (x, 90 + row * 110, 
 
 def canvas_of(name):
     """Gives the canvas of a capture, by its scene."""
-    return TABLET if name.rsplit('-', 1)[0] in ON_TABLET else PHONE
+    scene = name.rsplit('-', 1)[0]
+    return TABLET if scene in ON_TABLET else PHONE_ON_ITS_SIDE if scene in ON_ITS_SIDE else PHONE
 
 
 def load(path, canvas=PHONE, above=0):
@@ -138,7 +144,7 @@ def page(folder, scene, backdrop, box):
         return np.zeros((*(side.stop - side.start for side in box), 3), np.float32)
     if scene in ON_TABLET:
         return load(folder / 'backdrops' / f'tablet-{backdrop}.png', TABLET)[box]
-    return load(folder / 'backdrops' / f'{backdrop}.png', above=SCROLLED.get(scene, 0))[box]
+    return load(folder / 'backdrops' / f'{backdrop}.png', PHONE_ON_ITS_SIDE if scene in ON_ITS_SIDE else PHONE, above=SCROLLED.get(scene, 0))[box]
 
 
 def nearest(one, two):

@@ -26,6 +26,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.flow.first
 
 /**
@@ -95,8 +97,7 @@ internal class OpeningLook(
  *
  * @property origin Where the host stands in the window.
  * @property size The host's size, in pixels.
- * @property roomTop The top edge of the room the system bars leave, in pixels.
- * @property roomBottom The bottom edge of that room, in pixels.
+ * @property room What the system bars and the camera leave of the host, in pixels.
  * @property density The density the host is drawn at.
  * @property look The material and the layout.
  * @property panel The modifier of the open panel, which carries its focus.
@@ -104,8 +105,7 @@ internal class OpeningLook(
 internal class OpeningStage(
     val origin: Offset,
     val size: IntSize,
-    val roomTop: Float,
-    val roomBottom: Float,
+    val room: Rect,
     private val density: Density,
     val look: OpeningLook,
     val panel: Modifier,
@@ -120,12 +120,23 @@ internal class OpeningStage(
     fun controlOf(morph: QuvenGlassMorphState): Rect = (morph.anchorInWindow ?: Rect.Zero).translate(-origin)
 
     /**
+     * Returns the room of what keeps [inset] from the window's sides: a camera or a bar that takes more keeps it further off.
+     *
+     * @param inset The least distance from either side.
+     * @return The room, in pixels.
+     */
+    fun roomOffTheSides(inset: Dp): Rect {
+        val least = with(density) { inset.toPx() }
+        return Rect(max(room.left, least), room.top, min(room.right, size.width - least), room.bottom)
+    }
+
+    /**
      * Returns the greatest height a panel takes in the room.
      *
      * @param taken What else stands in the room, in pixels.
      * @return The height.
      */
-    fun panelHeight(taken: Float = 0f): Dp = with(density) { (roomBottom - roomTop - taken).coerceAtLeast(0f).toDp() } - MenuEdge * 2
+    fun panelHeight(taken: Float = 0f): Dp = with(density) { (room.height - taken).coerceAtLeast(0f).toDp() } - MenuEdge * 2
 }
 
 /** A menu that takes the place of its control, whose glass it is made of. */
@@ -143,7 +154,7 @@ internal class MenuOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) {
                 expanded = expanded,
                 anchor = stage.controlOf(morph),
                 // The side is the one the window gives the control, bars and all; the menu is only held clear of them.
-                placement = placement.offTheSides(look.metrics.windowInset).heldBetween(stage.roomTop, stage.roomBottom),
+                placement = placement.heldIn(stage.roomOffTheSides(look.metrics.windowInset)),
                 modifier = Modifier.fillMaxSize(),
                 style = look.menuGlass.style,
                 cornerRadius = look.metrics.cornerRadius,
@@ -272,7 +283,7 @@ private fun OpenSubmenu(
         expanded = expanded,
         origin = remember(form, row, density) { form.origin(row, density) },
         anchor = row,
-        placement = remember(form, look.metrics, stage.roomBottom, direction, parent) { form.placement(parent.morph, SubmenuRoom(look.metrics, stage.roomBottom, direction)) },
+        placement = remember(form, look.metrics, stage.room.bottom, direction, parent) { form.placement(parent.morph, SubmenuRoom(look.metrics, stage.room.bottom, direction)) },
         modifier = Modifier.fillMaxSize(),
         glass = look.menuGlass.over(ground),
     ) {
