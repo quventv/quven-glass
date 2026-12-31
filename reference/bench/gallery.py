@@ -10,7 +10,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-from fidelity import AIM, SCALE, captured, load, scores
+from fidelity import AIM, PHONE, captured, load, scores
 
 GAP = 24
 CORNER = 36
@@ -42,7 +42,7 @@ def rounded(image):
 
 def pair(captures, name, box):
     """Lays the two phones' crops side by side."""
-    x, y, width, height = (side * SCALE for side in box)
+    x, y, width, height = (side * PHONE.scale for side in box)
     crops = [Image.fromarray((load(captures / phone / f'{name}.png')[y:y + height, x:x + width] * 255).round().astype(np.uint8)) for phone in ('ios', 'android')]
     crops = [rounded(crop.resize((box[2] * SHOWN, box[3] * SHOWN), Image.LANCZOS)) for crop in crops]
     plate = Image.new('RGBA', (crops[0].width * 2 + GAP, crops[0].height))

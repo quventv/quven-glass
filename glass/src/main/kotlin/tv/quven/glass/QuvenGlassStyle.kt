@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
  * dark appearance never does since iOS 27.
  * @property tint The colour laid over the toned backdrop, by its alpha; [tinted] sets it at the material's own strength.
  * @property tintStrength How much of a tint [tinted] lays over the glass, from 0 to 1.
+ * @property far The light the glass takes from the whole screen about it, or `null` for none.
  * @property tintFollows How far a tint follows the light about it, from 0, a flat fill, to 1, as Apple's tinted glass does.
  * @property brighten The share of white added to everything the glass shows, as clear glass lightens what it stands over.
  * @property thinFrost The blur of the backdrop under a surface whose shorter side is no longer than [thinSize].
@@ -137,6 +138,7 @@ public data class QuvenGlassStyle(
     val adaptation: QuvenGlassAdaptation? = null,
     val tint: Color = Color.Transparent,
     val tintStrength: Float = 1f,
+    val far: QuvenGlassFar? = null,
     val tintFollows: Float = 1f,
     val brighten: Float = 0f,
     val thinFrost: QuvenGlassFrost = GlassOpacityLevels[1].thinFrost,
@@ -326,6 +328,15 @@ public data class QuvenGlassStyle(
     internal fun forSidebars(): QuvenGlassStyle = withBlur(SidebarBlur).copy(rimLight = SidebarRimLight)
 
     /**
+     * Returns this material as a sidebar flush with the screen's edges draws it, as iPadOS 27 draws its own: a dark glass that keeps the hue of
+     * what passes under it and little of its shapes, without a rim of light or a shadow.
+     *
+     * @return The sidebar's material.
+     */
+    internal fun forDockedSidebars(): QuvenGlassStyle =
+        withFrost(DockedFrost).withTone(DockedTone).copy(far = DockedFar, specular = 0f, rimLight = 0f, shadow = Color.Transparent)
+
+    /**
      * Returns this material as an alert draws it over the screen it dims, as Apple's alerts: a menu's glass, its rim
      * faintly lit.
      *
@@ -442,6 +453,9 @@ public data class QuvenGlassStyle(
         private const val MenuRimGlow = 1.7f
 
         // Measured on a split view's sidebar on an iPad: what lies around it blurs by σ about 145 pt.
+        private val DockedFrost = QuvenGlassFrost(sharp = 6.dp, wide = 15.dp, share = 0.766f, colour = 0.755f, shade = 0f)
+        private val DockedTone = QuvenGlassTone(lift = 0.13f, depth = 0f, gain = 0.303f, saturation = 0.458f)
+        private val DockedFar = QuvenGlassFar(sigma = 100.dp, light = 0.055f, colour = 0.454f, sparing = 0.415f)
         private val SidebarBlur = 145.dp
         private const val SidebarRimLight = 0.2f
         private const val AlertRimLight = 0.06f

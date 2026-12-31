@@ -2,6 +2,12 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.12] - 2026-12-31
+
+### Added
+- `QuvenGlassSidebarForm.Docked` stands a sidebar flush with the window's edges, as iPadOS 27 does: `form` of `QuvenGlassSidebar` and of `QuvenGlassSplitView`. The detail fills the window and `sidebarCover` tells it how much of its start is covered. The floating form stays the default.
+- `far` of a style, a `QuvenGlassFar`, takes the light of the whole screen about the glass, its colour where the glass is dark.
+
 ## [4.1.11] - 2026-12-31
 
 ### Added

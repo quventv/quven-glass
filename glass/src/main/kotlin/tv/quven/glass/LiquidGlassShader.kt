@@ -82,18 +82,32 @@ internal data class TouchLight(val at: Offset, val sigma: Float, val shine: Pres
 }
 
 /**
- * Where a recorded layer keeps the aura of its backdrop, beside the picture.
+ * Where a recorded layer keeps a blur of its backdrop, beside the picture.
  *
- * @property origin Where the picture's own origin falls in the aura, in the layer.
- * @property bounds The part of the layer the aura fills.
- * @property scale The aura's size as a share of the picture's.
+ * @property origin Where the picture's own origin falls in the blur, in the layer.
+ * @property bounds The part of the layer the blur fills.
+ * @property scale The blur's size as a share of the picture's.
+ */
+internal class BlurShelf(val origin: Offset, val bounds: Rect, val scale: Float) {
+
+    companion object {
+        /** Gets the shelf of a blur that is not kept. */
+        val None: BlurShelf = BlurShelf(Offset.Zero, Rect.Zero, 1f)
+    }
+}
+
+/**
+ * The blurs of its backdrop a recorded layer keeps.
+ *
+ * @property glow The aura.
+ * @property far The light of the whole screen, or [BlurShelf.None] for a material that takes none.
  * @property share How much of the aura a press sees through the glass, from 0 to 1.
  */
-internal class GlassAura(val origin: Offset, val bounds: Rect, val scale: Float, val share: Float) {
+internal class GlassAura(val glow: BlurShelf, val far: BlurShelf, val share: Float) {
 
     companion object {
         /** Gets the aura of glass that shows none. */
-        val None: GlassAura = GlassAura(Offset.Zero, Rect.Zero, 1f, 0f)
+        val None: GlassAura = GlassAura(BlurShelf.None, BlurShelf.None, 0f)
     }
 }
 
@@ -157,12 +171,19 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
     }
 
     private fun bindBackdrop(aura: GlassAura, style: QuvenGlassStyle, seeThrough: Boolean) = with(shader) {
-        setFloatUniform(LiquidGlassUniform.Aura.uniform, aura.origin.x, aura.origin.y, aura.scale, aura.share)
-        // Read half a pixel inside its bounds, the aura never mixes with the picture beside it in the layer.
-        setFloatUniform(LiquidGlassUniform.AuraEdge.uniform, aura.bounds.left + 0.5f, aura.bounds.top + 0.5f, aura.bounds.right - 0.5f, aura.bounds.bottom - 0.5f)
+        bindShelf(LiquidGlassUniform.Aura, LiquidGlassUniform.AuraEdge, aura.glow, aura.share)
+        val far = style.far.takeIf { aura.far !== BlurShelf.None }
+        bindShelf(LiquidGlassUniform.Far, LiquidGlassUniform.FarEdge, aura.far, far?.sparing ?: 0f)
+        setFloatUniform(LiquidGlassUniform.FarLook.uniform, far?.light ?: 0f, far?.colour ?: 0f)
         setFloatUniform(LiquidGlassUniform.Zoom.uniform, style.zoom)
         setFloatUniform(LiquidGlassUniform.SeeThrough.uniform, if (seeThrough) 1f else 0f)
         setFloatUniform(LiquidGlassUniform.BackdropDim.uniform, style.backdropDim)
+    }
+
+    // Read half a pixel inside its bounds, a blur never mixes with what stands beside it in the layer.
+    private fun bindShelf(place: LiquidGlassUniform, edge: LiquidGlassUniform, shelf: BlurShelf, look: Float) = with(shader) {
+        setFloatUniform(place.uniform, shelf.origin.x, shelf.origin.y, shelf.scale, look)
+        with(shelf.bounds) { setFloatUniform(edge.uniform, left + 0.5f, top + 0.5f, right - 0.5f, bottom - 0.5f) }
     }
 
     private fun bindMaterial(style: QuvenGlassStyle, dp: Float) = with(shader) {

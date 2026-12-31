@@ -4,14 +4,20 @@ import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -124,6 +130,41 @@ class QuvenGlassSidebarTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun aDockedSidebar_standsFlush_overADetailThatFillsTheParent_andSaysHowMuchItCovers() {
+        var cover = Dp.Unspecified
+        compose.setGlassContent {
+            QuvenGlassSplitView(true, Modifier.fillMaxSize(), form = QuvenGlassSidebarForm.Docked, sidebar = { Box(Modifier.fillMaxSize().testTag("sidebar")) }) {
+                cover = sidebarCover
+                Box(Modifier.fillMaxSize().testTag("detail"))
+            }
+        }
+
+        val sidebar = compose.onNodeWithTag("sidebar").getUnclippedBoundsInRoot()
+        assertEquals(0f, sidebar.left.value, 0f)
+        assertEquals(0f, sidebar.top.value, 0f)
+        assertEquals(0f, compose.onNodeWithTag("detail").getUnclippedBoundsInRoot().left.value, 0f)
+        assertEquals(sidebar.right, cover)
+    }
+
+    @Test
+    fun aDockedSidebar_goesOnUnderTheWindowsInsets_andItsContentKeepsClear() {
+        compose.setGlassContent {
+            QuvenGlassSplitView(
+                true,
+                Modifier.fillMaxSize(),
+                sidebarInsets = WindowInsets(left = 12.dp, top = 24.dp),
+                form = QuvenGlassSidebarForm.Docked,
+                sidebar = { Box(Modifier.fillMaxSize().testTag("sidebar")) },
+            ) { Box(Modifier.fillMaxSize().testTag("cover").width(sidebarCover)) }
+        }
+
+        val content = compose.onNodeWithTag("sidebar").getUnclippedBoundsInRoot()
+        assertEquals(12f, content.left.value, 0f)
+        assertEquals(24f, content.top.value, 0f)
+        assertEquals("the content keeps its whole width", 320f, content.width.value, 0f)
     }
 
     private companion object {

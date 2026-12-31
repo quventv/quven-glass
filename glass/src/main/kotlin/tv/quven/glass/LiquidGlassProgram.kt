@@ -47,6 +47,9 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     Blend("blend", 1),
     Aura("aura", 4),
     AuraEdge("auraEdge", 4),
+    Far("far", 4),
+    FarEdge("farEdge", 4),
+    FarLook("farLook", 2),
     Light("light", 3),
     RimLook("rimLook", 4),
     Detail("detail", 3),
@@ -122,6 +125,9 @@ uniform int shapeCount;
 uniform float blend;
 uniform float4 aura;
 uniform float4 auraEdge;
+uniform float4 far;
+uniform float4 farEdge;
+uniform float2 farLook;
 uniform float3 light;
 uniform float4 rimLook;
 uniform float3 detail;
@@ -305,8 +311,13 @@ half3 pictureAt(float2 at) {
     return rgb * half(1.0 - backdropDim);
 }
 
+// A blur of the backdrop at a point, from its place beside the picture, never past its edge.
+half3 blurAt(float2 around, float4 place, float4 edge) {
+    return content.eval(clamp(place.xy + around * place.z, edge.xy, edge.zw)).rgb * half(1.0 - backdropDim);
+}
+
 half3 auraAt(float2 around) {
-    return content.eval(clamp(aura.xy + around * aura.z, auraEdge.xy, auraEdge.zw)).rgb * half(1.0 - backdropDim);
+    return blurAt(around, aura, auraEdge);
 }
 
 // What lies about a point: the aura, or x, what the glass shows there, for glass without one.
@@ -472,6 +483,11 @@ half3 tonedAt(Ground g, half3 x, half3 squared, float2 around, out half3 seen) {
         half H = luma(h);
         toned += x * (g.picture.w * H) + h * (g.aura.x - g.aura.y * H + g.picture.w * X) + g.aura.z * H;
         seen = mix(x, h, half(aura.w));
+        if (farLook.y > 0.0) {
+            half3 lit = blurAt(around, far, farEdge);
+            half own = luma(lit);
+            toned += half(farLook.x) * own + (lit - own) * max(half(farLook.y) - half(far.w) * H, 0.0);
+        }
     }
     return toned;
 }

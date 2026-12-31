@@ -19,7 +19,7 @@ Liquid Glass opacity, and its motion and controls on an iPad and an iPhone.
 At the left an iPhone Air with iOS 27, at the right this library on a Moto g73. Both draw the same controls at the same places over the
 same picture. The figure is the share of a control's pixels that match the iPhone's: a pixel matches
 when a colour within a CIEDE2000 difference of 5 lies at the same place or up to two pixels, two thirds of a point, away.
-[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 156 controls, open and held states 156 score at least 96%. The lowest is at 96.0% and the average at 98.7%.
+[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 157 controls, open and held states 157 score at least 96%. The lowest is at 96.0% and the average at 98.7%.
 
 **Glass from 28 to 170 dp**, 98.0% to 99.9%
 
@@ -45,7 +45,7 @@ when a colour within a CIEDE2000 difference of 5 lies at the same place or up to
 
 <img src="docs/assets/gallery/menu.webp" alt="An open menu with choices on both phones" width="100%">
 
-**Submenu**, 97.7%
+**Submenu**, 97.3%
 
 <img src="docs/assets/gallery/submenu.webp" alt="A submenu open over its menu on both phones" width="100%">
 
@@ -96,7 +96,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.11")
+implementation("tv.quven.glass:glass:4.1.12")
 ```
 
 To commit the artefact to your app instead, publish with
@@ -147,7 +147,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 | Minimizing bar | `QuvenGlassMinimizingBar` | The tab bar folds into a circle on scroll, with an optional accessory above |
 | Scroll edge | `Modifier.quvenGlassScrollEdge` | Soft or hard edge under bars. The soft blur needs Android 12 |
 | Toolbar | `QuvenGlassToolbarGroup` | One circle or a shared capsule of buttons and menus, larger at the foot of a page |
-| Split view | `QuvenGlassSplitView`, `QuvenGlassSidebar` | Floating glass sidebar, 320 dp wide |
+| Split view | `QuvenGlassSplitView`, `QuvenGlassSidebar` | Glass sidebar, 320 dp wide, floating beside its detail or docked over it |
 | Buttons | `QuvenGlassButton`, `QuvenGlassIconButton` | Plain or tinted, in four sizes |
 | Switch, slider | `QuvenGlassSwitch`, `QuvenGlassSlider` | The thumb lifts into a lens. The slider moves only by its thumb or the arrow keys |
 | Menus | `QuvenGlassMenuBox`, `QuvenGlassDropdown`, `QuvenGlassSubmenu` | Grow out of their button; keyboard and remote focus handled |

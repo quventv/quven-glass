@@ -41,6 +41,7 @@ import tv.quven.glass.LocalQuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassContainer
 import tv.quven.glass.QuvenGlassMinimizingBar
 import tv.quven.glass.QuvenGlassScrollEdgeStyle
+import tv.quven.glass.QuvenGlassSidebarForm
 import tv.quven.glass.QuvenGlassSplitView
 import tv.quven.glass.QuvenGlassToolbarGroup
 import tv.quven.glass.QuvenGlassToolbarItem
@@ -142,7 +143,7 @@ internal fun BoxScope.BenchFolding() {
 /** Draws the sidebar beside a page of the picture, for a canvas as wide as an iPad's. */
 @Composable
 internal fun BoxScope.BenchSidebar() {
-    QuvenGlassSplitView(sidebarShown = true, modifier = Modifier.matchParentSize(), sidebar = {}) {
+    QuvenGlassSplitView(sidebarShown = true, modifier = Modifier.matchParentSize(), form = QuvenGlassSidebarForm.Docked, sidebar = {}) {
         // Twice across, as an iPad is wider than the picture.
         Row(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)) { repeat(2) { BenchPicture() } }
     }

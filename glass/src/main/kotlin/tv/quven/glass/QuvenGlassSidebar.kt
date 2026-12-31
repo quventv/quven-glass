@@ -14,15 +14,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -33,9 +34,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
- * Draws a sidebar of glass floating over the content at the start of its parent, as Apple's split views float their
- * sidebar on an iPad: thick glass inset a little from the parent's edges, which slides in from the start edge while
- * [shown] and out to it otherwise. The content under it stays where it is, seen blurred through the glass; lay the
+ * Draws a sidebar of glass over the content at the start of its parent, as Apple's split views draw theirs on an iPad: glass that slides in
+ * from the start edge while [shown] and out to it otherwise. The content under it stays where it is, seen blurred through the glass; lay the
  * content beside the sidebar instead with [QuvenGlassSplitView].
  *
  * @param shown Whether the sidebar stands in view.
@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
  * @param backdrop The backdrop the glass stands over, or `null` to draw the static material.
  * @param reduceMotion Whether motion is reduced: the sidebar then fades in and out where it stands.
  * @param insets The window insets the sidebar keeps clear of, such as the status bar, before its own inset.
+ * @param form How the sidebar stands.
  * @param content The sidebar's content, such as its title and its entries.
  */
 @Composable
@@ -56,16 +57,28 @@ public fun QuvenGlassSidebar(
     backdrop: QuvenGlassBackdrop? = LocalQuvenGlassBackdrop.current,
     reduceMotion: Boolean = false,
     insets: WindowInsets = NoInsets,
+    form: QuvenGlassSidebarForm = QuvenGlassSidebarForm.Floating,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val presence = rememberSidebarPresence(shown, reduceMotion)
-    SidebarPane(presence, shown, modifier, width, style, backdrop, reduceMotion, insets, content)
+    SidebarPane(presence, shown, modifier, width, SidebarLook(style, backdrop, reduceMotion, form), insets, content)
+}
+
+/** The scope of a split view's detail. */
+@Stable
+public interface QuvenGlassSplitScope : BoxScope {
+    /** Gets how much of the detail's start the sidebar covers, which follows it as it slides: nothing where the detail stands beside it. */
+    public val sidebarCover: Dp
+}
+
+private class SplitScope(box: BoxScope, private val density: Density, private val cover: () -> Int) : QuvenGlassSplitScope, BoxScope by box {
+    override val sidebarCover: Dp get() = with(density) { cover().toDp() }
 }
 
 /**
- * Draws a sidebar of glass beside its detail, as Apple's split view lays them out on an iPad: the sidebar floats inset
- * from the parent's start, top and bottom edges, and the detail stands beside it, from the sidebar's end edge to the
- * parent's. Hiding the sidebar slides it out past the start edge while the detail widens to the whole parent, on the same
+ * Draws a sidebar of glass beside its detail, as Apple's split view lays them out on an iPad: a [QuvenGlassSidebarForm.Floating] sidebar
+ * stands inset from the parent's edges with the detail beside it, a [QuvenGlassSidebarForm.Docked] one flush with them over a detail that
+ * fills the parent. Hiding the sidebar slides it out past the start edge while the detail widens, on the same
  * spring; showing it again does the reverse. The sidebar's glass reads what lies under it in the split view, the parent's
  * [ground] where the detail does not reach.
  *
@@ -77,6 +90,7 @@ public fun QuvenGlassSidebar(
  * @param reduceMotion Whether motion is reduced: the sidebar then fades where it stands and the detail moves at once.
  * @param sidebarInsets The window insets the sidebar keeps clear of, such as the status bar, before its own inset; the
  * detail stays edge to edge and starts past the sidebar's start inset too.
+ * @param form How the sidebar and the detail stand.
  * @param sidebar The sidebar's content, such as its title and its entries.
  * @param detail The detail's content.
  */
@@ -89,28 +103,34 @@ public fun QuvenGlassSplitView(
     style: QuvenGlassStyle = QuvenGlassStyle.Standard,
     reduceMotion: Boolean = false,
     sidebarInsets: WindowInsets = NoInsets,
+    form: QuvenGlassSidebarForm = QuvenGlassSidebarForm.Floating,
     sidebar: @Composable BoxScope.() -> Unit,
-    detail: @Composable BoxScope.() -> Unit,
+    detail: @Composable QuvenGlassSplitScope.() -> Unit,
 ) {
     val presence = rememberSidebarPresence(sidebarShown, reduceMotion)
     val split = rememberQuvenGlassBackdrop()
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    // How much of the parent the sidebar takes at this moment of its slide.
+    val covered = {
+        val extent = with(density) { (form.inset + sidebarWidth).roundToPx() } + sidebarInsets.startOf(density, direction)
+        detailStart(if (reduceMotion) (if (sidebarShown) 1f else 0f) else presence.value, extent)
+    }
     Box(modifier) {
         Box(Modifier.fillMaxSize().quvenGlassSource(split).background(ground)) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .layout { measurable, constraints ->
-                        val extent = (SidebarInset + sidebarWidth).roundToPx() + sidebarInsets.startOf(this, layoutDirection)
-                        val start = detailStart(if (reduceMotion) (if (sidebarShown) 1f else 0f) else presence.value, extent)
+                        val start = form.detailStart(covered())
                         val width = (constraints.maxWidth - start).coerceAtLeast(0)
                         val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
                         layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(start, 0) }
                     },
-                content = detail,
-            )
+            ) { SplitScope(this, density) { covered() - form.detailStart(covered()) }.detail() }
         }
         CompositionLocalProvider(LocalQuvenGlassBackdrop provides split) {
-            SidebarPane(presence, sidebarShown, Modifier, sidebarWidth, style, split, reduceMotion, sidebarInsets, sidebar)
+            SidebarPane(presence, sidebarShown, Modifier, sidebarWidth, SidebarLook(style, split, reduceMotion, form), sidebarInsets, sidebar)
         }
     }
 }
@@ -132,15 +152,23 @@ private fun rememberSidebarPresence(shown: Boolean, reduceMotion: Boolean): Anim
 }
 
 /**
+ * What a sidebar is drawn with.
+ *
+ * @property style The material.
+ * @property backdrop The backdrop the glass stands over, or `null` to draw the static material.
+ * @property reduceMotion Whether motion is reduced.
+ * @property form How it stands.
+ */
+private class SidebarLook(val style: QuvenGlassStyle, val backdrop: QuvenGlassBackdrop?, val reduceMotion: Boolean, val form: QuvenGlassSidebarForm)
+
+/**
  * Draws the sidebar's glass [presence] of the way in.
  *
  * @param presence How far the sidebar has come in.
  * @param shown Whether the sidebar stands in view.
  * @param modifier Modifier applied to the sidebar.
  * @param width The sidebar's width.
- * @param style The material.
- * @param backdrop The backdrop the glass stands over, or `null` to draw the static material.
- * @param reduceMotion Whether motion is reduced.
+ * @param look What it is drawn with.
  * @param insets The window insets the sidebar keeps clear of.
  * @param content The sidebar's content.
  */
@@ -150,28 +178,29 @@ private fun SidebarPane(
     shown: Boolean,
     modifier: Modifier,
     width: Dp,
-    style: QuvenGlassStyle,
-    backdrop: QuvenGlassBackdrop?,
-    reduceMotion: Boolean,
+    look: SidebarLook,
     insets: WindowInsets,
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (presence.value <= 0f && !shown) return
     val direction = LocalLayoutDirection.current
+    val form = look.form
     Box(
         modifier
-            .windowInsetsPadding(insets)
-            .padding(SidebarInset)
-            .width(width)
+            .then(if (form.coversInsets) Modifier else Modifier.windowInsetsPadding(insets))
+            .padding(form.inset)
+            .width(width + if (form.coversInsets) with(LocalDensity.current) { insets.startOf(this, direction).toDp() } else 0.dp)
             .fillMaxHeight()
             // The glass reads what lies under where it stands, so it travels by its layout, which mirrors for the
             // layout direction, not by its layer.
             .offset {
-                val travel = (width + SidebarInset).roundToPx() + insets.startOf(this, direction)
-                IntOffset(if (reduceMotion) 0 else -sidebarAway(presence.value, travel), 0)
+                val travel = (width + form.inset).roundToPx() + insets.startOf(this, direction)
+                IntOffset(if (look.reduceMotion) 0 else -sidebarAway(presence.value, travel), 0)
             }
-            .graphicsLayer { alpha = if (reduceMotion) presence.value else 1f }
-            .liquidGlass(backdrop, remember(style) { style.forSidebars() }, RoundedCornerShape(SidebarCorner), reduceMotion = reduceMotion),
+            .graphicsLayer { alpha = if (look.reduceMotion) presence.value else 1f }
+            .liquidGlass(look.backdrop, remember(look.style, form) { form.materialOf(look.style) }, form.shape, reduceMotion = look.reduceMotion)
+            // What stands on the glass keeps clear of the insets it goes on under.
+            .then(if (form.coversInsets) Modifier.windowInsetsPadding(insets) else Modifier),
         content = content,
     )
 }
@@ -208,7 +237,5 @@ private fun WindowInsets.startOf(density: Density, direction: LayoutDirection): 
 
 // Measured on the system's split view sidebar on an iPad.
 private val SidebarWidth = 320.dp
-private val SidebarInset = 10.dp
-private val SidebarCorner = 24.dp
 private val SidebarSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f)
 private val NoInsets = WindowInsets(0, 0, 0, 0)

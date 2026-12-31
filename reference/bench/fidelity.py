@@ -14,23 +14,36 @@ import argparse
 import io
 import pathlib
 from concurrent.futures import ProcessPoolExecutor
+from typing import NamedTuple
 
 import numpy as np
 from PIL import Image, ImageCms
 from scipy.ndimage import binary_dilation
 from skimage.color import deltaE_ciede2000, rgb2lab
 
+
+
+class Canvas(NamedTuple):
+    """The screen a scene is read on: its size in points and its pixels to the point."""
+
+    width: int
+    height: int
+    scale: int
+
+
+PHONE = Canvas(420, 912, 3)
+TABLET = Canvas(1180, 820, 2)
+# The scenes read on a tablet held on its side; every other is read on a phone.
+ON_TABLET = {'sidebar'}
 NEAR = 5
 REACH = 2
-SCALE = 3
 MARGIN = 14
 # A pixel that is pure black where the iPhone's is lighter than this failed to draw; a few lie on the edge of black ink.
 FAILED_OVER = 0.25
 FAILED_AT_MOST = 20
 # The share of its pixels every widget is held to.
 AIM = 96
-SCREEN = (420, 912)
-OWN_PAGE = {'fields', 'wheel', 'calendar', 'list', 'swiped', 'pulled'}
+OWN_PAGE = {'fields', 'wheel', 'calendar', 'list', 'swiped', 'pulled', 'sidebar'}
 # How far the picture of a scene that scrolls it stands up, in points.
 SCROLLED = {'edges-soft': 78, 'edges-hard': 78, 'folded': 475 / 3}
 
@@ -62,6 +75,7 @@ SCENES = {
         'wait': (20, 345, 160, 44),
     },
     'wheel': {'wheel': (56, 96, 308, 224)},
+    'sidebar': {'docked sidebar': (0, 14, 320, 792)},
     'calendar': {'calendar': (36, 96, 348, 380)},
     'tabs': {'tab bar': (16, 824, 388, 60)},
     'bars': {'back': (8, 60, 64, 60), 'title': (150, 60, 90, 60), 'group': (240, 60, 180, 60)},
@@ -94,22 +108,27 @@ TINTS = ('blue', 'red', 'green', 'grey', 'yellow', 'violet')
 SCENES |= {f'held-{length}{row}': {f'{length} {tint} held': (x, 90 + row * 110, width, 51)} for length, x, width in (('short', 20, 91), ('long', 180, 191)) for row, tint in enumerate(TINTS)}
 
 
-def load(path, above=0):
-    """Opens the screen of a capture under its first points, in sRGB whatever profile it carries, as shares of full light."""
+def canvas_of(name):
+    """Gives the canvas of a capture, by its scene."""
+    return TABLET if name.rsplit('-', 1)[0] in ON_TABLET else PHONE
+
+
+def load(path, canvas=PHONE, above=0):
+    """Opens the canvas of a capture under its first points, in sRGB whatever profile it carries, as shares of full light."""
     image = Image.open(path)
     profile = image.info.get('icc_profile')
     image = image.convert('RGB')
     if profile:
         image = ImageCms.profileToProfile(image, ImageCms.ImageCmsProfile(io.BytesIO(profile)), ImageCms.createProfile('sRGB'), outputMode='RGB')
-    width, height = (side * SCALE for side in SCREEN)
-    top = round(above * SCALE)
+    width, height, top = canvas.width * canvas.scale, canvas.height * canvas.scale, round(above * canvas.scale)
     return np.asarray(image.crop((0, top, width, top + height)), np.float32) / 255
 
 
 def page(folder, scene, backdrop, box):
     """Gives the bare picture a scene stands over in a box, black for a scene with a page of its own."""
-    picture = load(folder / 'backdrops' / f'{backdrop}.png', SCROLLED.get(scene, 0))[box]
-    return np.zeros_like(picture) if scene in OWN_PAGE else picture
+    if scene in OWN_PAGE:
+        return np.zeros((*(side.stop - side.start for side in box), 3), np.float32)
+    return load(folder / 'backdrops' / f'{backdrop}.png', above=SCROLLED.get(scene, 0))[box]
 
 
 def nearest(one, two):
@@ -139,11 +158,12 @@ def score(job):
     """Scores one widget of one capture, and counts the pixels that failed in it."""
     folder, name, widget, (x, y, width, height) = job
     scene, backdrop = name.rsplit('-', 1)
-    box = np.s_[max(0, y - MARGIN) * SCALE:min(SCREEN[1], y + height + MARGIN) * SCALE, max(0, x - MARGIN) * SCALE:min(SCREEN[0], x + width + MARGIN) * SCALE]
-    android = load(folder / 'android' / f'{name}.png')[box]
+    canvas = canvas_of(name)
+    box = np.s_[max(0, y - MARGIN) * canvas.scale:min(canvas.height, y + height + MARGIN) * canvas.scale, max(0, x - MARGIN) * canvas.scale:min(canvas.width, x + width + MARGIN) * canvas.scale]
+    android = load(folder / 'android' / f'{name}.png', canvas)[box]
     bare = page(folder, scene, backdrop, box)
     moments = sorted((folder / 'ios').glob('wait-*.png')) if widget == 'wait' else [folder / 'ios' / f'{name}.png']
-    seen = [load(moment)[box] for moment in moments]
+    seen = [load(moment, canvas)[box] for moment in moments]
     return name, widget, min(failed(each, android, bare) for each in seen), max(fidelity(each, android, bare) for each in seen)
 
 
