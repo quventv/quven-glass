@@ -7,8 +7,9 @@ import androidx.compose.ui.unit.Density
  *
  * @property width How wide the bevel is.
  * @property reach How far in its rim shows.
+ * @property mirrored How far outside the edge the middle of what the rim mirrors lies, in pixels.
  */
-internal class GlassBevel(val width: Float, val reach: Float) {
+internal class GlassBevel(val width: Float, val reach: Float, val mirrored: Float) {
 
     /**
      * Writes the bevel as the program reads it.
@@ -19,6 +20,7 @@ internal class GlassBevel(val width: Float, val reach: Float) {
     fun writeTo(target: FloatArray, at: Int) {
         target[at] = width
         target[at + 1] = reach
+        target[at + 2] = mirrored
     }
 }
 
@@ -66,6 +68,7 @@ internal class GlassConstants(style: QuvenGlassStyle, shorterSide: Float, light:
         GlassBevel(
             width = minOf(lens.bevel.toPx(), lens.bevelShare * shorterSide).coerceAtLeast(1f),
             reach = minOf(lens.reach.toPx(), lens.reachShare * shorterSide),
+            mirrored = style.rim.outlook(shorterSide, density),
         )
     }
 

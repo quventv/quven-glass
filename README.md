@@ -19,13 +19,13 @@ Liquid Glass opacity, and its motion and controls on an iPad and an iPhone.
 At the left an iPhone Air with iOS 27, at the right this library on a Moto g73. Both draw the same controls at the same places over the
 same picture. The figure is the share of a control's pixels that match the iPhone's: a pixel matches
 when a colour within a CIEDE2000 difference of 5 lies at the same place or up to two pixels, two thirds of a point, away.
-[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 193 controls, open and held states 193 score at least 96%. The lowest is at 96.2% and the average at 98.9%.
+[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 193 controls, open and held states 193 score at least 96%. The lowest is at 96.2% and the average at 99.0%.
 
-**Glass from 28 to 170 dp**, 97.9% to 100.0%
+**Glass from 28 to 170 dp**, 98.5% to 100.0%
 
 <img src="docs/assets/gallery/glass.webp" alt="Pieces of glass of thirteen sizes over the same picture on both phones" width="100%">
 
-**Buttons**, 97.9% to 99.9%
+**Buttons**, 98.0% to 99.9%
 
 <img src="docs/assets/gallery/buttons.webp" alt="Plain and tinted glass buttons in every size on both phones" width="100%">
 
@@ -33,19 +33,19 @@ when a colour within a CIEDE2000 difference of 5 lies at the same place or up to
 
 <img src="docs/assets/gallery/controls.webp" alt="Switches, sliders, segments, a stepper, bars and gauges on both phones" width="100%">
 
-**Tab bar**, 99.6%
+**Tab bar**, 99.5%
 
 <img src="docs/assets/gallery/tab-bar.webp" alt="The tab bar over a checkerboard on both phones" width="100%">
 
-**Tab bar under a finger**, 96.2% to 98.1%
+**Tab bar under a finger**, 96.2% to 98.2%
 
 <img src="docs/assets/gallery/tab-bar-held.webp" alt="The tab bar with a finger on an entry and its lens over it, on both phones" width="100%">
 
-**Menu**, 99.2%
+**Menu**, 99.3%
 
 <img src="docs/assets/gallery/menu.webp" alt="An open menu with choices on both phones" width="100%">
 
-**Submenu**, 98.5%
+**Submenu**, 98.7%
 
 <img src="docs/assets/gallery/submenu.webp" alt="A submenu open over its menu on both phones" width="100%">
 
@@ -53,11 +53,11 @@ when a colour within a CIEDE2000 difference of 5 lies at the same place or up to
 
 <img src="docs/assets/gallery/context-menu.webp" alt="A card lifted over the dimmed screen with its menu on both phones" width="100%">
 
-**Alert**, 98.3%
+**Alert**, 98.4%
 
 <img src="docs/assets/gallery/alert.webp" alt="An alert on both phones" width="100%">
 
-**Popover**, 96.6%
+**Popover**, 96.7%
 
 <img src="docs/assets/gallery/popover.webp" alt="A popover pointing at its button on both phones" width="100%">
 
@@ -69,11 +69,11 @@ when a colour within a CIEDE2000 difference of 5 lies at the same place or up to
 
 At the left an iPad with iPadOS 27, at the right this library on an Honor tablet with the same canvas, taken and compared in the same way.
 
-**Confirmation beside its control**, 99.2%
+**Confirmation beside its control**, 99.5%
 
 <img src="docs/assets/gallery/tablet-confirmation.webp" alt="A confirmation that stands beside its button on both tablets" width="100%">
 
-**Menu with its second menu beside it**, 98.5%
+**Menu with its second menu beside it**, 98.7%
 
 <img src="docs/assets/gallery/tablet-submenu.webp" alt="A menu and the second menu that opens beside it on both tablets" width="100%">
 

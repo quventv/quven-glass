@@ -21,12 +21,4 @@ internal class PanelGlass(val style: QuvenGlassStyle, val cornerRadius: Dp, val 
      * @return The glass.
      */
     fun over(backdrop: QuvenGlassBackdrop?): PanelGlass = PanelGlass(style, cornerRadius, backdrop, reduceMotion)
-
-    /**
-     * Returns this glass with other corners.
-     *
-     * @param cornerRadius The radius of the open panel's corners.
-     * @return The glass.
-     */
-    fun rounded(cornerRadius: Dp): PanelGlass = PanelGlass(style, cornerRadius, backdrop, reduceMotion)
 }

@@ -213,7 +213,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp, style.lens.outset.value * dp, style.rim.lineOn(screen).value * dp)
         with(style.lens) { setFloatUniform(LiquidGlassUniform.LensLook.uniform, spreadWidth.value * dp, spread.value * dp, partingWidth.value * dp, parting.value * dp) }
         with(style.lens.partingAxes(screen.isOnItsSide)) { setFloatUniform(LiquidGlassUniform.Parting.uniform, this[0] * dp, this[1] * dp, this[2] * dp, this[3] * dp) }
-        setFloatUniform(LiquidGlassUniform.RimDark.uniform, style.rimShade, style.rim.rings, style.rim.evens, style.rim.shines * screen.rimShare)
+        setFloatUniform(LiquidGlassUniform.RimDark.uniform, style.rimShade, style.rim.rings, style.rim.evens, style.rim.shinesOn(screen))
         with(GlassTint.of(style.tint, style.tintFollows)) {
             setFloatUniform(LiquidGlassUniform.Tint.uniform, base[0], base[1], base[2], style.tint.alpha)
             setFloatUniform(LiquidGlassUniform.TintLift.uniform, lift[0], lift[1], lift[2], through)
@@ -246,7 +246,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         val constants = GlassConstants(style, if (form.wedge == 0f) surface.restSide else largest, surface.light, density)
         rects.put(at, form.rect.left, form.rect.top, form.rect.right, form.rect.bottom)
         radii.put(at, form.topLeft, form.topRight, form.bottomRight, form.bottomLeft)
-        constants.bevel.writeTo(bevels, index * 2)
+        constants.bevel.writeTo(bevels, index * 3)
         constants.picture.writeTo(pictures, at, last = constants.shared)
         constants.aura.writeTo(auras, at, last = constants.lift)
         yields[index] = constants.yields

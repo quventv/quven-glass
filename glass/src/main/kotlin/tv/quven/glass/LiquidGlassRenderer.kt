@@ -99,9 +99,9 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         // One blur serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
         val frost = style.frostFor(surfaces.maxOf(GlassSurface::restSide), this)
         val sigma = if (frost.glowsAlone) 0f else frost.sharpOn(this)
-        val least = marginAround(style)
+        val least = max(marginAround(style).toPx(), forms.maxOf { style.rim.outlook(it.rect.minDimension, this) } * MirrorFurthest)
         val outreach = forms.maxOf { style.lens.outreach(it.rect.minDimension) }
-        val margin = if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom) + outreach, least.toPx())
+        val margin = if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom) + outreach, least)
         val region = glassRegion(forms, margin)
         val regionOrigin = Offset(region.left.toFloat(), region.top.toFloat())
         val origin = sourceOffset + regionOrigin
@@ -185,9 +185,8 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         return ((shorterSide - thin) / (style.largeFrostSize.toPx() - thin).coerceAtLeast(1f)).coerceIn(0f, 1f)
     }
 
-    // What the glass reads or draws beyond its outline, whatever its size: a rim that mirrors reads the page there, a lens casts its shade on it.
-    private fun marginAround(style: QuvenGlassStyle): Dp =
-        maxOf(LeastMargin, if (style.rim.mirrors > 0f) MirrorMargin else 0.dp, if (style.rimShade > 0f) ShadeReach else 0.dp)
+    // What the glass draws beyond its outline, whatever its size: a lens casts its shade there.
+    private fun marginAround(style: QuvenGlassStyle): Dp = if (style.rimShade > 0f) ShadeReach else LeastMargin
 
     private companion object {
         // The shape under the glass is all but transparent: only its shadow layer shows.
@@ -212,6 +211,3 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         const val MarginPerSigma = 1.25f
     }
 }
-
-/** How far beyond the glass the page is recorded for a rim that mirrors it, past the furthest point the program reads there. */
-internal val MirrorMargin = 18.dp

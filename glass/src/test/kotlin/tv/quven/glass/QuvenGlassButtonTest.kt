@@ -154,6 +154,9 @@ class QuvenGlassButtonTest {
         assertEquals(0f, prominent.rimLight, 0f)
         assertEquals(3.6f, menus.pressGlow, 0f)
         assertEquals("a menu's rim is that of any glass", 0f, menus.rimGlow, 0f)
+        assertEquals("and catches less light than a button's", listOf(1f, 0.86f), listOf(buttons, menus).map { it.rim.shines })
+        val unlit = QuvenGlassStyle.Standard.copy(rim = QuvenGlassStyle.Standard.rim.copy(shines = 0f))
+        assertEquals("a rim asked to be darker stays so", 0f, unlit.forMenus().rim.shines, 0f)
         assertEquals(QuvenGlassStyle.Standard.largeFrost, menus.largeFrost)
         assertEquals(menus, menus.forMenus())
     }

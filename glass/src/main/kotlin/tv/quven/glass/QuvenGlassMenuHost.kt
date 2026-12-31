@@ -119,7 +119,7 @@ public fun QuvenGlassMenuHost(
     val inputMode = LocalInputModeManager.current
     val focus = remember(opening) { FocusRequester() }
     var holdsFocus by remember(opening) { mutableStateOf(false) }
-    val look = remember(style, metrics, colors, textStyle, backdrop, reduceMotion) { OpeningLook(style.forMenus(), metrics, colors, textStyle, backdrop, reduceMotion) }
+    val look = remember(style, metrics, colors, textStyle, backdrop, reduceMotion) { OpeningLook(style, metrics, colors, textStyle, backdrop, reduceMotion) }
     LaunchedEffect(opening) {
         snapshotFlow { opening.expanded || opening.morph.isShown }.first { !it }
         state.release(opening)

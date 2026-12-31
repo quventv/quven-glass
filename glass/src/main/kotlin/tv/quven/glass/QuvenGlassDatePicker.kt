@@ -37,9 +37,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Month
 import java.time.YearMonth
@@ -82,54 +84,71 @@ public fun QuvenGlassDatePicker(
     var shown by rememberSaveable(selected) { mutableStateOf(YearMonth.from(selected).toString()) }
     var choosingMonth by rememberSaveable { mutableStateOf(false) }
     val month = YearMonth.parse(shown)
-    val first = WeekFields.of(locale).firstDayOfWeek
+    val months = YearMonth.from(range.start)..YearMonth.from(range.endInclusive)
     val words = CalendarText.merge(textStyle)
-    BoxWithConstraints(modifier.widthIn(max = CalendarMaxWidth).padding(top = CalendarTop, bottom = CalendarFoot)) {
-        val look = remember(accent, words, locale) { DayLook(accent, words, locale) }
-        // A day stands in a square cell as wide as a seventh of the calendar, cut to a whole pixel: 48.33 pt on an iPhone, 48.5 on an iPad.
+    val look = remember(accent, words, locale) { CalendarLook(accent, words, locale) }
+    val onMonth = { asked: YearMonth -> shown = asked.toString() }
+    Column(modifier.widthIn(max = CalendarMaxWidth).padding(top = CalendarTop, bottom = CalendarFoot)) {
+        Row(Modifier.fillMaxWidth().padding(start = HeadInset, end = HeadEnd).height(HeadHeight), verticalAlignment = Alignment.CenterVertically) {
+            MonthTitle(month, look, turned = choosingMonth) { choosingMonth = !choosingMonth }
+            Spacer(Modifier.weight(1f))
+            Arrow(previousMonthLabel, accent, forward = false, enabled = month > months.start) { onMonth(month.minusMonths(1)) }
+            Spacer(Modifier.width(ArrowGap))
+            Arrow(nextMonthLabel, accent, forward = true, enabled = month < months.endInclusive) { onMonth(month.plusMonths(1)) }
+        }
+        if (choosingMonth) {
+            MonthWheels(month, range, look, Modifier.fillMaxWidth(), onMonth)
+        } else {
+            val first = WeekFields.of(locale).firstDayOfWeek
+            WeekdayNames(first, look)
+            MonthDays(monthCells(month, first), look, { DayStanding(chosen = it == selected, today = it == today, offered = it in range) }, onSelect)
+        }
+    }
+}
+
+// The name of the month, a press on which turns the calendar to its wheels and back.
+@Composable
+private fun MonthTitle(month: YearMonth, look: CalendarLook, turned: Boolean, onClick: () -> Unit) {
+    Row(Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlassWords(monthTitle(month, look.locale), style = look.words.copy(fontWeight = FontWeight.SemiBold))
+        Spacer(Modifier.width(7.6.dp))
+        GlassChevron(ChevronLook.Body, look.accent, turn = { if (turned) 1f else 0f })
+    }
+}
+
+// The names of the days over their columns, which are a seventh of the calendar and are not cut, so a name may stand between two pixels.
+@Composable
+private fun WeekdayNames(first: DayOfWeek, look: CalendarLook) {
+    Box(Modifier.fillMaxWidth().padding(top = WeekdayDrop).height(WeekdayHeight), contentAlignment = Alignment.CenterStart) {
+        repeat(DaysOfWeek) { index ->
+            val name = first.plus(index.toLong()).getDisplayName(DayNameStyle.SHORT, look.locale).uppercase(look.locale)
+            CentredWords(name, look.words.merge(WeekdayText), at = (index + 0.5f) / DaysOfWeek)
+        }
+    }
+}
+
+// The days of a month, a week a row. Each stands in a square cell as wide as a seventh of the calendar, cut to a whole pixel: 48.33 pt on an
+// iPhone, 48.5 on an iPad.
+@Composable
+private fun MonthDays(cells: List<LocalDate?>, look: CalendarLook, standingOf: (LocalDate) -> DayStanding, onSelect: (LocalDate) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cell = with(LocalDensity.current) { floor(maxWidth.toPx() / DaysOfWeek).toDp() }
-        Column {
-            Row(Modifier.fillMaxWidth().padding(start = HeadInset, end = HeadEnd).height(HeadHeight), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.clickable(role = Role.Button) { choosingMonth = !choosingMonth }.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GlassWords(monthTitle(month, locale), style = words.copy(fontWeight = FontWeight.SemiBold))
-                    Spacer(Modifier.width(7.6.dp))
-                    GlassChevron(ChevronLook.Body, accent, turn = { if (choosingMonth) 1f else 0f })
-                }
-                Spacer(Modifier.weight(1f))
-                Arrow(previousMonthLabel, accent, forward = false, enabled = month > YearMonth.from(range.start)) { shown = month.minusMonths(1).toString() }
-                Spacer(Modifier.width(ArrowGap))
-                Arrow(nextMonthLabel, accent, forward = true, enabled = month < YearMonth.from(range.endInclusive)) { shown = month.plusMonths(1).toString() }
-            }
-            if (choosingMonth) {
-                MonthWheels(month, range, locale, words, Modifier.fillMaxWidth()) { shown = it.toString() }
-                return@Column
-            }
-            // The names' columns are a seventh of the calendar and are not cut, so a name may stand between two pixels.
-            Box(Modifier.fillMaxWidth().padding(top = WeekdayDrop).height(WeekdayHeight), contentAlignment = Alignment.CenterStart) {
-                repeat(DaysOfWeek) { index ->
-                    val day = first.plus(index.toLong())
-                    CentredWords(day.getDisplayName(DayNameStyle.SHORT, locale).uppercase(locale), words.merge(WeekdayText), at = (index + 0.5f) / DaysOfWeek)
-                }
-            }
-            monthCells(month, first).chunked(DaysOfWeek).forEach { week ->
-                Row(Modifier.fillMaxWidth()) {
-                    week.forEach { day ->
-                        Box(Modifier.size(cell), contentAlignment = Alignment.Center) {
-                            if (day != null) Day(day, DayStanding(chosen = day == selected, today = day == today, offered = day in range), look) { onSelect(day) }
-                        }
-                    }
-                }
-            }
+        Column { cells.chunked(DaysOfWeek).forEach { week -> Week(week, cell, look, standingOf, onSelect) } }
+    }
+}
+
+@Composable
+private fun Week(days: List<LocalDate?>, cell: Dp, look: CalendarLook, standingOf: (LocalDate) -> DayStanding, onSelect: (LocalDate) -> Unit) {
+    Row {
+        days.forEach { day ->
+            Box(Modifier.size(cell), contentAlignment = Alignment.Center) { if (day != null) Day(day, standingOf(day), look) { onSelect(day) } }
         }
     }
 }
 
 // The wheels of the month and the year, which the calendar's title turns to, as Apple's picker does.
 @Composable
-private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, locale: Locale, words: TextStyle, modifier: Modifier, onMonth: (YearMonth) -> Unit) {
+private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, look: CalendarLook, modifier: Modifier, onMonth: (YearMonth) -> Unit) {
     val years = remember(range) { (range.start.year..range.endInclusive.year).toList() }
     val months = remember { (1..12).toList() }
     Row(modifier) {
@@ -138,15 +157,15 @@ private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, locale:
             selected = month.monthValue,
             onSelect = { onMonth(month.withMonth(it)) },
             modifier = Modifier.weight(1f),
-            label = { Month.of(it).getDisplayName(DayNameStyle.FULL_STANDALONE, locale).replaceFirstChar { initial -> initial.titlecase(locale) } },
-            textStyle = words.copy(fontSize = DayText),
+            label = { Month.of(it).getDisplayName(DayNameStyle.FULL_STANDALONE, look.locale).replaceFirstChar { initial -> initial.titlecase(look.locale) } },
+            textStyle = look.words.copy(fontSize = DayText),
         )
         QuvenGlassWheelPicker(
             options = years,
             selected = month.year,
             onSelect = { onMonth(month.withYear(it)) },
             modifier = Modifier.weight(1f),
-            textStyle = words.copy(fontSize = DayText),
+            textStyle = look.words.copy(fontSize = DayText),
         )
     }
 }
@@ -161,13 +180,13 @@ private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, locale:
 private class DayStanding(val chosen: Boolean, val today: Boolean, val offered: Boolean)
 
 /**
- * What a calendar's days are drawn with.
+ * What a calendar is drawn with.
  *
- * @property accent The colour of today.
- * @property words The typeface and colour of the numbers.
- * @property locale The language the days are read out in.
+ * @property accent The colour of today and of the mark beside the title.
+ * @property words The typeface and colour of the words and the numbers.
+ * @property locale The language of the names, in which the days are read out too.
  */
-private class DayLook(val accent: Color, val words: TextStyle, val locale: Locale) {
+private class CalendarLook(val accent: Color, val words: TextStyle, val locale: Locale) {
 
     /** Returns the colour of the circle under a day. */
     fun fillOf(day: DayStanding): Color = when {
@@ -187,7 +206,7 @@ private class DayLook(val accent: Color, val words: TextStyle, val locale: Local
 
 /** Draws a day's number at the middle of its cell, on its circle; the whole cell takes the press. */
 @Composable
-private fun Day(date: LocalDate, standing: DayStanding, look: DayLook, onClick: () -> Unit) {
+private fun Day(date: LocalDate, standing: DayStanding, look: CalendarLook, onClick: () -> Unit) {
     val spoken = remember(date, look) { date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(look.locale)) }
     Box(
         Modifier
@@ -241,7 +260,7 @@ internal fun monthTitle(month: YearMonth, locale: Locale): String =
  * @param firstDay The day each week starts on.
  * @return The cells.
  */
-internal fun monthCells(month: YearMonth, firstDay: java.time.DayOfWeek): List<LocalDate?> {
+internal fun monthCells(month: YearMonth, firstDay: DayOfWeek): List<LocalDate?> {
     val lead = (month.atDay(1).dayOfWeek.value - firstDay.value + DaysOfWeek) % DaysOfWeek
     val days = List(lead) { null } + (1..month.lengthOfMonth()).map(month::atDay)
     return days + List((DaysOfWeek - days.size % DaysOfWeek) % DaysOfWeek) { null }

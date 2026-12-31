@@ -68,7 +68,7 @@ internal abstract class GlassOpening(val morph: QuvenGlassMorphState) {
 /**
  * The material and the layout a host draws its openings with.
  *
- * @property style The material.
+ * @property style The material the screen gives, which each opening turns into its own.
  * @property metrics The layout of a menu's rows.
  * @property colors The colours of a menu's rows.
  * @property textStyle The typeface of the names.
@@ -83,8 +83,11 @@ internal class OpeningLook(
     val backdrop: QuvenGlassBackdrop?,
     val reduceMotion: Boolean,
 ) {
-    /** Gets the glass the openings are made of. */
-    val glass: PanelGlass = PanelGlass(style, metrics.cornerRadius, backdrop, reduceMotion)
+    /** Gets the glass a menu is made of. */
+    val menuGlass: PanelGlass = PanelGlass(style.forMenus(), metrics.cornerRadius, backdrop, reduceMotion)
+
+    /** Gets the glass of a panel that is no menu. */
+    val panelGlass: PanelGlass = PanelGlass(style.forPanels(), PanelCornerRadius, backdrop, reduceMotion)
 }
 
 /**
@@ -142,7 +145,7 @@ internal class MenuOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) {
                 // The side is the one the window gives the control, bars and all; the menu is only held clear of them.
                 placement = placement.offTheSides(look.metrics.windowInset).heldBetween(stage.roomTop, stage.roomBottom),
                 modifier = Modifier.fillMaxSize(),
-                style = look.style,
+                style = look.menuGlass.style,
                 cornerRadius = look.metrics.cornerRadius,
                 backdrop = look.backdrop,
                 reduceMotion = look.reduceMotion,
@@ -271,7 +274,7 @@ private fun OpenSubmenu(
         anchor = row,
         placement = remember(form, look.metrics, stage.roomBottom, direction, parent) { form.placement(parent.morph, SubmenuRoom(look.metrics, stage.roomBottom, direction)) },
         modifier = Modifier.fillMaxSize(),
-        glass = look.glass.over(ground),
+        glass = look.menuGlass.over(ground),
     ) {
         CompositionLocalProvider(LocalSubmenuSlot provides null) {
             QuvenGlassMenu(

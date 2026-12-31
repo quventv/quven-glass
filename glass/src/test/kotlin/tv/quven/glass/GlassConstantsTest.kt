@@ -45,6 +45,15 @@ class GlassConstantsTest {
     }
 
     @Test
+    fun aFrostedRimMirrorsAFifthOfItsHeightAway_andClearGlassNothing() {
+        fun mirrored(style: QuvenGlassStyle, side: Float) = GlassConstants(style, side, 0f, Points).bevel.mirrored
+
+        assertEquals(34f, mirrored(QuvenGlassStyle.Standard, 170f), 0.01f)
+        assertEquals("small glass looks no nearer", 11.2f, mirrored(QuvenGlassStyle.Standard, 34f), 0.01f)
+        assertEquals(0f, mirrored(QuvenGlassStyle.Clear, 170f), 0f)
+    }
+
+    @Test
     fun aGrey_showsAsAppleGlassShowsIt() {
         // The shorter side, the grey under the glass and the grey the glass shows.
         val read = listOf(

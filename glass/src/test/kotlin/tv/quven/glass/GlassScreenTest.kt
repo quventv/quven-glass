@@ -24,8 +24,10 @@ class GlassScreenTest {
 
     @Test
     fun aTabletsRims_areLessLitThanAPhones() {
-        assertEquals(1f, GlassScreen().rimShare, 0f)
-        assertEquals(0.72f, GlassScreen(isTablet = true).rimShare, 0f)
+        val rims = listOf(QuvenGlassStyle.Standard, QuvenGlassStyle.Standard.forPanels(), QuvenGlassStyle.Standard.forMenus()).map { it.rim }
+
+        assertEquals("a control's, a panel's and a menu's", listOf(1f, 0.86f, 0.86f), rims.map { it.shinesOn(GlassScreen()) })
+        assertEquals("a menu's least of all", listOf(0.78f, 0.86f * 0.78f, 0.86f * 0.6f), rims.map { it.shinesOn(GlassScreen(isTablet = true)) })
     }
 
     @Test

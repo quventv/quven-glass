@@ -59,7 +59,7 @@ private class PopoverOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) 
             anchor = control,
             placement = PointingPlacement(if (standsInTabletWindow()) TabletSides else PhoneSides, stage.roomTop, stage.roomBottom),
             modifier = Modifier.fillMaxSize(),
-            glass = remember(stage.look) { stage.look.glass.rounded(PopoverCornerRadius) },
+            glass = stage.look.panelGlass,
         ) {
             Column(stage.panel.heightIn(max = stage.panelHeight()), content = content)
         }
@@ -246,7 +246,7 @@ private val TabletSides = 11.5.dp
 internal val PopoverGap = 13.dp
 
 // Read on an iPad from the outline of a confirmation, which an iPhone's follows as well. Their menus have corners of their own.
-private val PopoverCornerRadius = 34.dp
+internal val PanelCornerRadius = 34.dp
 
 /**
  * Stands a popover above its control, below it, after it or before it, centred on it: whichever of the four moves it least to keep it in the window,
@@ -271,7 +271,7 @@ internal class PointingPlacement(private val sides: Dp, private val top: Float, 
         val edge = looks.edge
         val moved = held - centred
         val tip = edge.along(anchor.center - held)
-        val straight = (PopoverCornerRadius + PointedOrigin.PointBase / 2).toPx()
+        val straight = (PanelCornerRadius + PointedOrigin.PointBase / 2).toPx()
         return Stand(
             at = held,
             pastCorner = maxOf(0f, straight - tip, tip - (edge.along(IntOffset(size.width, size.height)) - straight)),

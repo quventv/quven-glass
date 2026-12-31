@@ -205,7 +205,7 @@ internal class ContextMenuOpening(morph: QuvenGlassMorphState, preview: GlassMen
                 anchor = control,
                 placement = placement.within(stage.roomTop, stage.roomBottom).around(card.bounds),
                 modifier = Modifier.fillMaxSize(),
-                glass = look.glass.over(ground),
+                glass = look.menuGlass.over(ground),
                 content = entries,
             )
         }

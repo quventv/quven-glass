@@ -317,11 +317,12 @@ public data class QuvenGlassStyle(
 
     /**
      * Returns this material as a menu draws it: still lit by the press of the control it grows from, and lit by a finger as far about itself on a
-     * short menu as on a tall one, as Apple's system menus are. Its rim, its tone and its blur are those of any glass of its size.
+     * short menu as on a tall one, as Apple's system menus are. Its tone and its blur are those of any glass of its size, and its rim catches less light.
      *
      * @return The menu's material.
      */
     public fun forMenus(): QuvenGlassStyle = copy(
+        rim = panelRim().let { it.copy(onTablet = minOf(it.onTablet, MenuShareOnTablet)) },
         pressGlow = MenuPressGlow,
         touchGlow = MenuTouchGlow,
         touchSaturation = MenuTouchSaturation,
@@ -329,6 +330,15 @@ public data class QuvenGlassStyle(
         touchLightSpread = MenuTouchSpread,
         touchBySize = 0f,
     )
+
+    /**
+     * Returns this material as a panel that is no menu draws it, such as a popover: a menu's glass, whose rim an iPad lights more than a menu's.
+     *
+     * @return The panel's material.
+     */
+    internal fun forPanels(): QuvenGlassStyle = forMenus().copy(rim = panelRim())
+
+    private fun panelRim(): QuvenGlassRim = rim.copy(shines = minOf(rim.shines, PanelShine))
 
     /**
      * Returns this material answering a finger as [other] does.
@@ -366,7 +376,7 @@ public data class QuvenGlassStyle(
      *
      * @return The material.
      */
-    internal fun forSheets(): QuvenGlassStyle = forMenus().dimmed(ScreenDim).copy(
+    internal fun forSheets(): QuvenGlassStyle = forPanels().dimmed(ScreenDim).copy(
         touchGlow = PanelTouchGlow,
         touchSaturation = PanelTouchSaturation,
         touchLight = PanelTouchLight,
@@ -505,7 +515,13 @@ public data class QuvenGlassStyle(
         private val DockedFar = QuvenGlassFar(sigma = 100.dp, light = 0.055f, colour = 0.454f, sparing = 0.415f)
         private val SidebarBlur = 145.dp
         private const val SidebarRimLight = 0.2f
-        private const val AlertRimLight = 0.06f
+        private const val AlertRimLight = 0.03f
+
+        // Read over black on five panels of an iPhone and four of an iPad: beside small glass the line at their rims is as much dimmer on both.
+        private const val PanelShine = 0.86f
+
+        // Read over black on the menus of an iPad, which are the least lit of its panels; on an iPhone all are alike.
+        private const val MenuShareOnTablet = 0.6f
     }
 }
 

@@ -35,7 +35,7 @@ internal enum class LiquidGlassForm(val surfaces: Int, val live: Boolean) {
 internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     ShapeRect("shapeRect", 4 * MaxGlassSurfaces),
     ShapeRadii("shapeRadii", 4 * MaxGlassSurfaces),
-    ShapeBevel("shapeBevel", 2 * MaxGlassSurfaces),
+    ShapeBevel("shapeBevel", 3 * MaxGlassSurfaces),
     ShapePicture("shapePicture", 4 * MaxGlassSurfaces),
     ShapeAura("shapeAura", 4 * MaxGlassSurfaces),
     ShapeYield("shapeYield", MaxGlassSurfaces),
@@ -92,7 +92,7 @@ internal const val LiquidGlassContent = "content"
  * direction light bends in costs no further look at the outline. A corner that stands between straight sides runs into them without
  * a break, as Apple's continuous corners do, `|x|^p + |y|^p = R^p`; its distance is the first order one, exact on the outline.
  *
- * Lens. The edge is a quarter of a circle: `shapeBevel` holds its width `w` and how far in the rim shows, `r`, and a pixel at a
+ * Lens. The edge is a quarter of a circle: `shapeBevel` holds its width `w`, how far in the rim shows, `r`, and how far out it mirrors, and a pixel at a
  * depth `d` shows the backdrop `r (1 - sqrt(1 - (1 - d / w)^2))` further in. Red and blue part by `detail.x` of the bend;
  * `detail.y` is the pixels in a density-independent pixel, and `detail.w` how far outside the edge the dark line goes.
  *
@@ -102,7 +102,7 @@ internal const val LiquidGlassContent = "content"
  * [GlassConstants] works out of the material. Large glass gains what a wider blur at `haze` has over `h`, `hazeLook.x` of its light and
  * `hazeLook.y` of its colour, `1 - haze.w H` times.
  *
- * Light. Two lights, from `light.yz` and, `light.w` as strong, from its opposite, draw a line on the rim that faces them and a sheen fading inwards;
+ * Light. Two lights, from `light.yz` and, `light.w` as strong, from its opposite, draw a line on the rim that faces them, on frosted glass a mirror of the page outside, and a sheen fading inwards;
  * where neither reaches, a line as dark stands just outside the edge. They lie over the tint, and the pill's platter, which clears
  * into a lens while the pill is lifted, over them. `platterTone` holds the lift, gain and saturation of what the pill makes of the
  * glass under it, and how far it blurs it.
@@ -120,7 +120,7 @@ private const val LiquidGlassSource: String = """
 uniform shader content;
 uniform float4 shapeRect[4];
 uniform float4 shapeRadii[4];
-uniform float2 shapeBevel[4];
+uniform float3 shapeBevel[4];
 uniform float4 shapePicture[4];
 uniform float4 shapeAura[4];
 uniform float shapeYield[4];
@@ -190,6 +190,12 @@ const float SHADE_DROP_DP = 7.95;
 const float SHADE_BLUR_DP = 3.7;
 const half PLATTER_CLEARING = 1.0;
 const float RIM_WIDTH_DP = 1.5;
+const float MIRROR_FROM = 0.46;
+const float MIRROR_TO = $MirrorFurthest;
+const half MIRROR_COVERS = 3.0;
+const half MIRROR_LIFT = 0.58;
+const half MIRROR_LIGHT = 0.33;
+const half MIRROR_COLOUR = 1.45;
 const float SHEEN_END_DP = 12.0;
 const float LINE_DP = 1.0;
 const float LINE_GAIN = 0.235;
@@ -389,7 +395,7 @@ half lumaUnder(float4 rect) {
 struct Ground {
     float3 edge;
     float4 rect;
-    float2 bevel;
+    float3 bevel;
     half4 picture;
     half4 aura;
     half yields;
@@ -535,28 +541,30 @@ float2 rimShine(float inside, float facing) {
     return light.x * rimDark.w * mix(focused, facing, LINE_SPREAD) * float2(line, SHEEN_GAIN * exp(-inside / SHEEN_DP));
 }
 
-// The page the line at the rim mirrors, from outside the glass: all alike from 3.5 dp off the edge to 19, at the middles of its four quarters.
-half3 mirroredAt(float2 coord, float2 n) {
-    float2 out1 = n * detail.y;
-    return 0.25 * (pictureAt(coord + out1 * 5.4) + pictureAt(coord + out1 * 9.2) + pictureAt(coord + out1 * 13.1) + pictureAt(coord + out1 * 16.9));
+// The page the line at the rim mirrors, from outside the glass: all alike from MIRROR_FROM to MIRROR_TO times the distance of its middle.
+half3 mirroredAt(float2 coord, float2 middle) {
+    half3 page = half3(0.0);
+    for (int i = 0; i < $MirrorLooks; i++) {
+        page += pictureAt(coord + middle * mix(MIRROR_FROM, MIRROR_TO, (float(i) + 0.5) / $MirrorLooks.0));
+    }
+    return page / $MirrorLooks.0;
 }
 
-// The colour of the rim's light by the style's rim: `rimLook.x`, how much of the line mirrors the page outside, the rest showing what the
-// glass bends, x; `rimLook.y`, how far colours are taken past white light; `rimLook.z`, how far bright places are spared; `rimDark.z`, how far
-// its strength is the same over dark and bright. A rim that mirrors
-// shows how the page outside stands out from what lies around, and its sheen how x stands out from its own grey.
-half3 rimLightOf(float2 coord, float2 n, float2 shine, half3 x, float2 around) {
-    half mirrors = half(rimLook.x);
-    half vivid = half(rimLook.y);
-    half evens = half(rimDark.z);
-    half3 line = 1.0 + vivid * (x - evens * luma(x));
-    half3 sheen = line;
-    if (mirrors > 0.0 && shine.x > 0.0) {
-        half3 near = groundOf(around, x);
-        line = 1.0 + vivid * (mix(x, mirroredAt(coord, n), mirrors) - evens * luma(near));
+// The light of the rim by the style's rim. As far as `rimLook.x` its line is a mirror laid over the glass, MIRROR_COVERS times as opaque as the line is
+// bright, which shows the page outside lifted and its colours enriched. The rest of it and its sheen are light in the colours of what the glass bends,
+// x: `rimLook.y`, how far they are taken past white; `rimDark.z`, how far their strength is the same over dark and bright; `rimLook.z`, how far
+// bright places are spared.
+half3 rimLightOf(float2 coord, float2 middle, float2 shine, half3 x, half3 glass) {
+    half3 own = max(1.0 + half(rimLook.y) * (x - half(rimDark.z) * luma(x)), 0.0);
+    half3 line = own;
+    if (rimLook.x > 0.0 && shine.x > 0.0) {
+        half3 page = mirroredAt(coord, middle);
+        half light = luma(page);
+        half3 mirror = MIRROR_LIFT + MIRROR_LIGHT * light + MIRROR_COLOUR * (page - light);
+        line = mix(own, MIRROR_COVERS * (mirror - glass), half(rimLook.x));
     }
     half spared = mix(1.0, min(1.0, 2.0 * (1.0 - luma(x))), half(rimLook.z));
-    return max(half(shine.x) * line + half(shine.y) * sheen, 0.0) * spared;
+    return (half(shine.x) * line + half(shine.y) * own) * spared;
 }
 
 // The line outside the glass: it darkens the page it lies on, dark places the most, and takes `rimLook.w` more of a bright one.
@@ -607,7 +615,7 @@ float2 bentFrom(float2 coord, float shown, float2 n, Ground g) {
     if (depth < 0.0) {
         return float2(0.0);
     }
-    float2 bent = depth < g.bevel.x ? -n * (foldAt(depth, g.bevel) * (1.0 + PILL_REACH_GAIN * g.swelling)) : float2(0.0);
+    float2 bent = depth < g.bevel.x ? -n * (foldAt(depth, g.bevel.xy) * (1.0 + PILL_REACH_GAIN * g.swelling)) : float2(0.0);
     if (lensLook.y > 0.0 && depth < lensLook.x) {
         float left = 1.0 - depth / lensLook.x;
         float side = min(g.rect.z - g.rect.x, g.rect.w - g.rect.y);
@@ -692,7 +700,7 @@ half3 litUnderTint(Ground g, float2 coord, float2 n, half3 toned, half3 x, float
         rgb = mix(rgb, tintOver(groundOf(around, x), x), covers);
     }
     float whole = shine.x + shine.y + glow;
-    half3 bare = whole > 0.0 && covers < 1.0 ? rimLightOf(coord, n, shine, x, around) + half(glow) : half3(0.0);
+    half3 bare = whole > 0.0 && covers < 1.0 ? rimLightOf(coord, n * g.bevel.z, shine, x, rgb) + half(glow) : half3(0.0);
     return rgb + mix(bare, half(whole) * min(TINT_SHINE + TINT_SHINE_OWN * half3(tint.rgb), 1.0), covers);
 }
 
