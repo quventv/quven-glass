@@ -372,11 +372,15 @@ public data class QuvenGlassStyle(
         withFrost(DockedFrost).withTone(DockedTone).copy(far = DockedFar, specular = 0f, rimLight = 0f, shadow = Color.Transparent)
 
     /**
-     * Returns this material as a sheet draws it: a menu's over a dimmed screen, lit about a finger wherever it rests on the sheet, less than a menu is.
+     * Returns this material as a sheet draws it: that of a panel over a dimmed screen, which alone among large glass takes none of the light that lies
+     * farther about it, on an iPhone and on an iPad.
      *
      * @return The material.
      */
-    internal fun forSheets(): QuvenGlassStyle = forPanels().dimmed(ScreenDim).copy(
+    internal fun forSheets(): QuvenGlassStyle = overDimmedScreen().let { it.copy(largeFrost = it.largeFrost.copy(haze = 0f)) }
+
+    // A panel over a dimmed screen, lit about a finger wherever it rests on it, less than a menu is.
+    private fun overDimmedScreen(): QuvenGlassStyle = forPanels().dimmed(ScreenDim).copy(
         touchGlow = PanelTouchGlow,
         touchSaturation = PanelTouchSaturation,
         touchLight = PanelTouchLight,
@@ -389,7 +393,7 @@ public data class QuvenGlassStyle(
      *
      * @return The alert's material.
      */
-    internal fun forAlerts(): QuvenGlassStyle = forSheets().copy(rimLight = AlertRimLight)
+    internal fun forAlerts(): QuvenGlassStyle = overDimmedScreen().copy(rimLight = AlertRimLight)
 
     /** Gets whether this material lights under the finger, which makes its glass follow the finger. */
     internal val followsFinger: Boolean

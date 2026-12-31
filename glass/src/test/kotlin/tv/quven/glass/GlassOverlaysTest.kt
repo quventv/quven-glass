@@ -85,6 +85,35 @@ class GlassOverlaysTest {
     }
 
     @Test
+    fun aTabsLabel_isWhiteWhereWhole_andTakesTheGlasssLightAtItsEdges() {
+        compose.setGlassContent {
+            Row(Modifier.testTag(Screen).background(Color(48, 160, 48))) {
+                listOf(1f, 0.5f).forEach { covered -> Box(Modifier.size(20.dp).quvenGlassLabel().background(Color.White.copy(alpha = covered))) }
+            }
+        }
+
+        val whole = compose.colourAt(Screen, 10, 10)
+        assertEquals(253f, whole.red * 255f, 2f)
+        assertEquals(255f, whole.green * 255f, 1f)
+        val edge = compose.colourAt(Screen, 30, 10)
+        assertEquals("the weak colour, as under plain white", 151f, edge.red * 255f, 3f)
+        assertEquals("the strong one, 17 above plain white", 224f, edge.green * 255f, 3f)
+    }
+
+    @Test
+    fun aLabelInsideAnEnlargedNode_stillTakesTheGlasssLight() {
+        compose.setGlassContent {
+            Row(Modifier.testTag(Screen).background(Color(48, 160, 48))) {
+                listOf(true, false).forEach { isEnlarged ->
+                    Box(Modifier.size(20.dp).enlargedAsDrawn { isEnlarged }) { Box(Modifier.fillMaxSize().quvenGlassLabel().background(Color.White.copy(alpha = 0.5f))) }
+                }
+            }
+        }
+
+        assertEquals("the same as in a node at rest", compose.colourAt(Screen, 30, 10), compose.colourAt(Screen, 10, 10))
+    }
+
+    @Test
     fun ink_whereItCoversHalfAPixel_mixesTheGlassAndItsOwnValueByHalves() {
         val glass = 132f
         compose.setGlassContent {

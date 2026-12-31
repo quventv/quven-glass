@@ -139,8 +139,8 @@ class QuvenGlassSheetTest {
 
     private companion object {
         const val Title = "Sheet"
-        const val HalfWindowTop = 0.473f
-        const val ContentOffset = 16f
+        const val HalfWindowTop = 0.477f
+        const val ContentOffset = 24f
         const val Tolerance = 2f
     }
 }

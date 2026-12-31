@@ -1,6 +1,9 @@
 package tv.quven.glass
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.CacheDrawModifierNode
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.toRect
@@ -16,6 +19,11 @@ import androidx.compose.ui.graphics.isSupported
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.ceil
 
@@ -27,11 +35,11 @@ import kotlin.math.ceil
  * The glyph or the words are drawn once and that picture laid down, wherever the node stands and however it is scaled: a held lens magnifies
  * the letters of a tab as they stand, softly, as the system does, where letters drawn anew would come out sharper.
  *
- * White ink needs none of it.
+ * White ink needs none of it: buttons, menus and sheets draw plain white, and the entries of a tab bar have [quvenGlassLabel].
  *
  * @return The decorated modifier.
  */
-public fun Modifier.quvenGlassInk(): Modifier = drawnOnce { picture, room ->
+public fun Modifier.quvenGlassInk(): Modifier = then(InkElement).drawnOnce { picture, room ->
     // Before Android 10 the ground keeps its colours, as no blend takes them away.
     if (BlendMode.Color.isSupported()) {
         drawInked(picture, room, Weighed)
@@ -43,19 +51,74 @@ public fun Modifier.quvenGlassInk(): Modifier = drawnOnce { picture, room ->
 }
 
 /**
+ * Draws this node's white glyph or words as Apple draws the entries of a tab bar that are not chosen: a little less than white, with a third of the light
+ * of the glass under them, each colour by itself. Whole, they come out white as before; their edges stand brighter over glass of a strong colour.
+ *
+ * @return The decorated modifier.
+ */
+public fun Modifier.quvenGlassLabel(): Modifier = then(InkElement).drawnOnce { picture, room ->
+    drawInked(picture, room, LabelDimmed)
+    drawInked(picture, room, LabelAdded)
+}
+
+/**
  * Draws this node, while [isEnlarged], as the picture of it at its own size: what scales the node then enlarges letters already drawn, between two
  * pixels where that is where they fall, as the system does with the words of a held track. Letters drawn anew come out sharper and on whole pixels.
+ * A node that holds ink is left as it is: ink is a picture already, and has to meet the glass and not another picture.
  *
  * @param isEnlarged Reads whether anything scales the node.
  * @return The decorated modifier.
  */
-internal fun Modifier.enlargedAsDrawn(isEnlarged: () -> Boolean): Modifier = drawnOnce(isEnlarged) { picture, room -> lay(picture, room) }
+internal fun Modifier.enlargedAsDrawn(isEnlarged: () -> Boolean): Modifier = this then EnlargedElement(isEnlarged)
+
+private data class EnlargedElement(val isEnlarged: () -> Boolean) : ModifierNodeElement<EnlargedNode>() {
+
+    override fun create(): EnlargedNode = EnlargedNode(isEnlarged)
+
+    override fun update(node: EnlargedNode) {
+        node.isEnlarged = isEnlarged
+    }
+}
+
+private class EnlargedNode(var isEnlarged: () -> Boolean) : DelegatingNode() {
+
+    init {
+        delegate(CacheDrawModifierNode { drawnOnce({ isEnlarged() && !holdsInk() }) { picture, room -> lay(picture, room) } })
+    }
+
+    private fun holdsInk(): Boolean {
+        var found = false
+        traverseDescendants(InkElement) {
+            found = true
+            TraverseDescendantsAction.CancelTraversal
+        }
+        return found
+    }
+}
+
+// Marks a node drawn as ink, which draws itself as a picture and blends with what lies under it.
+private object InkElement : ModifierNodeElement<InkNode>() {
+
+    override fun create(): InkNode = InkNode()
+
+    override fun update(node: InkNode) = Unit
+
+    override fun hashCode(): Int = 0
+
+    override fun equals(other: Any?): Boolean = other === this
+}
+
+private class InkNode : Modifier.Node(), TraversableNode {
+    override val traverseKey: Any get() = InkElement
+}
 
 // Draws the node into a picture, a little wider than itself, and hands it to be laid down, or draws it as it is where no picture is asked for.
-private fun Modifier.drawnOnce(isAsked: () -> Boolean = { true }, laid: DrawScope.(picture: GraphicsLayer, room: Rect) -> Unit): Modifier = drawWithCache {
+private fun Modifier.drawnOnce(laid: DrawScope.(picture: GraphicsLayer, room: Rect) -> Unit): Modifier = drawWithCache { drawnOnce({ true }, laid) }
+
+private fun CacheDrawScope.drawnOnce(isAsked: () -> Boolean, laid: DrawScope.(picture: GraphicsLayer, room: Rect) -> Unit): DrawResult {
     val picture = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
     val room = size.toRect().inflate(Overhang)
-    onDrawWithContent {
+    return onDrawWithContent {
         if (!isAsked()) return@onDrawWithContent drawContent()
         picture.record(IntSize(ceil(room.width).toInt(), ceil(room.height).toInt())) {
             translate(Overhang, Overhang) { this@onDrawWithContent.drawContent() }
@@ -108,12 +171,32 @@ private val Greyed = floatArrayOf(0f, 0f, 0f, 0f, FullLight / 2f).let { grey ->
 // Brings the grey back up to the ground's light: a dodge divides it by what a colour lacks to white, here by the sum of the ink's colours.
 private val Raised = floatArrayOf(-BlueLuminance, -BlueLuminance, -BlueLuminance, 0f, FullLight).let { inkPaint(BlendMode.ColorDodge, it, it, it, WhereWhole) }
 
-private val Dimmed = Paint().apply {
-    colorFilter = ColorFilter.tint(Color.Black)
-    alpha = 1f - GroundKept
-}
+private val Dimmed = keeping(GroundKept)
 
 private val Added = Paint().apply { blendMode = BlendMode.Plus }
+
+// Read on the bars of an iPhone and of an iPad with iOS 27 over pages of four colours, at rest and under a finger, within 0.3 levels of 255 at rest, where
+// plain white is 7 off: how white an entry is, and the share it keeps of what lies under it.
+private const val LabelWhite = 0.935f
+private const val LabelKept = 0.315f
+
+private val LabelDimmed = keeping(LabelKept)
+
+private val LabelAdded = Paint().apply {
+    colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(LabelWhite, LabelWhite, LabelWhite, 1f) })
+    blendMode = BlendMode.Plus
+}
+
+/**
+ * Makes the paint that leaves a share of the ground where the ink covers it.
+ *
+ * @param share The share kept, from 0 to 1.
+ * @return The paint.
+ */
+private fun keeping(share: Float): Paint = Paint().apply {
+    colorFilter = ColorFilter.tint(Color.Black)
+    alpha = 1f - share
+}
 
 /**
  * Makes the paint that lays the ink on its ground in one pass, each value a row of what it takes of the ink's red, green, blue and coverage, and of light.

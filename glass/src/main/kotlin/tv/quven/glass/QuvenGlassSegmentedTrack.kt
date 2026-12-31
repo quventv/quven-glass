@@ -144,7 +144,7 @@ public fun <T> QuvenGlassSegmentedTrack(
  * @param options The options, in the order they stand.
  * @param rooms Where they stand.
  * @param modifier Modifier applied to the row.
- * @param growth How the track has grown, which enlarges the options as they are drawn; a held one's ink does so of its own.
+ * @param growth How the track has grown, which enlarges the options as they are drawn.
  * @param held Returns whether the option at an index is drawn as held.
  * @param option Draws one option, told whether it is held.
  */
@@ -161,7 +161,7 @@ private fun <T> OptionRow(
         content = {
             options.forEachIndexed { index, item ->
                 val isHeld = held(index)
-                Box(Modifier.size(rooms.widths[index], rooms.height).then(if (isHeld) Modifier else Modifier.enlargedAsDrawn(growth::isGrown))) { option(item, isHeld) }
+                Box(Modifier.size(rooms.widths[index], rooms.height).enlargedAsDrawn(growth::isGrown)) { option(item, isHeld) }
             }
         },
         modifier = modifier,

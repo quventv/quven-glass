@@ -40,12 +40,14 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.dismiss
@@ -171,6 +173,7 @@ public fun QuvenGlassSheetHost(
             SheetCard(
                 request,
                 geometry.furniture,
+                scale = { geometry.scaleAt(motion.top) },
                 Modifier
                     .liquidGlass(backdrop, remember(style) { style.forSheets() }, geometry.shape, reduceMotion = reduceMotion, adapts = false)
                     .sheetGround(geometry.shape, geometry.ground) { geometry.opacityAt(motion.top) }
@@ -182,7 +185,7 @@ public fun QuvenGlassSheetHost(
 
 /** Draws a sheet's card: its grabber, where it rests at more than one height, and what it holds. */
 @Composable
-private fun SheetCard(request: SheetRequest, furniture: SheetFurniture, modifier: Modifier) {
+private fun SheetCard(request: SheetRequest, furniture: SheetFurniture, scale: () -> Float, modifier: Modifier) {
     Box(
         modifier.semantics {
             dismiss {
@@ -191,18 +194,34 @@ private fun SheetCard(request: SheetRequest, furniture: SheetFurniture, modifier
             }
         },
     ) {
-        val grabber = furniture.grabber
-        if (grabber != null && request.detents.size > 1) {
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = grabber.top)
-                    .size(grabber.size)
-                    .background(GrabberColor, CircleShape)
-                    .testTag(GrabberTag),
-            )
+        Box(Modifier.drawnAt(scale)) {
+            val grabber = furniture.grabber
+            if (grabber != null && request.detents.size > 1) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = grabber.top)
+                        .size(grabber.size)
+                        .background(GrabberColor, CircleShape)
+                        .testTag(GrabberTag),
+                )
+            }
+            Column(request.modifier.fillMaxWidth().windowInsetsPadding(furniture.contentInsets()), content = request.content)
         }
-        Column(request.modifier.fillMaxWidth().windowInsetsPadding(furniture.contentInsets()), content = request.content)
+    }
+}
+
+// Lays out what a sheet holds for the room the sheet would have at its own size, and draws it at a scale of that: a drag that changes the scale
+// measures no text again.
+private fun Modifier.drawnAt(scale: () -> Float): Modifier = layout { measurable, constraints ->
+    val drawn = scale()
+    val held = measurable.measure(Constraints.fixed((constraints.maxWidth / drawn).roundToInt(), (constraints.maxHeight / drawn).roundToInt()))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        held.placeWithLayer(0, 0) {
+            scaleX = drawn
+            scaleY = drawn
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
     }
 }
 

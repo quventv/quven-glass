@@ -29,7 +29,7 @@ import androidx.compose.ui.util.lerp
 internal sealed class SheetGeometry(val height: Float, private val mediumTop: Float, private val largeTop: Float) {
 
     /** Gets the parts the sheet lays over its content. */
-    abstract val furniture: SheetFurniture
+    open val furniture: SheetFurniture get() = SheetFurniture.Drawn
 
     /** Gets the sheet's outline. */
     open val shape: Shape = SheetShape
@@ -81,6 +81,15 @@ internal sealed class SheetGeometry(val height: Float, private val mediumTop: Fl
      */
     abstract fun boundsAt(top: Float): Rect
 
+    /**
+     * Returns how large what the sheet holds is drawn where its top stands at [top]: a sheet laid out for the width it has at full height keeps that
+     * layout, drawn smaller, while it is narrower.
+     *
+     * @param top The sheet's top, in pixels.
+     * @return The scale, 1 for its own size.
+     */
+    open fun scaleAt(top: Float): Float = 1f
+
     // How far the sheet has risen from below the window to half height, from 0 to 1.
     protected fun risenAt(top: Float): Float = ((height - top) / (height - mediumTop)).coerceIn(0f, 1f)
 
@@ -100,34 +109,43 @@ internal sealed class SheetGeometry(val height: Float, private val mediumTop: Fl
             when {
                 isTabletWindow(width, height) -> FloatingSheet(width, height, density)
                 isLowWindow(width, height) -> CoveringSheet(width, height, screenCorner)
-                else -> RisingSheet(width, height, topInset, density)
+                else -> RisingSheet(width, height, topInset, screenCorner, density)
             }
         }
     }
 }
 
 /**
- * A phone's sheet, which rises from the bottom edge: at half height it floats a little inside the window, and draws nearer
- * its edges on the way to full height.
+ * A phone's sheet, which rises from the bottom edge: at half height it floats a little inside the window, all it holds drawn as much smaller, and
+ * draws nearer its edges on the way to full height. The corners at its foot run along the screen's.
  *
  * @param width The window's width, in pixels.
  * @param height The window's height, in pixels.
  * @param topInset The window's top inset, where the sheet's top stands at full height, in pixels.
+ * @param screenCorner The radius of the screen's corners, in pixels.
  * @param density The density the measurements are read at.
  */
-internal class RisingSheet(private val width: Float, height: Float, topInset: Float, density: Density) :
+internal class RisingSheet(private val width: Float, height: Float, topInset: Float, screenCorner: Float, density: Density) :
     SheetGeometry(height, mediumTop = height * (1f - MediumShare), largeTop = topInset) {
 
     private val inset = with(density) { SheetInset.toPx() }
     private val maxWidth = with(density) { SheetMaxWidth.toPx() }
 
-    override val furniture: SheetFurniture get() = SheetFurniture.Rising
+    override val shape: Shape = with(density) { SheetCorner.toPx() }.let { head ->
+        maxOf(head, screenCorner - inset).let { foot -> RoundedCornerShape(topStart = head, topEnd = head, bottomEnd = foot, bottomStart = foot) }
+    }
 
     override fun boundsAt(top: Float): Rect {
-        val gap = inset * (1f - expansionAt(top))
-        val shown = minOf(width - 2f * gap, maxWidth).coerceAtLeast(0f)
+        val gap = gapAt(top)
+        val shown = widthWithin(gap)
         return Rect((width - shown) / 2f, top, (width + shown) / 2f, top + (height - top - gap).coerceAtLeast(0f))
     }
+
+    override fun scaleAt(top: Float): Float = widthWithin(gapAt(top)) / widthWithin(0f)
+
+    private fun gapAt(top: Float): Float = inset * (1f - expansionAt(top))
+
+    private fun widthWithin(gap: Float): Float = minOf(width - 2f * gap, maxWidth).coerceAtLeast(1f)
 }
 
 /**
@@ -143,8 +161,6 @@ internal class FloatingSheet private constructor(private val width: Float, heigh
     SheetGeometry(height, mediumTop = foot - (foot - largeTop) * FloatingMediumShare, largeTop) {
 
     private val mediumHeight = (foot - largeTop) * FloatingMediumShare
-
-    override val furniture: SheetFurniture get() = SheetFurniture.Floating
 
     /**
      * Initializes a new instance of the [FloatingSheet] class, where an iPad has its own in a window of that size.
@@ -202,11 +218,8 @@ internal class SheetGrabber(val top: Dp, val size: DpSize)
 internal class SheetFurniture private constructor(val grabber: SheetGrabber?, val contentInsets: @Composable () -> WindowInsets) {
 
     companion object {
-        /** Gets the furniture of a sheet that rises from the window's bottom edge, measured on an iPhone. */
-        val Rising: SheetFurniture = SheetFurniture(SheetGrabber(top = 5.dp, size = DpSize(36.dp, 5.dp))) { belowTop(16.dp) }
-
-        /** Gets the furniture of a sheet that floats, measured on an iPad with iPadOS 27. */
-        val Floating: SheetFurniture = SheetFurniture(SheetGrabber(top = 5.5.dp, size = DpSize(60.dp, 4.dp))) { belowTop(24.dp) }
+        /** Gets the furniture of a sheet that is drawn up and down, the same on an iPhone with iOS 27 and on an iPad with iPadOS 27. */
+        val Drawn: SheetFurniture = SheetFurniture(SheetGrabber(top = 6.dp, size = DpSize(60.dp, 4.dp))) { belowTop(24.dp) }
 
         /** Gets the furniture of a sheet that covers the window, measured on an iPhone on its side, whose content keeps clear of the camera. */
         val Covering: SheetFurniture = SheetFurniture(grabber = null) { WindowInsets.safeDrawing.union(WindowInsets(top = 24.dp)) }
@@ -222,9 +235,12 @@ private const val OpaqueEnd = 0.85f
 private const val LargeDim = 0.85f
 private val OpaqueSheet = Color(0xFF1B1A1D)
 
-// Measured on the system's sheet on an iPhone.
-private const val MediumShare = 0.527f
-private val SheetInset = 9.dp
+// Measured on the system's sheet on an iPhone with iOS 27.
+private const val MediumShare = 0.523f
+private val SheetInset = 8.dp
+private val SheetCorner = 40.dp
+
+// The outline of a sheet that floats, measured on an iPad.
 private val SheetShape = RoundedCornerShape(39.dp)
 private val SheetMaxWidth = 574.dp
 

@@ -61,7 +61,7 @@ when a colour within a CIEDE2000 difference of 5 lies at the same place or up to
 
 <img src="docs/assets/gallery/popover.webp" alt="A popover pointing at its button on both phones" width="100%">
 
-**Sheet**, 97.0%
+**Sheet**, 99.5%
 
 <img src="docs/assets/gallery/sheet.webp" alt="A sheet at half height on both phones" width="100%">
 
@@ -77,7 +77,7 @@ At the left an iPad with iPadOS 27, at the right this library on an Honor tablet
 
 <img src="docs/assets/gallery/tablet-submenu.webp" alt="A menu and the second menu that opens beside it on both tablets" width="100%">
 
-**Sheet at half height**, 99.7%
+**Sheet at half height**, 99.8%
 
 <img src="docs/assets/gallery/tablet-sheet.webp" alt="A sheet at half height in the middle of the window on both tablets" width="100%">
 
@@ -157,7 +157,7 @@ The icons in these examples come from `material-icons-core`, which the library i
 |---|---|---|
 | Surface | `Modifier.quvenLiquidGlass` | Any shape; swells under a press |
 | Container | `QuvenGlassContainer` | Up to four surfaces inside it melt together when close |
-| Tab track | `QuvenGlassSegmentedTrack` | Glass track with a sliding pill; drag with `onDraggedTo`. Its `feel` is `TabBar` at the foot of a phone, `TopTabBar` at the top of a tablet, `CompactTabBar` on a phone on its side |
+| Tab track | `QuvenGlassSegmentedTrack` | Glass track with a sliding pill; drag with `onDraggedTo`. Its `feel` is `TabBar` at the foot of a phone, `TopTabBar` at the top of a tablet, `CompactTabBar` on a phone on its side; draw the chosen entry with `quvenGlassInk`, the others with `quvenGlassLabel` |
 | Segmented control | `QuvenGlassSegmentedControl` | The flat control used inside a page |
 | Search bar | `QuvenGlassSearchMorph` | The tab bar turns into a search field |
 | Minimizing bar | `QuvenGlassMinimizingBar` | The tab bar folds into a circle on scroll, with an optional accessory above |

@@ -36,6 +36,7 @@ import tv.quven.glass.QuvenGlassStyle
 import tv.quven.glass.QuvenGlassTrackFeel
 import tv.quven.glass.quvenEvenInk
 import tv.quven.glass.quvenGlassInk
+import tv.quven.glass.quvenGlassLabel
 
 /**
  * A tab of the bench's bar.
@@ -132,7 +133,7 @@ private fun LowTabs(widths: List<Dp>, feel: QuvenGlassTrackFeel, modifier: Modif
     ) { tab, chosen ->
         val index = BenchTabs.Entries.indexOf(tab)
         val choose = Modifier.selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { held = index }
-        Box(Modifier.fillMaxSize().then(choose).then(if (chosen) Modifier.quvenGlassInk() else Modifier)) { face(tab, chosen, if (chosen) SystemBlue else Color.White) }
+        Box(Modifier.fillMaxSize().then(choose).tabInk(chosen)) { face(tab, chosen, if (chosen) SystemBlue else Color.White) }
     }
 }
 
@@ -150,7 +151,7 @@ internal fun BenchTabTrack(held: Int, onHold: (Int) -> Unit, modifier: Modifier 
     ) { tab, chosen ->
         val index = BenchTabs.Entries.indexOf(tab)
         val choose = Modifier.selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { onHold(index) }
-        BenchTabFace(tab, chosen, choose.then(if (chosen) Modifier.quvenGlassInk() else Modifier), badges[index])
+        BenchTabFace(tab, chosen, choose, badges[index])
     }
 }
 
@@ -167,12 +168,15 @@ internal fun RowScope.BenchTabFaces(held: Int) {
     }
 }
 
+// The ink of a tab's glyph and words on the glass, a badge left as it is.
+private fun Modifier.tabInk(chosen: Boolean): Modifier = if (chosen) quvenGlassInk() else quvenGlassLabel()
+
 @Composable
 private fun BenchTabFace(tab: BenchTab, chosen: Boolean, modifier: Modifier = Modifier, badge: String? = null, glyph: Modifier = Modifier) {
     val ink = if (chosen) SystemBlue else Color.White
     Column(Modifier.fillMaxSize().then(modifier), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        QuvenGlassBadgedBox(badge, textStyle = BenchText) { BenchTabGlyph(tab, ink, glyph) }
-        BasicText(tab.name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium, letterSpacing = (-0.07).sp).quvenEvenInk())
+        QuvenGlassBadgedBox(badge, textStyle = BenchText) { BenchTabGlyph(tab, ink, glyph.tabInk(chosen)) }
+        BasicText(tab.name, Modifier.tabInk(chosen), style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium, letterSpacing = (-0.07).sp).quvenEvenInk())
     }
 }
 
