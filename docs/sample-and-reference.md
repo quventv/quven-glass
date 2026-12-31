@@ -48,7 +48,9 @@ adb shell am start -S -W -n tv.quven.glass.sample/.BenchActivity --es scene glas
 ```
 
 The script needs `numpy`, `pillow` and `scipy`; run it before building the iOS reference, which takes the pictures along. There,
-`GLASS_BENCH`, `GLASS_BACKDROP` and `GLASS_OFFSET` name the same three. `flat_RRGGBB` and `wave_x_32_90` are pictures drawn on the
+`GLASS_BENCH`, `GLASS_BACKDROP` and `GLASS_OFFSET` name the same three; `GLASS_SWEEP` scrolls the picture by so many points a second,
+`GLASS_SERIES` lists pictures to show in turn, each at the Darwin notification `tv.quven.bench.next` or, with `GLASS_ADVANCE`, after each
+touch, and `GLASS_TINTS` lists the colours of the `tints` scene. `flat_RRGGBB` and `wave_x_32_90` are pictures drawn on the
 spot over the whole window, for reading a colour and a displacement: a wave taken at 0, 90, 180 and 270 degrees, across and down, tells
 where each pixel of a lens has its light from. `adb shell wm size reset` and `wm density reset` give the phone its own screen back.
 
@@ -72,7 +74,7 @@ of both. `reference/bench/tools/frames.swift` cuts a recording into the frames a
 
 ## iOS reference
 
-Needs Xcode with the iOS 26 SDK. `reference/ios/build-simulator.sh` builds for the simulator. For a device, run
+Needs Xcode with the iOS 26 SDK or a later one; the readings of iOS 27 come from builds of Xcode 27. `reference/ios/build-simulator.sh` builds for the simulator. For a device, run
 `reference/ios/build-device.sh <profile> <identity>`, then `xcrun devicectl device install app` and
 `device process launch --environment-variables '{...}'`. ReplayKit asks once per install, and frames land in the app's
 Documents. From the Home Screen the app shows the gallery; any `GLASS_` variable starts a measurement.

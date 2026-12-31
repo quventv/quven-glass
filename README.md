@@ -269,10 +269,11 @@ Box(Modifier.quvenLiquidGlass(backdrop, style, shape = CircleShape, appearance =
 
 ## Cost
 
-Whenever the content under it changes, the backdrop is blurred once at a quarter of its size, for every surface over it. A
-surface records the part of the backdrop it covers, blurs it a little from 62 dp up, and draws both through one shader pass;
-a container does this once for all its surfaces. Glass that turns light over its backdrop also
-reads it twice a second into 16×16 pixels with a renderer of its own, and stops while the window is hidden.
+Each surface copies the backdrop under it and in a margin around it. The copy is blurred at a quarter of its size or less for
+the glow, and a second time at a small radius for the image on glass taller than 62 dp. One shader pass draws the result.
+The work is repeated when the content below changes or when the surface moves. `QuvenGlassContainer` does it once for all its
+surfaces. Glass that adapts to a light backdrop also samples it twice a second into 16×16 pixels, and stops while the window
+is hidden.
 
 ## Licence
 
