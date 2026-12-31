@@ -2,6 +2,25 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.15] - 2026-12-31
+
+### Changed
+- A held lens, on a switch, a slider, segments or a tab bar, has a dark line all round it, as on iOS and iPadOS 27: 0.6 dp wide on a phone and 1 dp on a tablet, in the colours of the page under it. The line was all but missing on a switch and on segments.
+- A held lens narrows what it shows along its length as well as across it, down to its middle line, and ends at the rectangle it stands in. Words under held segments stood up to 0.45 dp too far out.
+- The lens of a tab bar is 16 dp wider than its tab. It was 16.9 dp wider.
+- The colours of a held lens part along its edges by one law, read on iPhones and iPads upright and on their side: on a screen that lies on its side red and blue change places. `partingSides` of a `QuvenGlassLens` sets how far they part along the short edges, and `partingAgainst` is 0.3 by default.
+- The words of a held tab bar are enlarged with it as one picture, so they grow without jumping between pixels.
+- The rim of held segments catches as much light as that of any lens.
+- `QuvenGlassDatePicker` cuts its columns to whole pixels, so its days stand where an iPad has them on a tablet, and the names of the days stand in the middle of exact sevenths.
+- What is written in a `QuvenGlassTextField` is drawn as heavy as its placeholder and the library's other words; it was 6% heavier.
+- The actions of a text menu stand 15.5 dp from the lines between them, as on an iPhone and an iPad. They stood 17 dp from them. The names at the head of the expanded menu are in medium, and on a tablet of 11 sp, `QuvenGlassMenuMetrics.paletteLabelSize`.
+- The glyph of a button stands 8 dp from its label. At 7.7 dp a tablet drew the button a pixel narrower than an iPad.
+
+### Fixed
+- The text menu stays inside the window for words near its end. It was held off the start alone, so for those it ran out of the screen. It now stands across the window where iOS and iPadOS stand theirs.
+- On a tablet held upright a `QuvenGlassSheet` at half height is 0.56 of its full height, as on an iPad. It had the height of one on its side, about 200 dp less.
+- The thinnest glass softens what lies under it on every screen. Below 450 dpi, which is most phones and tablets, its blur was too fine for Android to draw and the page came through with hard edges.
+
 ## [4.1.14] - 2026-12-31
 
 ### Added
