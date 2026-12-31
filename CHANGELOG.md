@@ -2,6 +2,23 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.14] - 2026-12-31
+
+### Added
+- `optionWidth` of `QuvenGlassSegmentedTrack` gives each option a width of its own, as the tabs at the top of an iPad's window have. The pill takes the width of the option it moves to.
+- `QuvenGlassTrackFeel.TopTabBar` is the feel of the tab bar at the top of an iPad's window: it grows 16 dp under a finger, its lens leaves the words at their size and crosses sooner than a phone's, and a tab takes the colour of the chosen one as soon as it is touched.
+
+### Changed
+- A popover or a confirmation stands above its control, below it, after it or before it, whichever moves it least to stay in the window, as on iOS and iPadOS 27. It stood above or below, on the side with more room, before.
+- The colours of a held lens part along the axes of the panel, as Apple's do. On a screen that lies on its side, red and blue change places.
+- The menu of a text selection stands on the side with more room between the bars and the keyboard. It stood above wherever it fitted before.
+- On a tablet a popover and a confirmation have the corners of iPadOS, 34 dp, and menus come within 8 dp of the window's sides. The menu of a text selection is the capsule of an iPhone, with a menu 236 dp wide behind its chevron.
+- On a tablet a menu and the second menu beside it stand 1.1% smaller while both are open, as on iPadOS 27.
+- `QuvenGlassScrollEdgeStyle.Hard` stays sharper near its line: its wide blur fades within 58 dp of it. `Soft` reaches less far under a bar shorter than 80 dp.
+- A confirmation that says no more than its title sets it in the middle, its actions 2.5 dp nearer.
+- On a tablet the rims of glass are lit by 0.72 of a phone's, as on an iPad.
+- A `QuvenGlassButton` with a glyph and a label is 1 dp wider after the label, as on iOS 27, and regular and large ones are 0.07 dp taller.
+
 ## [4.1.13] - 2026-12-31
 
 ### Added
