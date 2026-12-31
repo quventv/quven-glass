@@ -204,11 +204,13 @@ class QuvenGlassSwitchTest {
         val half = thumb.frame(density, Offset(40f, 14f), 0.5f)
         val lifted = thumb.frame(density, Offset(40f, 14f), 1f)
 
-        assertEquals(Offset(40f, 14f), rest.center)
-        assertEquals(Offset(40f, 14f), lifted.center)
-        assertEquals(58.5f, lifted.width, 0.001f)
-        assertEquals(38.5f, lifted.height, 0.001f)
-        assertEquals((37f + 58.5f) / 2f, half.width, 0.001f)
+        listOf(rest, half, lifted).forEach { frame ->
+            assertEquals(40f, frame.center.x, 0.001f)
+            assertEquals(14f, frame.center.y, 0.001f)
+        }
+        assertEquals(Lens.width.value, lifted.width, 0.001f)
+        assertEquals(Lens.height.value, lifted.height, 0.001f)
+        assertEquals((Thumb.width.value + Lens.width.value) / 2f, half.width, 0.001f)
         assertEquals(1f, thumb.thumbOpacity(0f), 0f)
         assertEquals(0f, thumb.thumbOpacity(GlassLensThumb.ThumbGone), 0f)
         assertEquals(GlassLensThumb.LensFrost, thumb.material(GlassLensThumb.FrostClearStart).thinFrost.sharp)
@@ -216,11 +218,13 @@ class QuvenGlassSwitchTest {
     }
 
     @Test
-    fun theLens_spreads_showingAtItsRimWhatLiesBeyondIt() {
-        val lens = GlassLensThumb.LensMaterial.lens
+    fun everyHeldLens_foldsAsDeepAtItsRim_andASlidersAloneGathersNothing() {
+        val (switch, slider) = listOf(GlassLensThumb.Switch, GlassLensThumb.Slider).map { it.glass.lens }
 
-        assertEquals(0.55f * 38f, lens.outreach(38f), 0.001f)
-        assertEquals(0f, QuvenGlassStyle.Standard.lens.outreach(38f), 0f)
+        assertEquals(slider.bevel, switch.bevel)
+        assertEquals(6.2.dp, switch.spread)
+        assertEquals(0.dp, slider.spread)
+        assertEquals(0f, switch.outreach(38f), 0f)
     }
 
     @Composable
@@ -260,6 +264,6 @@ class QuvenGlassSwitchTest {
         const val FadingMillis = 64L
         const val FadedMillis = 800L
         val Thumb = DpSize(37.dp, 24.dp)
-        val Lens = GlassLensThumb.Control.lens
+        val Lens = GlassLensThumb.Switch.lens
     }
 }

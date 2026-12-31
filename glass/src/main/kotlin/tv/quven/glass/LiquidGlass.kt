@@ -2,13 +2,9 @@ package tv.quven.glass
 
 import android.view.View
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -18,23 +14,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.input.pointer.PointerEvent
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import kotlin.math.abs
@@ -82,6 +71,8 @@ public fun Modifier.quvenLiquidGlass(
  * @param appearance The appearance the glass reports to its content, or `null` for none.
  * @param adapts Whether thin glass turns light over a bright backdrop; `false` for glass that is never thin for long.
  * @param glow Reads how brightly the surface lights under the finger, or `null` to light it as far as it is lifted.
+ * @param finger The light of a finger the surface's parent follows with [lightsUnderFinger], where something over the surface takes the touch,
+ * or `null` for a surface that follows its own.
  * @return The decorated modifier.
  */
 internal fun Modifier.liquidGlass(
@@ -95,11 +86,12 @@ internal fun Modifier.liquidGlass(
     appearance: QuvenGlassAppearance? = null,
     adapts: Boolean = true,
     glow: GlassLiftSource? = null,
+    finger: FingerLight? = null,
 ): Modifier =
     if (backdrop == null || !QuvenGlass.isLiquidSupported) {
         quvenGlassTrack(style, shape)
     } else {
-        this then LiquidGlassElement(backdrop, style, shape, interactionSource, reduceMotion, lift, pill, appearance, adapts, glow)
+        this then LiquidGlassElement(backdrop, style, shape, interactionSource, reduceMotion, lift, pill, appearance, adapts, glow, finger)
     }
 
 /** Reads how far a surface is lifted, from 0 to 1. */
@@ -125,7 +117,21 @@ internal fun interface GlassPillSource {
     fun pill(size: Size): GlassPill?
 }
 
-/** Places a [LiquidGlassNode] drawing a surface of Liquid Glass with the given look and reporting its appearance. */
+/**
+ * What a surface of Liquid Glass is drawn with, which its [LiquidGlassNode] reads.
+ *
+ * @property backdrop The backdrop to stand over.
+ * @property style The material.
+ * @property shape The glass's shape.
+ * @property interactionSource The source of the presses that swell the glass, or `null` for none.
+ * @property reduceMotion Whether motion is reduced.
+ * @property lift Reads how far the surface is lifted beyond its own presses, or `null` for never.
+ * @property pill Reads the pill inside the surface, or `null` for none.
+ * @property appearance The appearance the glass reports to its content, or `null` for none.
+ * @property adapts Whether thin glass turns light over a bright backdrop.
+ * @property glow Reads how brightly the surface lights under the finger, or `null` to light it as far as it is lifted.
+ * @property finger The light of a finger followed outside the surface, or `null` for a surface that follows its own.
+ */
 internal data class LiquidGlassElement(
     val backdrop: QuvenGlassBackdrop,
     val style: QuvenGlassStyle,
@@ -137,15 +143,15 @@ internal data class LiquidGlassElement(
     val appearance: QuvenGlassAppearance?,
     val adapts: Boolean,
     val glow: GlassLiftSource?,
+    val finger: FingerLight?,
 ) : ModifierNodeElement<LiquidGlassNode>() {
 
     @RequiresApi(33)
-    override fun create(): LiquidGlassNode =
-        LiquidGlassNode(backdrop, style, shape, interactionSource, reduceMotion, lift, pill, appearance, adapts, glow)
+    override fun create(): LiquidGlassNode = LiquidGlassNode(this)
 
     @RequiresApi(33)
     override fun update(node: LiquidGlassNode) {
-        node.update(backdrop, style, shape, interactionSource, reduceMotion, lift, pill, appearance, adapts, glow)
+        node.update(this)
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -158,35 +164,13 @@ internal data class LiquidGlassElement(
 /**
  * Draws one Liquid Glass surface, or hands it to the [QuvenGlassContainer] it stands in.
  *
- * @param backdrop The backdrop to stand over.
- * @param style The material.
- * @param shape The glass's shape.
- * @param interactionSource The source of the presses that swell the glass, or `null` for none.
- * @param reduceMotion Whether motion is reduced.
- * @param liftSource Reads how far the surface is lifted beyond its own presses, or `null` for never.
- * @param pillSource Reads the pill inside the surface, or `null` for none.
- * @param appearance The appearance the glass reports to its content, or `null` for none.
- * @param adapts Whether thin glass turns light over a bright backdrop.
- * @param glowSource Reads how brightly the surface lights under the finger, or `null` to light it as far as it is lifted.
+ * @param given What the surface is drawn with.
  */
 @RequiresApi(33)
-internal class LiquidGlassNode(
-    private var backdrop: QuvenGlassBackdrop,
-    private var style: QuvenGlassStyle,
-    private var shape: Shape,
-    private var interactionSource: InteractionSource?,
-    private var reduceMotion: Boolean,
-    private var liftSource: GlassLiftSource?,
-    private var pillSource: GlassPillSource?,
-    private var appearance: QuvenGlassAppearance?,
-    private var adapts: Boolean,
-    private var glowSource: GlassLiftSource?,
-) : GlassPaintingNode(), CompositionLocalConsumerModifierNode {
+internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPaintingNode(), CompositionLocalConsumerModifierNode {
 
     private val press = GlassPress()
-    private val touchGlow = Animatable(0f)
-    private var touchAt by mutableStateOf(Offset.Zero)
-    private var touches: Job? = null
+    private val ownLight = FingerLight()
     private var finger: FingerNode? = null
     private var fingerWatch: Job? = null
     private var watchedBackdrop: QuvenGlassBackdrop? = null
@@ -200,51 +184,22 @@ internal class LiquidGlassNode(
     private var probe: GlassBrightnessProbe? = null
     private var container: GlassContainerState? = null
 
+    private val style: QuvenGlassStyle get() = given.style
+    private val backdrop: QuvenGlassBackdrop get() = given.backdrop
+    private val fingerLight: FingerLight get() = given.finger ?: ownLight
+
     /**
-     * Applies the arguments of a recomposed modifier.
+     * Draws the surface with what a recomposed modifier gives.
      *
-     * @param backdrop The backdrop to stand over.
-     * @param style The material.
-     * @param shape The glass's shape.
-     * @param interactionSource The source of the presses that swell the glass, or `null` for none.
-     * @param reduceMotion Whether motion is reduced.
-     * @param liftSource Reads how far the surface is lifted beyond its own presses, or `null` for never.
-     * @param pillSource Reads the pill inside the surface, or `null` for none.
-     * @param appearance The appearance the glass reports to its content, or `null` for none.
-     * @param adapts Whether thin glass turns light over a bright backdrop.
-     * @param glowSource Reads how brightly the surface lights under the finger, or `null` to light it as far as it is
-     * lifted.
+     * @param given What the surface is drawn with.
      */
-    fun update(
-        backdrop: QuvenGlassBackdrop,
-        style: QuvenGlassStyle,
-        shape: Shape,
-        interactionSource: InteractionSource?,
-        reduceMotion: Boolean,
-        liftSource: GlassLiftSource?,
-        pillSource: GlassPillSource?,
-        appearance: QuvenGlassAppearance?,
-        adapts: Boolean,
-        glowSource: GlassLiftSource?,
-    ) {
-        if (this.backdrop !== backdrop) {
-            unregister()
-            this.backdrop = backdrop
-            register()
-        }
-        this.style = style
-        this.shape = shape
-        this.reduceMotion = reduceMotion
-        this.liftSource = liftSource
-        this.pillSource = pillSource
-        this.glowSource = glowSource
-        this.appearance = appearance
-        this.adapts = adapts
+    fun update(given: LiquidGlassElement) {
+        val before = this.given
+        if (before.backdrop !== given.backdrop) unregister()
+        this.given = given
+        if (before.backdrop !== given.backdrop) register()
         follow()
-        if (this.interactionSource != interactionSource) {
-            this.interactionSource = interactionSource
-            followPresses()
-        }
+        if (before.interactionSource != given.interactionSource || before.finger !== given.finger) followPresses()
         followFinger()
         invalidateGlass()
     }
@@ -260,21 +215,21 @@ internal class LiquidGlassNode(
     // Glass holding controls takes the pointer, keeping the press for them; interactive glass holding none is no target,
     // as plain glass, and follows the finger its backdrop's source sees, so the press still reaches what lies beneath.
     private fun followFinger() {
-        val holds = style.followsFinger && !style.touchPassesThrough
+        val holds = style.followsFinger && !style.touchPassesThrough && given.finger == null
         val held = finger
         if (holds && held == null) {
-            finger = delegate(FingerNode(::onFinger, onCancel = { light(on = false) }))
+            finger = delegate(FingerNode(fingerLight))
         } else if (!holds && held != null) {
             undelegate(held)
             finger = null
-            light(on = false)
+            fingerLight.fade()
         }
         val watches = style.followsFinger && style.touchPassesThrough && isAttached
         if (fingerWatch != null && (!watches || watchedBackdrop !== backdrop)) {
             fingerWatch?.cancel()
             fingerWatch = null
             watchedBackdrop = null
-            light(on = false)
+            fingerLight.fade()
         }
         if (watches && fingerWatch == null) {
             watchedBackdrop = backdrop
@@ -284,47 +239,17 @@ internal class LiquidGlassNode(
 
     // Lights where the finger the source sees falls within this surface, and lets the light die once it lifts or leaves.
     private suspend fun watchBackdropFinger(watched: QuvenGlassBackdrop) {
-        var lit = false
         snapshotFlow { watched.finger }.collect { at ->
             val own = coordinates?.takeIf { it.isAttached }
             val local = if (at != null && own != null) at - own.positionInRoot() else null
-            val inside = local != null && own != null && Rect(Offset.Zero, own.size.toSize()).contains(local)
-            if (inside && local != null) {
-                touchAt = local
-                if (!lit) light(on = true)
-            } else if (lit) {
-                light(on = false)
-            }
-            lit = inside
-        }
-    }
-
-    private fun onFinger(change: PointerInputChange) {
-        when {
-            change.changedToDownIgnoreConsumed() -> {
-                touchAt = change.position
-                light(on = true)
-            }
-            change.changedToUpIgnoreConsumed() -> light(on = false)
-            change.pressed -> touchAt = change.position
-        }
-    }
-
-    // The light gathers at once under the finger and dies away once it lifts, as on Apple's interactive glass; a tap
-    // lifting before it has gathered still lights it whole first.
-    private fun light(on: Boolean) {
-        val gathering = !on && touchGlow.targetValue == 1f && touchGlow.value < 1f
-        touches?.cancel()
-        touches = coroutineScope.launch {
-            if (gathering) touchGlow.animateTo(1f, TouchLightRise)
-            touchGlow.animateTo(if (on) 1f else 0f, if (on) TouchLightRise else TouchLightFade)
+            if (local != null && own != null && Rect(Offset.Zero, own.size.toSize()).contains(local)) fingerLight.gather(local) else fingerLight.fade()
         }
     }
 
     override fun onDetach() {
         unregister()
         press.stop()
-        touches?.cancel()
+        fingerLight.stop()
         fingerWatch?.cancel()
         fingerWatch = null
         watchedBackdrop = null
@@ -359,28 +284,35 @@ internal class LiquidGlassNode(
     private fun surface(size: Size, offset: Offset): GlassSurface? {
         // An empty surface would still join its neighbours at the point it stands on.
         if (size.minDimension <= 0f) return null
-        val form = GlassForm.of(shape, size, requireLayoutDirection(), requireDensity()) ?: return null
+        val form = GlassForm.of(given.shape, size, requireLayoutDirection(), requireDensity()) ?: return null
         // A press springing back passes below rest, so the surface shrinks a little before it settles; its light holds
         // at 0.
-        val springing = liftSource?.lift()?.takeIf { abs(it) > abs(press.value) } ?: press.value
+        val springing = given.lift?.lift()?.takeIf { abs(it) > abs(press.value) } ?: press.value
         val lift = springing.coerceAtLeast(0f)
         val swell = springing * style.pressGrowth * min(size.width, size.height) / 2f
         val grown = pressScale(springing, with(requireDensity()) { style.pressExpansion.toPx() }, max(size.width, size.height))
-        val pill = pillSource?.pill(size)?.translate(offset)
+        val pill = given.pill?.pill(size)?.translate(offset)
         val answered = isAnsweredByAPanel()
-        val glow = if (answered) 0f else glowSource?.lift() ?: lift
-        val touch = touchGlow.value.takeIf { it > 0f && style.followsFinger && !answered }?.let { amount ->
-            TouchLight(touchAt + offset, with(requireDensity()) { style.touchLightSpread.toPx() }, amount)
-        } ?: TouchLight.None
-        val live = interactionSource != null || liftSource != null || glowSource != null || pillSource != null || style.followsFinger || form.wedge != 0f
-        return GlassSurface(form.inflate(swell).scaled(grown).translate(offset), lift, pill, shownAppearance().lightness, glow, style.pressWhite, touch, live)
+        val glow = if (answered) 0f else given.glow?.lift() ?: lift
+        val touch = if (style.followsFinger && !answered) fingerLight.over(offset, style, size, requireDensity()) else TouchLight.None
+        val live = given.interactionSource != null || given.lift != null || given.glow != null || given.pill != null || style.followsFinger || form.wedge != 0f
+        return GlassSurface(
+            form.inflate(swell).scaled(grown).translate(offset),
+            glow,
+            pill,
+            shownAppearance().lightness,
+            style.pressWhite,
+            touch,
+            live,
+            restSide = form.rect.minDimension,
+        )
     }
 
-    private fun shownAppearance(): QuvenGlassAppearance = appearance ?: ownAppearance
+    private fun shownAppearance(): QuvenGlassAppearance = given.appearance ?: ownAppearance
 
     // Glass reads the backdrop while it may turn light over it.
     private fun follow() {
-        val wanted = adapts && style.adaptation != null
+        val wanted = given.adapts && style.adaptation != null
         if (wanted == following) return
         following = wanted
         if (wanted) tracker.start(coroutineScope, ::shownAppearance) { style.adaptation } else tracker.stop()
@@ -391,7 +323,7 @@ internal class LiquidGlassNode(
     // Only thin glass turns light.
     private fun canTurn(): Boolean {
         val own = coordinates?.takeIf { it.isAttached } ?: return false
-        return adapts && style.adaptation != null && own.size.toSize().minDimension < with(requireDensity()) { style.thickSize.toPx() }
+        return given.adapts && style.adaptation != null && own.size.toSize().minDimension < with(requireDensity()) { style.thickSize.toPx() }
     }
 
     // The backdrop's brightness is read under the surface and AdaptationReach around it, as far as the backdrop goes: a
@@ -424,33 +356,11 @@ internal class LiquidGlassNode(
     }
 
     private fun followPresses() {
-        if (isAttached) press.follow(coroutineScope, interactionSource) { held -> PressSprings(style.slideSpring()).spec(held, reduceMotion) }
+        if (!isAttached) return
+        press.follow(coroutineScope, given.interactionSource) { held -> PressSprings(style.slideSpring()).spec(held, given.reduceMotion) }
+        fingerLight.follow(coroutineScope, given.interactionSource)
     }
 }
 
 // Measured on an iPad: glass turns light on the brightness of the backdrop this far around its surface as well as under it.
 private val AdaptationReach = 40.dp
-
-// Measured on Apple's interactive glass on an iPhone.
-private val TouchLightRise = tween<Float>(80)
-private val TouchLightFade = tween<Float>(450, easing = FastOutSlowInEasing)
-
-/**
- * Follows the first finger on a glass surface without consuming it, for the light that gathers under it.
- *
- * @param onChange Invoked with the finger's change in the initial pass of every pointer event.
- * @param onCancel Invoked when the pointer input is cancelled.
- */
-private class FingerNode(
-    private val onChange: (PointerInputChange) -> Unit,
-    private val onCancel: () -> Unit,
-) : Modifier.Node(), PointerInputModifierNode {
-
-    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
-        if (pass != PointerEventPass.Initial) return
-        pointerEvent.changes.firstOrNull()?.let(onChange)
-    }
-
-    override fun onCancelPointerInput() = onCancel()
-
-}

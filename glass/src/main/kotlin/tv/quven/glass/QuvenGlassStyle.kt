@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
  * @property lens The lens the glass makes of its edge, which bends the backdrop towards the rim.
  * @property dispersion The share of the bend by which red and blue part along the edge, from 0, as Apple's glass since iOS 27,
  * to 1.
+ * @property rimShade How much light the rim of a lens takes at most, from 0 to 1, in the soft shade of its outline: under its upper edge inside the
+ * lens and under its foot on the page.
  * @property specular The strength of the light caught by the rim, 1 for regular glass: it brightens the rim where it faces the
  * light or turns its back on it, and draws a dark line outside it at the sides.
  * @property lightAngle The direction the rim's light comes from, in degrees clockwise from the top.
@@ -75,6 +77,7 @@ import androidx.compose.ui.unit.dp
  * white over bright content; 0 leaves it to [pressGlow].
  * @property pressWhite The share of white a pressed surface turns towards at least, whatever lies under it, from 0 to 1, as
  * the items of Apple's tab bar light under the finger even over black; 0 leaves it to [pressLighten].
+ * @property pressLight How much light a pressed surface adds everywhere, from 0 to 1, whatever gathers about the finger.
  * @property pressSaturation How saturated a pressed surface shows its backdrop as [pressGlow] lights it: 1 keeps its
  * colours, more deepens them, as Apple's glass buttons deepen what lies under them while they light.
  * @property pressZoom How much further from its centre a pressed surface reads its backdrop, as Apple's glass buttons
@@ -176,6 +179,8 @@ public data class QuvenGlassStyle(
     val platterMist: Dp = 0.dp,
     val blursWithin: Boolean = false,
     val rim: QuvenGlassRim = QuvenGlassRim.Frosted,
+    val rimShade: Float = 0f,
+    val pressLight: Float = 0.05f,
 ) {
 
     /**
@@ -286,15 +291,7 @@ public data class QuvenGlassStyle(
                 pressTintGlow = ButtonTintGlow,
             )
         } else {
-            copy(
-                pressGlow = ButtonPressGlow,
-                pressSaturation = ButtonPressSaturation,
-                pressZoom = ButtonPressZoom,
-                pressBlur = ButtonPressBlur,
-                pressBrighten = ButtonPressBrighten,
-                pressGrowth = 0f,
-                pressExpansion = ButtonPressExpansion,
-            )
+            litByTouch().copy(pressGrowth = 0f, pressExpansion = ButtonPressExpansion)
         }
 
     /**
@@ -332,12 +329,10 @@ public data class QuvenGlassStyle(
      *
      * @return The interactive material.
      */
-    public fun interactive(): QuvenGlassStyle = copy(
-        touchGlow = InteractiveTouchGlow,
-        touchSaturation = InteractiveTouchSaturation,
-        touchLightSpread = InteractiveTouchSpread,
-        touchPassesThrough = true,
-    )
+    public fun interactive(): QuvenGlassStyle = litByTouch().copy(touchPassesThrough = true)
+
+    private fun litByTouch(): QuvenGlassStyle =
+        copy(touchGlow = TouchGlow, touchSaturation = TouchSaturation, touchLight = TouchLightAdded, touchLightSpread = TouchSpread, pressLight = 0f)
 
     /**
      * Returns this material as a group of toolbar buttons draws it: it grows under the finger as a glass button does and
@@ -345,8 +340,7 @@ public data class QuvenGlassStyle(
      *
      * @return The group's material.
      */
-    internal fun forToolbarItems(): QuvenGlassStyle =
-        forButtons().copy(pressGlow = 0f, pressWhite = ToolbarPressWhite, touchLight = ToolbarTouchLight, touchLightSpread = ToolbarTouchSpread)
+    internal fun forToolbarItems(): QuvenGlassStyle = forButtons().copy(touchLightSpread = ToolbarTouchSpread)
 
     /**
      * Returns this material as a pressable item of a tab bar draws it, such as its Search circle: it grows under the finger
@@ -354,7 +348,7 @@ public data class QuvenGlassStyle(
      *
      * @return The item's material.
      */
-    internal fun forBarItems(): QuvenGlassStyle = copy(pressWhite = BarItemPressWhite, pressGrowth = 0f, pressExpansion = BarItemPressExpansion)
+    internal fun forBarItems(): QuvenGlassStyle = copy(pressLight = 0f, pressWhite = BarItemPressWhite, pressGrowth = 0f, pressExpansion = BarItemPressExpansion)
 
     /**
      * Returns this material as a tab bar's track of options draws it: the whole track grows under the finger and lights
@@ -362,15 +356,7 @@ public data class QuvenGlassStyle(
      *
      * @return The track's material.
      */
-    internal fun forTracks(): QuvenGlassStyle = copy(
-        pressGrowth = 0f,
-        pressExpansion = TrackPressExpansion,
-        touchLight = TrackTouchLight,
-        touchLightSpread = TrackTouchSpread,
-        platter = tabPlatter,
-        platterTone = tabTone,
-        platterMist = tabMist,
-    )
+    internal fun forTracks(): QuvenGlassStyle = forTabBarContainers().litByTouch().copy(pressGrowth = 0f, pressExpansion = TrackPressExpansion)
 
     /**
      * Returns this material as a container holding a tab bar draws it. One program draws every surface of a container, so
@@ -417,28 +403,18 @@ public data class QuvenGlassStyle(
         ).withTone(QuvenGlassTone.Clear)
 
         private const val BarItemPressWhite = 0.41f
-        // Measured on an iPad's interactive glass: its colours 1.45 times as bright and 1.2 times as saturated under the
-        // finger, falling as a Gaussian of 90 pt.
-        private const val InteractiveTouchGlow = 1.45f
-        private const val InteractiveTouchSaturation = 1.2f
-        private val InteractiveTouchSpread = 90.dp
-        private const val ToolbarTouchLight = 0.5f
-        private const val ToolbarPressWhite = 0.11f
-        private val ToolbarTouchSpread = 45.dp
+        // Read on an iPhone with iOS 27, a control held against the same at rest over ten flat colours, within 2 levels of 255: the glass keeps its bend
+        // and its tone, and its own colours light about the finger as a Gaussian.
+        private const val TouchGlow = 2.11f
+        private const val TouchSaturation = 1.664f
+        private const val TouchLightAdded = 0.129f
+        private val TouchSpread = 59.dp
+        private val ToolbarTouchSpread = 43.dp
         private val BarItemPressExpansion = 9.dp
-        // Measured on the system's tab bar on an iPad: the track grows 17.5 pt along its length under the finger, which 16
-        // asked of ours draw with the rim; it lights 35 levels over black there, falling as a Gaussian of about 104 pt.
-        private val TrackPressExpansion = 16.dp
-        private const val TrackTouchLight = 0.137f
-        private val TrackTouchSpread = 104.dp
+        // Measured on the system's tab bar on an iPhone with iOS 27: it grows from 379.3 pt to 393.3 under the finger.
+        private val TrackPressExpansion = 14.dp
         private const val MenuPressGlow = 3.6f
         private const val ButtonTintGlow = 1.15f
-        // Read on an iPhone with iOS 27 over black, greys, red and blue: a light of its own, the same over any of them.
-        private const val ButtonPressGlow = 1.88f
-        private const val ButtonPressSaturation = 1.96f
-        private const val ButtonPressZoom = 1f
-        private val ButtonPressBlur = 8.dp
-        private const val ButtonPressBrighten = 0.373f
         private val ButtonPressExpansion = 16.dp
         private const val MenuRimGlow = 1.7f
 

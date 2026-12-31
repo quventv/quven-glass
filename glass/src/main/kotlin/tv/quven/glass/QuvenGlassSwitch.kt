@@ -128,10 +128,10 @@ internal fun GlassSwitch(
             .dimmedUnless(enabled),
     ) {
         LensTrack(
-            thumb = GlassLensThumb.Control,
+            thumb = GlassLensThumb.Switch,
             lift = { motion.lens.value },
             centre = { size ->
-                val along = (SwitchInset + GlassLensThumb.Control.thumb.width / 2).toPx() + travel * motion.position
+                val along = (SwitchInset + GlassLensThumb.Switch.thumb.width / 2).toPx() + travel * motion.position
                 Offset(if (rtl) size.width - along else along, size.height / 2f)
             },
             liquid = liquid,
@@ -255,5 +255,5 @@ private val SwitchInset: Dp = 2.dp
 
 
 /** How far the thumb travels from one side to the other. */
-private val SwitchTravel: Dp = SwitchSize.width - SwitchInset * 2 - GlassLensThumb.Control.thumb.width
+private val SwitchTravel: Dp = SwitchSize.width - SwitchInset * 2 - GlassLensThumb.Switch.thumb.width
 

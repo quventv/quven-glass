@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -45,8 +44,6 @@ import androidx.compose.ui.util.lerp
  * @property shadow The soft shadow the thumb casts at rest, which fades with it.
  * @property glass The clear glass of the lens once lifted.
  * @property frost How far the lens blurs what it shows while the thumb turns into it.
- * @property underContent Whether the resting thumb lies under the control's content, as an opaque fill must, rather than
- * over it as a see-through one may.
  */
 internal class GlassLensThumb(
     val thumb: DpSize,
@@ -55,7 +52,6 @@ internal class GlassLensThumb(
     val shadow: Shadow = RestingShadow,
     val glass: QuvenGlassStyle = LensMaterial,
     val frost: Dp = LensFrost,
-    val underContent: Boolean = false,
 ) {
 
     /**
@@ -86,6 +82,7 @@ internal class GlassLensThumb(
         return glass.withBlur(lerp(frost, 0.dp, smoothstep(FrostClearStart, 1f, lift))).copy(
             shadow = glass.shadow.copy(alpha = glass.shadow.alpha * shown),
             specular = glass.specular * shown,
+            rimShade = glass.rimShade * shown,
         )
     }
 
@@ -121,39 +118,59 @@ internal class GlassLensThumb(
         /** The share of the lift from which the lens begins to clear. */
         const val FrostClearStart: Float = 0.3f
 
-        /** What the lens makes of the colours under it: a little brighter. */
-        private val LensTone: QuvenGlassTone = QuvenGlassTone(lift = 0f, depth = 0f, gain = 1.09f, saturation = 1.09f)
+        /**
+         * Returns the edge of a held lens, whatever its size: a narrow fold at the rim and, in a lens that gathers what lies about it, a spread
+         * towards its middle, the same in all of them. Fitted at once to where every pixel of four lenses takes its light from on an iPhone
+         * with iOS 27, within 0.1 of a point.
+         *
+         * @param fold How far in the rim shows.
+         * @param gathers Whether the lens gathers what lies about it.
+         * @return The edge.
+         */
+        fun heldEdge(fold: Dp, gathers: Boolean): QuvenGlassLens =
+            QuvenGlassLens(bevel = 6.8.dp, bevelShare = 1f, reach = fold, reachShare = 1f, spread = if (gathers) 6.2.dp else 0.dp, spreadWidth = 30.9.dp)
 
-        /** The clear glass of the lens, read on an iPhone with iOS 27: it spreads, its rim showing what lies beyond it at its own size. */
+        // The lens of a switch or a slider veils what it shows a little.
+        private val ThumbTone = QuvenGlassTone(lift = 0.098f, depth = 0f, gain = 0.9f, saturation = 0.9f)
+
+        /** The clear glass of a held lens, which every control's is made from. */
         val LensMaterial: QuvenGlassStyle = QuvenGlassStyle.Clear.copy(
             backdropScale = 1f,
-            brighten = 0.01f,
-            lens = QuvenGlassLens(bevelShare = 0.5f, reachShare = -0.55f),
-            specular = 1.6f,
-            rim = QuvenGlassRim.White,
-            shadow = Color(0x4D000000),
-            shadowRadius = 9.dp,
-            // However small, the lens floats over its control and casts the whole of its shadow.
-            thinSize = 0.dp,
-            largeFrostSize = 0.dp,
-        ).withTone(LensTone).withFrost(QuvenGlassFrost.None)
+            brighten = 0f,
+            rim = QuvenGlassRim.Frosted.copy(mirrors = 0f, rings = 0.5f),
+            shadow = Color.Transparent,
+            rimShade = 0.05f,
+        ).withTone(QuvenGlassTone.None).withFrost(QuvenGlassFrost.None)
 
-        /** Gets the thumb of a switch and of a slider, and the lens it lifts into, as measured on Apple's. */
-        val Control: GlassLensThumb = GlassLensThumb(thumb = DpSize(37.dp, 24.dp), lens = DpSize(58.5.dp, 38.5.dp))
+        private val ThumbSize = DpSize(37.dp, 24.dp)
+        private val ThumbMaterial = LensMaterial.withTone(ThumbTone).copy(rimShade = 0.2f)
+
+        /** Gets the thumb of a slider and the lens it lifts into, which shows its track where it lies. */
+        val Slider: GlassLensThumb =
+            GlassLensThumb(ThumbSize, DpSize(57.6.dp, 37.3.dp), glass = ThumbMaterial.copy(lens = heldEdge(fold = 11.6.dp, gathers = false)))
+
+        /** Gets the thumb of a switch and the lens it lifts into, which gathers its track about it. */
+        val Switch: GlassLensThumb =
+            GlassLensThumb(ThumbSize, DpSize(58.2.dp, 38.5.dp), glass = ThumbMaterial.copy(lens = heldEdge(fold = 16.dp, gathers = true)))
     }
 }
 
 /**
- * Records this node's content into [backdrop], which a lens bends, and draws it with a hole where the lens [frame] reads
- * stands, so the lens alone shows the content there; as the lens fades, the content fades back into the hole.
+ * Records this node's content into [backdrop], which a lens bends, over what [grounds] hold, and draws it with a hole where the lens [frame]
+ * reads stands, so the lens alone shows the content there; as the lens fades, the content fades back into the hole.
  *
- * @param backdrop The backdrop the content records into, see-through so the lens shows what lies under the content.
+ * @param backdrop The backdrop the content records into, see-through so the lens shows what lies under the content where it cannot be recorded.
+ * @param grounds What the content is drawn over, the furthest first.
  * @param opacity Reads how much of the lens shows, from 0 to 1.
  * @param frame Reads the lens's frame in this node's coordinates, or `null` while no lens stands over it.
  * @return The decorated modifier.
  */
-internal fun Modifier.lensSource(backdrop: QuvenGlassBackdrop, opacity: () -> Float = { 1f }, frame: Density.() -> Rect?): Modifier =
-    capsuleHole(opacity, frame).quvenGlassSource(backdrop)
+internal fun Modifier.lensSource(
+    backdrop: QuvenGlassBackdrop,
+    grounds: List<GlassGround> = emptyList(),
+    opacity: () -> Float = { 1f },
+    frame: Density.() -> Rect?,
+): Modifier = capsuleHole(opacity, frame).quvenGlassSource(backdrop, grounds)
 
 /**
  * Draws a lens of [material] over [backdrop], which the content it bends records into through [lensSource].
@@ -166,15 +183,15 @@ internal fun Modifier.lensGlass(backdrop: QuvenGlassBackdrop, material: QuvenGla
     liquidGlass(backdrop, material, CircleShape, adapts = false)
 
 /**
- * Draws a control's track with a [GlassLensThumb] over it: the track records into a backdrop of its own, which the lens
- * bends, and shows through a hole where the lens stands; the thumb blurs away into the lens as it lifts.
+ * Draws a control's track with a [GlassLensThumb] over it: the track records into a backdrop of its own, together with the page it stands on
+ * where the control lies outside the page's source, which the lens bends, and shows through a hole where the lens stands; the thumb blurs
+ * away into the lens as it lifts.
  *
  * @param thumb The thumb's sizes and materials.
  * @param lift Reads how far the thumb has lifted into the lens, from 0 to 1.
  * @param centre Reads the thumb's centre, in pixels, in the parent's coordinates, given the parent's size.
  * @param liquid Whether the lens is drawn: without Liquid Glass the thumb stays its thumb.
- * @param content Lays out what stands on the track under the thumb, such as a control's options, which the lens bends
- * with it.
+ * @param content Lays out what stands over the thumb and its lens, such as a control's options, which the lens leaves as they are.
  * @param track Draws the track over the parent's bounds.
  */
 @Composable
@@ -188,25 +205,22 @@ internal fun BoxScope.LensTrack(
 ) {
     val density = LocalDensity.current
     val backdrop = remember { QuvenGlassBackdrop(seeThrough = true) }
+    val grounds = rememberGrounds(LocalQuvenGlassBackdrop.current)
     var size by remember { mutableStateOf(IntSize.Zero) }
     val frame: () -> Rect = { thumb.frame(density, density.centre(size), lift()) }
     Box(
         Modifier
             .matchParentSize()
             .onSizeChanged { size = it }
-            .then(if (liquid) Modifier.lensSource(backdrop) { frame().takeIf { lift() > 0f } } else Modifier)
-            .drawBehind(track)
-            .then(if (thumb.underContent) Modifier.drawBehind { drawRestingThumb(thumb, frame(), if (liquid) thumb.thumbOpacity(lift()) else 1f) } else Modifier),
-        content = content,
+            .then(if (liquid) Modifier.lensSource(backdrop, grounds) { frame().takeIf { lift() > 0f } } else Modifier)
+            .drawBehind(track),
     )
     LensThumb(thumb, backdrop, lift, frame, liquid)
+    Box(Modifier.matchParentSize(), content = content)
 }
 
-private fun DrawScope.drawRestingThumb(thumb: GlassLensThumb, frame: Rect, opacity: Float) =
-    drawRoundRect(thumb.colour, frame.topLeft, frame.size, CornerRadius(frame.height / 2f), alpha = opacity)
-
 /**
- * Draws a [GlassLensThumb] at the frame [frame] reads, over [backdrop], which records the track alone.
+ * Draws a [GlassLensThumb] at the frame [frame] reads, over [backdrop], which records the track.
  *
  * @param thumb The thumb's sizes and materials.
  * @param backdrop The backdrop the track records into.
@@ -231,16 +245,14 @@ private fun BoxScope.LensThumb(
             .testTag(LensThumbTag)
             .then(glass),
     ) {
-        if (!thumb.underContent) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = if (liquid) thumb.thumbOpacity(lift()) else 1f }
-                    .blur(if (liquid) thumb.thumbBlur(shown) else 0.dp, BlurredEdgeTreatment.Unbounded)
-                    .dropShadow(CircleShape, thumb.shadow)
-                    .background(thumb.colour, CircleShape),
-            )
-        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = if (liquid) thumb.thumbOpacity(lift()) else 1f }
+                .blur(if (liquid) thumb.thumbBlur(shown) else 0.dp, BlurredEdgeTreatment.Unbounded)
+                .dropShadow(CircleShape, thumb.shadow)
+                .background(thumb.colour, CircleShape),
+        )
     }
 }
 

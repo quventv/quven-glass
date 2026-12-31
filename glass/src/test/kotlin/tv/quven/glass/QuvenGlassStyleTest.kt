@@ -25,7 +25,7 @@ class QuvenGlassStyleTest {
         assertEquals(QuvenGlassRim.Frosted, QuvenGlassStyle.Standard.rim)
         assertEquals(QuvenGlassRim.Frosted, QuvenGlassStyle.Standard.tinted(Color.Red).rim)
         assertEquals(QuvenGlassRim.Clear, QuvenGlassStyle.Clear.rim)
-        assertEquals(QuvenGlassRim.White, GlassLensThumb.LensMaterial.rim)
+        assertEquals("a lens has the light of any rim and mirrors nothing", QuvenGlassRim.Frosted.copy(mirrors = 0f, rings = 0.5f), GlassLensThumb.LensMaterial.rim)
     }
 
     @Test
@@ -125,14 +125,19 @@ class QuvenGlassStyleTest {
         val track = QuvenGlassStyle.Standard.forTracks()
 
         assertEquals(0f, track.pressGrowth, 0f)
-        assertEquals(16.dp, track.pressExpansion)
-        assertEquals(0.137f, track.touchLight, 0f)
-        assertEquals(104.dp, track.touchLightSpread)
+        assertEquals(14.dp, track.pressExpansion)
+        assertEquals(QuvenGlassStyle.Standard.forButtons().touchGlow, track.touchGlow, 0f)
         assertEquals(QuvenGlassStyle.Standard.tabTone, track.platterTone)
         assertTrue(track.platterTone.gain < 1f && track.platterTone.saturation > 1f)
         assertEquals(0f, track.platter.red, 0f)
         assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTracks().platter)
         assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTabBarContainers().platter)
+    }
+
+    @Test
+    fun glassThatLightsAboutTheFinger_hasNoOtherLightUnderAPress() {
+        assertEquals(0.05f, QuvenGlassStyle.Standard.pressLight, 0f)
+        with(QuvenGlassStyle.Standard) { listOf(forButtons(), forTracks(), forToolbarItems(), interactive()) }.forEach { assertEquals(0f, it.pressLight, 0f) }
     }
 
     @Test

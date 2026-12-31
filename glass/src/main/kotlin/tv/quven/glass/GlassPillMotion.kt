@@ -153,6 +153,7 @@ internal fun pillLens(width: Float, restWidth: Float, press: Float): Float {
  * @property bottom The foot of the pill as drawn.
  * @property restWidth The pill's width at rest.
  * @property restHeight The pill's height at rest, the height of an option.
+ * @property density The pixels of a dp at that frame.
  */
 internal data class PillFrame(
     val left: Float,
@@ -161,6 +162,7 @@ internal data class PillFrame(
     val bottom: Float,
     val restWidth: Float,
     val restHeight: Float,
+    val density: Float = 1f,
 ) {
 
     /** Gets the rectangle the pill is drawn in. */
@@ -216,7 +218,7 @@ internal class GlassPillMotion {
         val restHeight = optionSize.height.toPx()
         val drawn = restHeight * pillSquash(right - left, restWidth)
         val top = (restHeight - drawn) / 2f
-        PillFrame(left, right, top, top + drawn, restWidth, restHeight)
+        PillFrame(left, right, top, top + drawn, restWidth, restHeight, this.density)
     }
 
     /**

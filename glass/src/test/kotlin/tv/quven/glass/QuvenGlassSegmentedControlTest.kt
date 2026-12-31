@@ -22,8 +22,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,11 +62,11 @@ class QuvenGlassSegmentedControlTest {
     }
 
     @Test
-    fun thePill_liftsIntoALens18WiderAnd12Taller_showingTheOptionsAtTheirOwnSize() {
+    fun thePill_liftsIntoALensWiderAndTaller_showingTheOptionsAtTheirOwnSize() {
         val thumb = segmentThumb(DpSize(98.dp, 28.dp))
 
         assertEquals(DpSize(98.dp, 28.dp), thumb.thumb)
-        assertEquals(DpSize(116.dp, 40.dp), thumb.lens)
+        assertEquals(DpSize(122.dp, 44.dp), thumb.lens)
         assertEquals(1f, thumb.glass.zoom, 0f)
     }
 
@@ -79,8 +77,6 @@ class QuvenGlassSegmentedControlTest {
         val asked = segmentThumb(DpSize(98.dp, 28.dp), accent)
 
         assertEquals(accent, asked.colour)
-        assertTrue(asked.underContent)
-        assertFalse(segmentThumb(DpSize(98.dp, 28.dp)).underContent)
         assertEquals(segmentThumb(DpSize(98.dp, 28.dp)).lens, asked.lens)
     }
 

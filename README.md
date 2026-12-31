@@ -19,7 +19,7 @@ Liquid Glass opacity, and its motion and controls on an iPad and an iPhone.
 At the left an iPhone Air with iOS 27, at the right this library on a Moto g73. Both draw the same controls at the same places over the
 same picture. The figure is the share of a control's pixels that match the iPhone's: a pixel matches
 when a colour within a CIEDE2000 difference of 5 lies at the same place or up to two pixels, two thirds of a point, away.
-[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 130 controls and open states the lowest scores 96.1%, and the average is 98.7%.
+[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 138 controls, open and held states 135 score at least 96%. The lowest is at 91.2% and the average at 98.6%.
 
 **Glass from 28 to 170 dp**, 98.0% to 100.0%
 
@@ -36,6 +36,10 @@ when a colour within a CIEDE2000 difference of 5 lies at the same place or up to
 **Tab bar**, 98.4%
 
 <img src="docs/assets/gallery/tab-bar.webp" alt="The tab bar over a checkerboard on both phones" width="100%">
+
+**Tab bar under a finger**, 91.2% to 95.4%
+
+<img src="docs/assets/gallery/tab-bar-held.webp" alt="The tab bar with a finger on an entry and its lens over it, on both phones" width="100%">
 
 **Menu**, 96.9%
 
@@ -92,7 +96,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.8")
+implementation("tv.quven.glass:glass:4.1.9")
 ```
 
 To commit the artefact to your app instead, publish with

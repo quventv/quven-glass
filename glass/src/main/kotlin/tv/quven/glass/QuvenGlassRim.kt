@@ -11,6 +11,9 @@ import androidx.compose.runtime.Immutable
  * @property vivid How far the light takes the colours it shows, 0 being white light.
  * @property spares How far the light holds back where the glass is bright already, from 0 to 1.
  * @property bites How much more of a bright page the dark line takes.
+ * @property evens How far the light keeps one strength whatever it shows, from 0, brighter where the glass is, to 1, only its hue following;
+ * as far as it mirrors unless asked otherwise.
+ * @property rings How much of the dark line goes on where the edge faces the light, from 0, none, to 1, a line as dark all round.
  */
 @Immutable
 public data class QuvenGlassRim(
@@ -18,6 +21,8 @@ public data class QuvenGlassRim(
     val vivid: Float,
     val spares: Float,
     val bites: Float,
+    val evens: Float = mirrors,
+    val rings: Float = 0f,
 ) {
     public companion object {
         /** Gets the rim of frosted glass, which mirrors what lies 4 to 17 dp outside it, measured on an iPhone with iOS 27. */
@@ -26,7 +31,7 @@ public data class QuvenGlassRim(
         /** Gets the rim of clear glass, which heightens what the glass bends, measured on an iPhone with iOS 27. */
         public val Clear: QuvenGlassRim = QuvenGlassRim(mirrors = 0f, vivid = 1.36f, spares = 1f, bites = 0f)
 
-        /** Gets a rim of white light, as on the lens of a control's thumb. */
+        /** Gets a rim of white light. */
         public val White: QuvenGlassRim = QuvenGlassRim(mirrors = 0f, vivid = 0f, spares = 0f, bites = 0f)
     }
 }

@@ -3,10 +3,10 @@ package tv.quven.glass
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.sqrt
 
 /** Holds the constants the program is given to what an iPhone with iOS 27 shows, in points and in levels of 255. */
 class GlassConstantsTest {
@@ -93,6 +93,16 @@ class GlassConstantsTest {
 
     private fun greyThrough(glass: GlassConstants, grey: Float): Float =
         listOf(glass.picture, glass.aura).sumOf { copy -> (grey * (copy.own - copy.loss * grey + glass.shared * grey + copy.light)).toDouble() }.toFloat() + glass.lift
+
+    @Test
+    fun glassGrownByAPress_keepsTheEdgeOfItsSizeAtRest() {
+        val rest = GlassForm(Rect(0f, 0f, 50f, 50f), 25f, 25f, 25f, 25f)
+        val grown = GlassSurface(rest.scaled(1.3f), glow = 1f, pill = null, restSide = rest.rect.minDimension)
+
+        assertEquals(65f, grown.form.rect.minDimension, 0.001f)
+        assertEquals(50f, grown.restSide, 0f)
+        assertEquals(50f, GlassSurface(rest, glow = 0f, pill = null).restSide, 0f)
+    }
 
     private fun surface(live: Boolean) = GlassSurface(GlassForm(Rect(0f, 0f, 48f, 48f), 24f, 24f, 24f, 24f), 0f, null, live = live)
 

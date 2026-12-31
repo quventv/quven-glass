@@ -1,0 +1,155 @@
+package tv.quven.glass
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * The light that gathers on glass where it is pressed, at once under a finger or in the middle for a key, and dies away once the press ends, as on
+ * Apple's interactive glass.
+ */
+@Stable
+internal class FingerLight {
+
+    private val glow = Animatable(0f)
+    private var at by mutableStateOf(Offset.Zero)
+    private var isLit = false
+    private var scope: CoroutineScope? = null
+    private var presses: Job? = null
+    private var turning: Job? = null
+
+    /**
+     * Follows the presses of [source], replacing any source followed before. A finger is followed closer than its press tells: see
+     * [FingerNode].
+     *
+     * @param scope The scope the light gathers and fades in.
+     * @param source The source of the presses, or `null` to follow none.
+     */
+    fun follow(scope: CoroutineScope, source: InteractionSource?) {
+        this.scope = scope
+        // Glass that left the screen under a finger comes back with no press to end.
+        if (!isLit && glow.value > 0f) turn { glow.animateTo(0f, Fade) }
+        presses?.cancel()
+        presses = source?.let {
+            scope.launch {
+                it.interactions.collect { interaction ->
+                    when (interaction) {
+                        is PressInteraction.Press -> if (!isLit) gather(interaction.pressPosition)
+                        is PressInteraction.Release, is PressInteraction.Cancel -> fade()
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Gathers the light at a point, or carries it there while it is lit.
+     *
+     * @param point Where the glass is pressed, in pixels in its own coordinates.
+     */
+    fun gather(point: Offset) {
+        at = point
+        if (isLit) return
+        isLit = true
+        turn { glow.animateTo(1f, Rise) }
+    }
+
+    /** Lets the light die away; a tap that ends before it has gathered still lights it whole first. */
+    fun fade() {
+        if (!isLit) return
+        isLit = false
+        turn {
+            if (glow.value < 1f) glow.animateTo(1f, Rise)
+            glow.animateTo(0f, Fade)
+        }
+    }
+
+    /** Stops following presses, and forgets the one under way. */
+    fun stop() {
+        isLit = false
+        presses?.cancel()
+        turning?.cancel()
+    }
+
+    /**
+     * Returns the light as a surface draws it.
+     *
+     * @param origin Where the surface stands in what draws it, in pixels.
+     * @param style The surface's material.
+     * @param size The surface's size, in pixels.
+     * @param density The density it is measured in.
+     * @return The light, or none while the glass is not pressed.
+     */
+    fun over(origin: Offset, style: QuvenGlassStyle, size: Size, density: Density): TouchLight = with(density) {
+        if (glow.value <= 0f) return TouchLight.None
+        val area = size.toDpSize()
+        TouchLight(at + origin, style.shineReachOn(area).toPx(), style.shineOn(area) * glow.value)
+    }
+
+    private fun turn(motion: suspend () -> Unit) {
+        turning?.cancel()
+        turning = scope?.launch { motion() }
+    }
+
+    private companion object {
+        // Measured on Apple's interactive glass on an iPhone.
+        val Rise = tween<Float>(80)
+        val Fade = tween<Float>(450, easing = FastOutSlowInEasing)
+    }
+}
+
+/**
+ * Carries [light] under the first finger on this node, without taking the touch.
+ *
+ * @param light The light.
+ * @return The decorated modifier.
+ */
+internal fun Modifier.lightsUnderFinger(light: FingerLight): Modifier = this then FingerElement(light)
+
+private data class FingerElement(val light: FingerLight) : ModifierNodeElement<FingerNode>() {
+    override fun create(): FingerNode = FingerNode(light)
+
+    override fun update(node: FingerNode) {
+        node.light = light
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "lightsUnderFinger"
+    }
+}
+
+/**
+ * Carries a [FingerLight] under the first finger on a glass surface without consuming it.
+ *
+ * @property light The light.
+ */
+internal class FingerNode(var light: FingerLight) : Modifier.Node(), PointerInputModifierNode {
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        if (pass != PointerEventPass.Initial) return
+        val change = pointerEvent.changes.firstOrNull() ?: return
+        if (change.pressed || change.changedToDownIgnoreConsumed()) light.gather(change.position) else light.fade()
+    }
+
+    override fun onCancelPointerInput() = light.fade()
+}

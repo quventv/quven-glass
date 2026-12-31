@@ -134,7 +134,7 @@ internal fun GlassSlider(
             .dimmedUnless(enabled),
     ) {
         LensTrack(
-            thumb = GlassLensThumb.Control,
+            thumb = GlassLensThumb.Slider,
             lift = { motion.lens.value },
             centre = { size -> Offset(sliderThumbCentre(size.width.toFloat(), scale.shareOf(value), rtl), size.height / 2f) },
             liquid = liquid,
@@ -191,7 +191,7 @@ private fun Modifier.sliderDrag(handle: SliderHandle, motion: SliderThumbMotion,
     val scale = handle.scale
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
-        val travel = size.width - GlassLensThumb.Control.thumb.width.toPx()
+        val travel = size.width - GlassLensThumb.Slider.thumb.width.toPx()
         if (abs(down.position.x - sliderThumbCentre(size.width.toFloat(), scale.shareOf(handle.value()), rtl)) > ThumbReach.toPx() / 2f) return@awaitEachGesture
         val carry: (Float) -> Unit = { by -> handle.change(scale.valueAt(motion.dragBy((if (rtl) -by else by) / travel))) }
         motion.hold(scale.shareOf(handle.value()))
@@ -215,7 +215,7 @@ private fun Modifier.sliderDrag(handle: SliderHandle, motion: SliderThumbMotion,
 
 // Where the thumb's middle stands across a slider [width] pixels wide.
 private fun Density.sliderThumbCentre(width: Float, share: Float, rtl: Boolean): Float {
-    val thumb = GlassLensThumb.Control.thumb.width.toPx()
+    val thumb = GlassLensThumb.Slider.thumb.width.toPx()
     val along = thumb / 2f + (width - thumb) * share
     return if (rtl) width - along else along
 }

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -102,11 +103,12 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
     ) {
         val forms = surfaces.map(GlassSurface::form)
         // One blur serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
-        val frost = style.frostFor(forms.maxOf { it.rect.minDimension }, this)
+        val frost = style.frostFor(surfaces.maxOf(GlassSurface::restSide), this)
         val sigma = if (frost.glowsAlone) 0f else frost.sharp.toPx()
-        // A rim that mirrors reads the page outside the glass.
-        val least = if (style.rim.mirrors > 0f) MirrorMargin else LeastMargin
-        val region = glassRegion(forms, if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom) + forms.maxOf { style.lens.outreach(it.rect.minDimension) }, least.toPx()))
+        val least = marginAround(style)
+        val outreach = forms.maxOf { style.lens.outreach(it.rect.minDimension) }
+        val margin = if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom) + outreach, least.toPx())
+        val region = glassRegion(forms, margin)
         val regionOrigin = Offset(region.left.toFloat(), region.top.toFloat())
         val origin = sourceOffset + regionOrigin
         val blurs = blurRadius(sigma) >= MinBlur
@@ -241,6 +243,10 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         return ((shorterSide - thin) / (style.largeFrostSize.toPx() - thin).coerceAtLeast(1f)).coerceIn(0f, 1f)
     }
 
+    // What the glass reads or draws beyond its outline, whatever its size: a rim that mirrors reads the page there, a lens casts its shade on it.
+    private fun marginAround(style: QuvenGlassStyle): Dp =
+        maxOf(LeastMargin, if (style.rim.mirrors > 0f) MirrorMargin else 0.dp, if (style.rimShade > 0f) ShadeReach else 0.dp)
+
     private companion object {
         // The shape under the glass is all but transparent: only its shadow layer shows.
         const val ShadowFill = 0x01000000
@@ -251,6 +257,9 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         const val ThinShadow = 0.12f
         const val ThinShadowRadius = 0.37f
         val LeastMargin = 4.dp
+
+        // How far below a lens the shade of its rim is still seen.
+        val ShadeReach = 17.dp
         val MirrorMargin = 15.dp
         const val FineSigma = 4f
 

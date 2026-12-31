@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,12 +42,8 @@ class QuvenGlassToolbarGroupTest {
     fun toolbarItems_growAsGlassButtons_andLightAroundTheFinger_evenOverBlack() {
         val material = QuvenGlassStyle.Standard.forToolbarItems()
 
-        assertEquals(16.dp, material.pressExpansion)
-        assertEquals(0f, material.pressGlow)
-        assertEquals(0f, material.pressLighten)
-        assertEquals(0.5f, material.touchLight, 0.001f)
-        assertEquals(0.11f, material.pressWhite, 0.001f)
-        assertEquals(45.dp, material.touchLightSpread)
+        assertEquals(QuvenGlassStyle.Standard.forButtons().copy(touchLightSpread = 43.dp), material)
+        assertTrue(material.touchLight > 0f)
     }
 
     @Test

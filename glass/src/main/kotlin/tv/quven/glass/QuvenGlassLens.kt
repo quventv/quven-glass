@@ -14,8 +14,15 @@ import androidx.compose.ui.unit.dp
  * @property bevel The greatest width of the bevel.
  * @property bevelShare The width of the bevel as a share of the glass's shorter side, up to [bevel].
  * @property reach The furthest in the rim shows; 0 bends nothing.
- * @property reachShare How far in the rim shows as a share of the glass's shorter side, up to [reach]; negative for a lens that
- * spreads, whose rim shows what lies beyond the glass, as the thumb of a switch or a slider does.
+ * @property reachShare How far in the rim shows as a share of the glass's shorter side, up to [reach]; negative for a rim that shows what
+ * lies beyond the glass.
+ * @property spread How much further out than it stands a point at the edge would show the backdrop, as the lens of a switch or of a tab
+ * bar gathers what lies about its middle: at a depth `d` it shows `spread * (1 - d / spreadWidth)^2` further out, less the rim's own bend,
+ * and never anything beyond its own edge. 0 gathers nothing.
+ * @property spreadWidth How deep inside the edge the spread is gone.
+ * @property parting How far along the edge of a held lens the furthest of its spectrum is gathered, red one way and blue the other: Apple's
+ * lenses turn their colours along the rim, where a prism would part them across it. 0 parts nothing.
+ * @property partingWidth How deep inside the edge the spectrum has given way to the picture whole.
  */
 @Immutable
 public data class QuvenGlassLens(
@@ -23,6 +30,10 @@ public data class QuvenGlassLens(
     val bevelShare: Float = 0.24f,
     val reach: Dp = 60.dp,
     val reachShare: Float = 0.54f,
+    val spread: Dp = 0.dp,
+    val spreadWidth: Dp = 0.dp,
+    val parting: Dp = 0.dp,
+    val partingWidth: Dp = 0.dp,
 ) {
 
     /**

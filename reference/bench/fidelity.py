@@ -24,6 +24,11 @@ NEAR = 5
 REACH = 2
 SCALE = 3
 MARGIN = 14
+# A pixel that is pure black where the iPhone's is lighter than this failed to draw; a few lie on the edge of black ink.
+FAILED_OVER = 0.25
+FAILED_AT_MOST = 20
+# The share of its pixels every widget is held to.
+AIM = 96
 SCREEN = (420, 912)
 OWN_PAGE = {'fields', 'wheel', 'calendar', 'list', 'swiped'}
 # How far the picture of a scene that scrolls it stands up, in points.
@@ -67,6 +72,9 @@ SCENES = {
     },
     'edges-soft': {'soft edge, top': (0, 0, 420, 108), 'soft edge, foot': (0, 800, 420, 112)},
     'edges-hard': {'hard edge, top': (0, 0, 420, 110), 'hard edge, foot': (0, 838, 420, 74)},
+    'held-tab': {'bar held': (13, 827, 394, 66), 'tab lens': (102, 823, 124, 74)}, 'held-switch': {'switch held': (31, 294, 60, 50)},
+    'held-slider': {'slider held': (150, 376, 60, 50)}, 'held-segment': {'segments held': (30, 453, 354, 46)}, 'held-disc': {'disc held': (32, 92, 73, 73)},
+    'held-button': {'button held': (171, 95, 103, 61)}, 'held-panel': {'interactive glass held': (40, 560, 340, 160)},
     'footgroups': {'three at the foot': (28, 836, 159, 48), 'two at the foot': (227, 836, 106, 48), 'one at the foot': (344, 836, 48, 48)},
     'badges': {'bar with badges': (16, 824, 388, 60)}, 'folding': {'bar accessory': (21, 773, 378, 48), 'bar under it': (16, 824, 388, 60)},
     'folded': {'folded tabs': (28, 836, 48, 48), 'accessory beside': (90, 836, 302, 48)},
@@ -115,32 +123,48 @@ def fidelity(ios, android, bare):
     return float((np.maximum(nearest(first, second), nearest(second, first))[widget] <= NEAR).mean() * 100)
 
 
+def failed(ios, android, bare):
+    """Counts the pixels a GPU left black where neither the iPhone nor the picture is: a share of the score hides them, and an eye does not."""
+    return int(((android.max(-1) == 0) & (ios.max(-1) > FAILED_OVER) & (bare.max(-1) > 0)).sum())
+
+
 def score(job):
-    """Scores one widget of one capture."""
+    """Scores one widget of one capture, and counts the pixels that failed in it."""
     folder, name, widget, (x, y, width, height) = job
     scene, backdrop = name.rsplit('-', 1)
     box = np.s_[max(0, y - MARGIN) * SCALE:min(SCREEN[1], y + height + MARGIN) * SCALE, max(0, x - MARGIN) * SCALE:min(SCREEN[0], x + width + MARGIN) * SCALE]
     android = load(folder / 'android' / f'{name}.png')[box]
     bare = page(folder, scene, backdrop, box)
     moments = sorted((folder / 'ios').glob('wait-*.png')) if widget == 'wait' else [folder / 'ios' / f'{name}.png']
-    return name, widget, max(fidelity(load(moment)[box], android, bare) for moment in moments)
+    seen = [load(moment)[box] for moment in moments]
+    return name, widget, min(failed(each, android, bare) for each in seen), max(fidelity(each, android, bare) for each in seen)
+
+
+def scores(captures, names):
+    """Scores every widget of the named captures: its capture, its name, its failed pixels and its share."""
+    jobs = [(captures, name, widget, box) for name in names for widget, box in SCENES[name.rsplit('-', 1)[0]].items()]
+    with ProcessPoolExecutor() as pool:
+        return list(pool.map(score, jobs))
+
+
+def captured(captures):
+    """Lists the captures of the Android phone by name."""
+    return sorted(path.stem for path in (captures / 'android').glob('*.png'))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('captures', type=pathlib.Path)
-    parser.add_argument('--below', type=float, default=96, help='mark the widgets under this percentage')
+    parser.add_argument('--below', type=float, default=AIM, help='mark the widgets under this percentage')
     options = parser.parse_args()
-    names = sorted(path.stem for path in (options.captures / 'android').glob('*.png'))
+    names = captured(options.captures)
     unknown = [name for name in names if name.rsplit('-', 1)[0] not in SCENES]
     if unknown:
         parser.error(f'no scene is named {", ".join(unknown)}')
-    jobs = [(options.captures, name, widget, box) for name in names for widget, box in SCENES[name.rsplit('-', 1)[0]].items()]
-    with ProcessPoolExecutor() as pool:
-        scores = list(pool.map(score, jobs))
-    for name, widget, share in scores:
-        print(f'{name:16} {widget:18} {share:5.1f}%{"  below" if share < options.below else ""}')
-    print(f'{len(scores)} widgets, {np.mean([share for *_, share in scores]):.1f}% on average, {sum(share < options.below for *_, share in scores)} below {options.below:g}%')
+    scored = scores(options.captures, names)
+    for name, widget, black, share in scored:
+        print(f'{name:16} {widget:18} {share:5.1f}%{"  below" if share < options.below else ""}{f"  {black} pixels failed" if black > FAILED_AT_MOST else ""}')
+    print(f'{len(scored)} widgets, {np.mean([share for *_, share in scored]):.1f}% on average, {sum(share < options.below for *_, share in scored)} below {options.below:g}%')
 
 
 if __name__ == '__main__':

@@ -408,6 +408,10 @@ struct BenchScene: View {
                     case "context": BenchContext()
                     case "dialogs": BenchDialogs()
                     case "presses": BenchPresses()
+                    case "interactive": BenchInteractive()
+                    case "wide": BenchWideButtons()
+                    case "tints": BenchTints()
+                    case "widths": BenchButtonWidths()
                     case "joins": BenchJoins()
                     case "spacings": BenchSpacings()
                     default: Text("No scene is named \(scene).")
@@ -712,7 +716,69 @@ struct BenchPresses: View {
         Slider(value: $level).frame(width: 340).accessibilityIdentifier("slider").at(40, 380)
         Picker("", selection: $segment) { Text("Titles").tag(0); Text("Actors").tag(1); Text("Places").tag(2) }
             .pickerStyle(.segmented).labelsHidden().frame(width: 340).accessibilityIdentifier("segments").at(40, 460)
-        Color.clear.frame(width: 340, height: 160).contentShape(RoundedRectangle(cornerRadius: 28)).glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 28, style: .continuous)).at(40, 560)
+        BenchInteractivePiece(width: 340, height: 160) { on.toggle() }.at(40, 560)
+    }
+}
+
+/// Interactive glass of growing size, each piece a button that counts its presses, so a capture tells a press that lit nothing from one that
+/// never came.
+struct BenchInteractive: View {
+    @State private var presses = 0
+
+    var body: some View {
+        Text("\(presses)").inter(17).foregroundStyle(.white).at(20, 70)
+        BenchInteractivePiece(width: 100, height: 60, action: count).at(40, 100)
+        BenchInteractivePiece(width: 160, height: 100, action: count).at(180, 100)
+        BenchInteractivePiece(width: 240, height: 130, action: count).at(40, 230)
+        BenchInteractivePiece(width: 340, height: 160, action: count).at(40, 390)
+        BenchInteractivePiece(width: 380, height: 260, action: count).at(20, 580)
+    }
+
+    private func count() { presses += 1 }
+}
+
+/// Interactive glass that takes a press anywhere. The system lights it only where the finger falls on something drawn, which clear colour is not,
+/// so a veil too faint to see fills it.
+struct BenchInteractivePiece: View {
+    let width: CGFloat
+    let height: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Color.white.opacity(0.002).frame(width: width, height: height) }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    }
+}
+
+/// Prominent buttons of six tints, short and long: what a finger makes of the tint.
+struct BenchTints: View {
+    var body: some View {
+        ForEach(Array([UInt32(0xFF0A_64E8), 0xFFC8_3228, 0xFF28_A046, 0xFF80_8080, 0xFFC8_A000, 0xFF30_1840].enumerated()), id: \.offset) { row, tint in
+            Button {} label: { Text("Go").inter(17).frame(width: 50) }.buttonStyle(.glassProminent).controlSize(.large).tint(Color(argb: tint))
+                .at(20, 90 + CGFloat(row) * 110)
+            Button {} label: { Text("Go").inter(17).frame(width: 150) }.buttonStyle(.glassProminent).controlSize(.large).tint(Color(argb: tint))
+                .at(180, 90 + CGFloat(row) * 110)
+        }
+    }
+}
+
+/// Plain glass buttons whose names take from 60 to 150 points: where a button stops lighting as a control and lights as a bar.
+struct BenchButtonWidths: View {
+    var body: some View {
+        ForEach(Array([60.0, 72, 84, 96, 108, 120, 132, 150].enumerated()), id: \.offset) { row, width in
+            Button {} label: { Text("Go").inter(17).frame(width: width) }.buttonStyle(.glass).controlSize(.large).at(20, 80 + CGFloat(row) * 90)
+        }
+    }
+}
+
+/// Glass buttons of growing width, plain and prominent: how far each grows under a finger and how it lights.
+struct BenchWideButtons: View {
+    var body: some View {
+        ForEach(Array([60.0, 140.0, 220.0, 320.0].enumerated()), id: \.offset) { row, width in
+            Button {} label: { Text("Continue").inter(17).frame(width: width) }.buttonStyle(.glass).controlSize(.large).at(20, 90 + CGFloat(row) * 80)
+            Button {} label: { Text("Continue").inter(17).frame(width: width) }.buttonStyle(.glassProminent).controlSize(.large)
+                .tint(Color(argb: 0xFFE8_540E)).at(20, 430 + CGFloat(row) * 80)
+        }
     }
 }
 

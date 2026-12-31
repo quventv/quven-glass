@@ -139,11 +139,11 @@ class QuvenGlassSliderTest {
 
         compose.onNodeWithTag(SliderTag).performTouchInput { down(Offset(thumbCentre(0.5f), height / 2f)) }
         compose.mainClock.advanceTimeBy(HeldMillis)
-        compose.assertLensThumbSize(GlassLensThumb.Control.lens)
+        compose.assertLensThumbSize(GlassLensThumb.Slider.lens)
 
         compose.onNodeWithTag(SliderTag).performTouchInput { up() }
         compose.waitForIdle()
-        compose.assertLensThumbSize(GlassLensThumb.Control.thumb)
+        compose.assertLensThumbSize(GlassLensThumb.Slider.thumb)
     }
 
     @Test

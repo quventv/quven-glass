@@ -98,26 +98,31 @@ public fun <T> QuvenGlassSegmentedTrack(
     val lifting = feel.lifting(intoLens, liquid, reduceMotion, options.size)
     val pillSource = rememberGlassPillSource(motion, optionSize, inset, shape, track, lifting)
     val trackLift = remember(motion, lifting) { GlassLiftSource { lifting.trackLift(motion) } }
-    val container = LocalGlassContainer.current?.takeIf { it.backdrop === backdrop }
-    val grounds = remember(backdrop, container) { listOfNotNull(backdrop, container) }
-    Box(modifier.glassTrackPresses(presses, dragAnswer), propagateMinConstraints = true) {
+    val growth = rememberTrackGrowth(DpSize(optionSize.width * options.size + gap * (options.size - 1), optionSize.height), inset, track.pressExpansion, trackLift)
+    val grounds = rememberGrounds(backdrop)
+    // The held look stays inside the pill, or the lens it lifts into, and travels with it: while either is away from the held
+    // option every option outside stands as it is, as in Apple's tab bar.
+    val away by remember(motion, presses) { derivedStateOf { presses.pressed >= 0 || motion.isCrossing } }
+    val shownHeld = if (away) -1 else held
+    // The held look shows inside the pill as far as the pill itself shows.
+    val pillShown = { motion.alpha.value }
+    val pill: Density.() -> Rect = { growth.carried(lifting.body(motion, optionSize, this), this) }
+    // The option under the lens is drawn over the glass and takes the touch there, so the track follows the finger for its glass.
+    val finger = remember { FingerLight() }
+    Box(modifier.glassTrackPresses(presses, dragAnswer).lightsUnderFinger(finger), propagateMinConstraints = true) {
         Box(
             lifting.track(grounds)
-                .liquidGlass(backdrop, track, shape, interactionSource = null, reduceMotion, trackLift, pillSource.takeIf { liquid }, appearance)
+                .liquidGlass(backdrop, track, shape, interactionSource = null, reduceMotion, trackLift, pillSource.takeIf { liquid }, appearance, finger = finger)
                 .padding(inset),
         ) {
             GlassTrackPill(motion, optionSize, pillTag, drawsStaticPill = !liquid, track, shape)
-            // The held look stays inside the pill, or the lens it lifts into, and travels with it: while either is away from the held
-            // option every option outside stands as it is, as in Apple's tab bar.
-            val away by remember(motion, presses) { derivedStateOf { presses.pressed >= 0 || motion.isCrossing } }
-            val shownHeld = if (away) -1 else held
-            // The held look shows inside the pill as far as the pill itself shows.
-            val pillShown = { motion.alpha.value }
-            val pill: Density.() -> Rect = { lifting.body(motion, optionSize, this) }
-            OptionRow(options, optionSize, gap, Modifier.capsuleHole(pillShown, pill), { it == shownHeld }, option)
-            OptionRow(options, optionSize, gap, Modifier.insideCapsule(pillShown, pill).clearAndSetSemantics {}, { true }, option)
+            OptionRow(options, optionSize, gap, Modifier.capsuleHole(pillShown, pill).then(growth.modifier), { it == shownHeld }, option)
         }
-        Box(Modifier.matchParentSize().padding(inset)) { with(lifting) { Lens(motion, optionSize) } }
+        Box(Modifier.matchParentSize().padding(inset)) {
+            with(lifting) { Lens(motion, optionSize, growth) }
+            val magnified = Modifier.insideCapsule(pillShown, pill).scaledAbout(lifting::magnification) { pill().center }.then(growth.modifier)
+            OptionRow(options, optionSize, gap, magnified.clearAndSetSemantics {}, { true }, option)
+        }
     }
 }
 

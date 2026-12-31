@@ -2,6 +2,24 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.9] - 2026-12-31
+
+### Added
+- `spread`, `spreadWidth`, `parting` and `partingWidth` of `QuvenGlassLens` draw a lens that gathers what lies about it and shows a spectrum along its edge.
+- `rimShade` of a style draws the shade of a lens's outline, `rings` of a rim its dark line all round, `evens` how far its light keeps one strength over dark and bright, and `pressLight` the light a press adds everywhere.
+- A press from a keyboard or a remote lights the glass where it falls.
+
+### Changed
+- A pressed button, a toolbar's group, a tab bar and interactive glass light about the finger by one rule: a piece longer than 108 dp lights less than a control, and a panel less still.
+
+### Fixed
+- The lenses of a held switch, slider, segment and tab bend the page and their track together, sharply and by the iPhone's own law. The names of the tabs and of the segments stand over the lens, unbent.
+- A pressed tab bar grows whole, its entries and its lens with it, and lights where it stands in a container.
+- Pressed glass keeps the bend and the blur it has at rest.
+- The ink of a chosen tab and of a destructive action keeps three fifths of the light under it, no longer half.
+- `quvenGlassInk` no longer leaves black pixels about the ink over a coloured ground on a Mali GPU.
+- The page shows through the gap about the knob of an open circular gauge, which was painted black.
+
 ## [4.1.8] - 2026-12-31
 
 ### Added

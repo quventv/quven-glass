@@ -1,0 +1,95 @@
+package tv.quven.glass
+
+import android.app.Application
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class FingerLightTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val light = FingerLight()
+    private val presses = MutableInteractionSource()
+
+    @Test
+    fun aKeysPress_lightsWhereItIsSaidToFall_andDiesAwayOnceItEnds() {
+        follow()
+        val press = PressInteraction.Press(Offset(20f, 10f))
+
+        send(press)
+
+        assertEquals(TouchLight(Offset(25f, 10f), 59f, Glass.shineOn(DpSize(44.dp, 44.dp))), seenFrom(Offset(5f, 0f)))
+
+        send(PressInteraction.Release(press))
+
+        assertSame(TouchLight.None, seenFrom(Offset.Zero))
+    }
+
+    @Test
+    fun aFinger_carriesTheLight_whateverItsPressSaysLater() {
+        follow()
+
+        compose.runOnIdle { light.gather(Offset(4f, 4f)) }
+        send(PressInteraction.Press(Offset(20f, 10f)))
+        compose.runOnIdle { light.gather(Offset(8f, 4f)) }
+        compose.waitForIdle()
+
+        assertEquals(Offset(8f, 4f), seenFrom(Offset.Zero).at)
+    }
+
+    @Test
+    fun glassGoneWhileItWasPressed_comesBackUnlit() {
+        var stands by mutableStateOf(true)
+        compose.setGlassContent {
+            if (stands) {
+                val scope = rememberCoroutineScope()
+                DisposableEffect(Unit) {
+                    light.follow(scope, presses)
+                    onDispose(light::stop)
+                }
+            }
+        }
+        compose.runOnIdle { light.gather(Offset.Zero) }
+        compose.waitForIdle()
+
+        compose.runOnIdle { stands = false }
+        compose.runOnIdle { stands = true }
+        compose.waitForIdle()
+
+        assertSame(TouchLight.None, seenFrom(Offset.Zero))
+    }
+
+    private fun seenFrom(origin: Offset): TouchLight = light.over(origin, Glass, Size(44f, 44f), Density(1f))
+
+    private fun follow() = compose.setGlassContent { light.follow(rememberCoroutineScope(), presses) }
+
+    private fun send(interaction: PressInteraction) {
+        compose.runOnIdle { check(presses.tryEmit(interaction)) }
+        compose.waitForIdle()
+    }
+
+    private companion object {
+        val Glass: QuvenGlassStyle = QuvenGlassStyle.Standard.forButtons()
+    }
+}

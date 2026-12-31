@@ -36,35 +36,36 @@ internal data class GlassPill(val rect: Rect, val radius: Float, val alpha: Floa
  * One surface a glass layer draws.
  *
  * @property form The surface's form, already swollen by its press.
- * @property lift How far the surface is pressed, from 0 to 1.
- * @property pill The pill inside the surface, or `null` for none.
- * @property light How light the surface has turned, from 0 to 1.
  * @property glow How brightly the surface lights under the finger, from 0 to 1; as far as it is pressed unless a press
  * lights it on a timing of its own.
+ * @property pill The pill inside the surface, or `null` for none.
+ * @property light How light the surface has turned, from 0 to 1.
  * @property white The share of white the surface turns towards at least while lit, its material's
  * [QuvenGlassStyle.pressWhite].
  * @property touch The light a finger gathers on the surface, in the layer's pixels.
  * @property live Whether the surface may be pressed, touched or lifted, or holds a pill.
+ * @property restSide The surface's shorter side before its press grew it, in pixels, which its edge and its blur keep: Apple's glass grows without
+ * thickening.
  */
 internal data class GlassSurface(
     val form: GlassForm,
-    val lift: Float,
+    val glow: Float,
     val pill: GlassPill?,
     val light: Float = 0f,
-    val glow: Float = lift,
     val white: Float = 0f,
     val touch: TouchLight = TouchLight.None,
     val live: Boolean = true,
+    val restSide: Float = form.rect.minDimension,
 )
 
 /**
  * A light gathered under a finger on a glass surface.
  *
  * @property at Where the finger is.
- * @property sigma How far the light spreads, as a Gaussian's standard deviation.
- * @property amount How far the light has gathered at the finger, from 0 to 1; the material says what it brightens.
+ * @property sigma How far the light spreads, as a Gaussian's standard deviation; 0 for none.
+ * @property shine What the light adds, as far as it has gathered.
  */
-internal data class TouchLight(val at: Offset, val sigma: Float, val amount: Float) {
+internal data class TouchLight(val at: Offset, val sigma: Float, val shine: PressShine) {
 
     /**
      * Returns this light moved by [offset].
@@ -76,7 +77,7 @@ internal data class TouchLight(val at: Offset, val sigma: Float, val amount: Flo
 
     companion object {
         /** Gets the light of a surface no finger touches. */
-        val None: TouchLight = TouchLight(Offset.Zero, 1f, 0f)
+        val None: TouchLight = TouchLight(Offset.Zero, 0f, PressShine.None)
     }
 }
 
@@ -111,8 +112,8 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
     private val pictures = FloatArray(LiquidGlassUniform.ShapePicture.floats)
     private val auras = FloatArray(LiquidGlassUniform.ShapeAura.floats)
     private val states = FloatArray(LiquidGlassUniform.ShapeState.floats)
-    private val wedges = FloatArray(LiquidGlassUniform.ShapeWedge.floats)
     private val touches = FloatArray(LiquidGlassUniform.ShapeTouch.floats)
+    private val shines = FloatArray(LiquidGlassUniform.ShapeShine.floats)
     private val pillRects = FloatArray(LiquidGlassUniform.PillRect.floats)
     private val pillLooks = FloatArray(LiquidGlassUniform.PillLook.floats)
 
@@ -131,8 +132,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
     fun effect(surfaces: List<GlassSurface>, style: QuvenGlassStyle, blend: Float, density: Density, aura: GlassAura, seeThrough: Boolean = false): RenderEffect {
         val count = minOf(surfaces.size, MaxGlassSurfaces)
         pillLooks.fill(0f)
-        wedges.fill(0f)
-        val largest = surfaces.maxOf { it.form.rect.minDimension }
+        val largest = surfaces.maxOf(GlassSurface::restSide)
         for (index in 0 until count) bind(index * 4, index, surfaces[index], largest, style, density)
         bindSurfaces(count, blend)
         bindBackdrop(aura, style, seeThrough)
@@ -148,8 +148,8 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.ShapePicture.uniform, pictures)
         setFloatUniform(LiquidGlassUniform.ShapeAura.uniform, auras)
         setFloatUniform(LiquidGlassUniform.ShapeState.uniform, states)
-        setFloatUniform(LiquidGlassUniform.ShapeWedge.uniform, wedges)
         setFloatUniform(LiquidGlassUniform.ShapeTouch.uniform, touches)
+        setFloatUniform(LiquidGlassUniform.ShapeShine.uniform, shines)
         setFloatUniform(LiquidGlassUniform.PillRect.uniform, pillRects)
         setFloatUniform(LiquidGlassUniform.PillLook.uniform, pillLooks)
         setIntUniform(LiquidGlassUniform.ShapeCount.uniform, count)
@@ -170,6 +170,8 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.Light.uniform, style.specular, sin(radians).toFloat(), -cos(radians).toFloat())
         with(style.rim) { setFloatUniform(LiquidGlassUniform.RimLook.uniform, mirrors, vivid, spares, bites) }
         setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp)
+        with(style.lens) { setFloatUniform(LiquidGlassUniform.LensLook.uniform, spreadWidth.value * dp, spread.value * dp, partingWidth.value * dp, parting.value * dp) }
+        setFloatUniform(LiquidGlassUniform.RimDark.uniform, style.rimShade, style.rim.rings, style.rim.evens)
         setColor(LiquidGlassUniform.Tint, style.tint)
         setColor(LiquidGlassUniform.Platter, style.platter)
         setColor(LiquidGlassUniform.LightPlatter, style.lightPlatter)
@@ -177,33 +179,35 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.PlatterTone.uniform, pill.lift, pill.gain, pill.saturation, style.platterMist.value * dp)
         setFloatUniform(LiquidGlassUniform.RimGlow.uniform, style.rimGlow)
         setFloatUniform(LiquidGlassUniform.RimLight.uniform, style.rimLight)
-        setFloatUniform(LiquidGlassUniform.Veil.uniform, style.brighten * SeeThroughVeil)
     }
 
     private fun bindPress(style: QuvenGlassStyle, dp: Float) = with(shader) {
         setFloatUniform(LiquidGlassUniform.PressGlow.uniform, style.pressGlow)
         setFloatUniform(LiquidGlassUniform.PressTintGlow.uniform, style.pressTintGlow)
+        // Glass that turns towards white under a press has that for its light.
+        setFloatUniform(LiquidGlassUniform.PressLight.uniform, if (style.pressLighten > 0f) 0f else style.pressLight)
         setFloatUniform(LiquidGlassUniform.PressLighten.uniform, style.pressLighten)
         setFloatUniform(LiquidGlassUniform.PressSaturation.uniform, style.pressSaturation)
         setFloatUniform(LiquidGlassUniform.PressZoom.uniform, style.pressZoom)
         setFloatUniform(LiquidGlassUniform.PressBlur.uniform, style.pressBlur.value * dp)
         setFloatUniform(LiquidGlassUniform.PressBrighten.uniform, style.pressBrighten)
-        setFloatUniform(LiquidGlassUniform.TouchLook.uniform, style.touchLight, style.touchGlow, style.touchSaturation)
     }
 
     // Writes a surface's own values from [at] in the arrays of four floats and at [index] in the others.
     private fun bind(at: Int, index: Int, surface: GlassSurface, largest: Float, style: QuvenGlassStyle, density: Density) {
         val form = surface.form
         // A wedge is the point of the panel it is joined to, and wears that panel's glass.
-        val constants = GlassConstants(style, if (form.wedge == 0f) form.rect.minDimension else largest, surface.light, density)
+        val constants = GlassConstants(style, if (form.wedge == 0f) surface.restSide else largest, surface.light, density)
         rects.put(at, form.rect.left, form.rect.top, form.rect.right, form.rect.bottom)
         radii.put(at, form.topLeft, form.topRight, form.bottomRight, form.bottomLeft)
         constants.bevel.writeTo(bevels, index * 2)
         constants.picture.writeTo(pictures, at, last = constants.shared)
         constants.aura.writeTo(auras, at, last = constants.lift)
-        states.put(at, surface.lift, surface.glow, surface.white, constants.light)
-        touches.put(at, surface.touch.at.x, surface.touch.at.y, surface.touch.sigma, surface.touch.amount)
-        wedges[index] = form.wedge
+        states.put(at, surface.glow, surface.white, constants.light, form.wedge)
+        with(surface.touch) {
+            touches.put(at, this.at.x, this.at.y, sigma, shine.everywhere)
+            shines.put(at, shine.saturation, shine.gain, shine.light, 0f)
+        }
         val pill = surface.pill ?: return
         pillRects.put(at, pill.rect.left, pill.rect.top, pill.rect.right, pill.rect.bottom)
         pillLooks.put(at, pill.alpha, pill.lens, pill.radius, pill.lift)
@@ -220,8 +224,6 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         shader.setFloatUniform(uniform.uniform, color.red, color.green, color.blue, color.alpha)
 
     companion object {
-        // How much stronger clear glass lightens a page it does not bend than what it shows.
-        private const val SeeThroughVeil = 2.5f
 
         private val programs = LiquidGlassForm.entries.associateWith { form -> lazy(LazyThreadSafetyMode.SYNCHRONIZED) { LiquidGlassShader(form) } }
 

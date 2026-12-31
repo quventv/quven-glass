@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Draws the README's pairs from the captures fidelity.py scores: the iPhone at the left, the Android phone at the right, the same crop of both.
+"""Draws the README's pairs from the captures fidelity.py scores, the iPhone at the left and the Android phone at the right, and writes their scores there.
 
-Usage: gallery.py <captures> <output folder>. Needs Pillow and what fidelity.py needs.
+Usage: gallery.py <captures> <output folder> <README>. Needs Pillow and what fidelity.py needs.
 """
 import pathlib
+import re
 import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from fidelity import SCALE, load
+from fidelity import AIM, SCALE, captured, load, scores
 
 GAP = 24
 CORNER = 36
@@ -21,6 +22,7 @@ PAIRS = {
     'buttons': ('buttons-hard', (0, 72, 420, 424)),
     'controls': ('values-hard', (0, 66, 420, 510)),
     'tab-bar': ('tabs-hard', (0, 792, 420, 112)),
+    'tab-bar-held': ('held-tab-hard', (0, 792, 420, 112)),
     'menu': ('options-hard', (0, 60, 420, 400)),
     'submenu': ('submenu-rising-last-hard', (0, 560, 420, 316)),
     'context-menu': ('context-hard', (0, 150, 420, 460)),
@@ -49,13 +51,38 @@ def pair(captures, name, box):
     return plate
 
 
+def between(shares):
+    """Writes the lowest and the highest of some shares, or the one they all are."""
+    return ' to '.join(dict.fromkeys(f'{end(shares):.1f}%' for end in (min, max)))
+
+
+def written(text, pattern, words):
+    """Puts the words where the pattern's middle stands, and stops where the text no longer has that place."""
+    text, places = re.subn(pattern, lambda found: found[1] + words + found[2], text)
+    if places != 1:
+        sys.exit(f'the README has {places} places for: {words}')
+    return text
+
+
+def report(readme, scored):
+    """Writes into the README what the bench measured: the sum of it, and the shares of each picture's widgets."""
+    text, shares = readme.read_text(), [share for *_, share in scored]
+    reached = sum(share >= AIM for share in shares)
+    text = written(text, r'(takes it\. )Of [^\n]*?(\n)', f'Of {len(shares)} controls, open and held states {reached} score at least {AIM}%. The lowest is at {min(shares):.1f}% and the average at {sum(shares) / len(shares):.1f}%.')
+    for title, (name, _) in PAIRS.items():
+        own = between([share for capture, *_, share in scored if capture == name])
+        text = written(text, rf'(\*\*[^*\n]+\*\*, )[^\n]*(\n\n<img src="docs/assets/gallery/{title}\.webp")', own)
+    readme.write_text(text)
+
+
 def main():
-    captures, output = (pathlib.Path(argument) for argument in sys.argv[1:3])
+    captures, output, readme = (pathlib.Path(argument) for argument in sys.argv[1:4])
     output.mkdir(parents=True, exist_ok=True)
     for title, (name, box) in PAIRS.items():
         file = output / f'{title}.webp'
         pair(captures, name, box).save(file, quality=88, method=6)
         print(f'{file.name}: {file.stat().st_size // 1024} KB')
+    report(readme, scores(captures, captured(captures)))
 
 
 if __name__ == '__main__':

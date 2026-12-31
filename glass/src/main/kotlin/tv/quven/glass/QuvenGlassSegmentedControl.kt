@@ -127,7 +127,7 @@ private fun DrawScope.drawSegmentsTrack() {
 
 /**
  * Returns the pill of a segmented control whose options are [optionSize], and the lens it lifts into, as measured on
- * Apple's: the lens 18 wider and 12 taller than the pill, its glass clear and showing the options at their own size.
+ * Apple's: the lens 24 wider and 16 taller than the pill, its glass clear under the options, which stand over it as they are.
  *
  * @param optionSize The size every option takes.
  * @param colour The pill's colour; the system's grey by default.
@@ -137,13 +137,13 @@ internal fun segmentThumb(optionSize: DpSize, colour: Color = PillColour): Glass
     thumb = optionSize,
     lens = DpSize(optionSize.width + LensGrowth.width, optionSize.height + LensGrowth.height),
     colour = colour,
-    underContent = colour != PillColour,
+    glass = GlassLensThumb.LensMaterial.copy(lens = GlassLensThumb.heldEdge(fold = 0.dp, gathers = true).copy(parting = 2.5.dp, partingWidth = 9.dp)),
     // The words under the pill stay sharp as it turns into its lens.
     frost = 0.dp,
 )
 
 // Measured on the system's segmented control on an iPad, in the dark appearance: the track is the system's tertiary
-// fill, the pill about a quarter of white 2 inside it; its lens is 18 wider and 12 taller.
+// fill, the pill about a quarter of white 2 inside it; its lens, on an iPhone with iOS 27, is 24 wider and 16 taller.
 private val ControlHeight = 32.dp
 
 // The room a press has, whatever the track draws: Android's accessibility guidance asks for 48 dp, and the track
@@ -151,7 +151,7 @@ private val ControlHeight = 32.dp
 private val TouchHeight = 48.dp
 private val PillInset = 2.dp
 private val SegmentWidth = 98.dp
-private val LensGrowth = DpSize(18.dp, 12.dp)
+private val LensGrowth = DpSize(24.dp, 16.dp)
 private val TrackColour = SystemFills.Track
 private val PillColour = Color(red = 240, green = 240, blue = 250, alpha = 75)
 

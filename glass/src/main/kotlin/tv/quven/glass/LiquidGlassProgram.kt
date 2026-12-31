@@ -39,8 +39,8 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     ShapePicture("shapePicture", 4 * MaxGlassSurfaces),
     ShapeAura("shapeAura", 4 * MaxGlassSurfaces),
     ShapeState("shapeState", 4 * MaxGlassSurfaces),
-    ShapeWedge("shapeWedge", MaxGlassSurfaces),
     ShapeTouch("shapeTouch", 4 * MaxGlassSurfaces),
+    ShapeShine("shapeShine", 4 * MaxGlassSurfaces),
     PillRect("pillRect", 4 * MaxGlassSurfaces),
     PillLook("pillLook", 4 * MaxGlassSurfaces),
     ShapeCount("shapeCount", 0),
@@ -50,24 +50,25 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     Light("light", 3),
     RimLook("rimLook", 4),
     Detail("detail", 2),
+    LensLook("lensLook", 4),
+    RimDark("rimDark", 3),
     Tint("tint", 4),
     Platter("platter", 4),
     LightPlatter("lightPlatter", 4),
     PlatterTone("platterTone", 4),
     PressGlow("pressGlow", 1),
     RimGlow("rimGlow", 1),
-    Veil("veil", 1),
     Zoom("zoom", 1),
     SeeThrough("seeThrough", 1),
     BackdropDim("backdropDim", 1),
     PressTintGlow("pressTintGlow", 1),
+    PressLight("pressLight", 1),
     RimLight("rimLight", 1),
     PressLighten("pressLighten", 1),
     PressSaturation("pressSaturation", 1),
     PressZoom("pressZoom", 1),
     PressBlur("pressBlur", 1),
     PressBrighten("pressBrighten", 1),
-    TouchLook("touchLook", 3),
 }
 
 /** The name of the shader uniform the backdrop is bound to. */
@@ -94,14 +95,14 @@ internal const val LiquidGlassContent = "content"
  * into a lens while the pill is lifted, over them. `platterTone` holds the lift, gain and saturation of what the pill makes of the
  * glass under it, and how far it blurs it.
  *
- * Press. `shapeState` holds how far a surface is lifted, lit, turned towards white and turned light. Where `pressGlow` is
+ * Press. `shapeState` holds how far a surface is lit, turned towards white, turned light and turned into a wedge. Where `pressGlow` is
  * positive, a lit surface turns towards the untoned backdrop lit `pressGlow` times, its saturation scaled by `pressSaturation`
  * and `pressBrighten` added, blurred `pressBlur` further, while it reads the backdrop
  * `pressZoom` times further from its centre; where `pressLighten` is, it turns towards white by `pressLighten` times the mean
- * luminance under it. Interactive glass brightens around the finger as a Gaussian, by `touchLook`. Where `rimGlow` is positive,
+ * luminance under it. About a finger, at `shapeTouch`, a surface shines by `shapeShine`. Where `rimGlow` is positive,
  * the rim shows what lies just outside it `rimGlow` times brighter. Over a see-through backdrop the glass keeps the backdrop's
- * alpha, its light alone showing where the backdrop is clear, `veil` strong. Every read of the backdrop sees it darkened by
- * `backdropDim`.
+ * alpha, its light alone showing where the backdrop is clear, as much of it as it adds to what it shows. Every read of
+ * the backdrop sees it darkened by `backdropDim`.
  */
 private const val LiquidGlassSource: String = """
 uniform shader content;
@@ -111,8 +112,8 @@ uniform float2 shapeBevel[4];
 uniform float4 shapePicture[4];
 uniform float4 shapeAura[4];
 uniform float4 shapeState[4];
-uniform float shapeWedge[4];
 uniform float4 shapeTouch[4];
+uniform float4 shapeShine[4];
 uniform float4 pillRect[4];
 uniform float4 pillLook[4];
 uniform int shapeCount;
@@ -122,24 +123,25 @@ uniform float4 auraEdge;
 uniform float3 light;
 uniform float4 rimLook;
 uniform float2 detail;
+uniform float4 lensLook;
+uniform float3 rimDark;
 uniform float4 tint;
 uniform float4 platter;
 uniform float4 lightPlatter;
 uniform float4 platterTone;
 uniform float pressGlow;
 uniform float rimGlow;
-uniform float veil;
 uniform float zoom;
 uniform float seeThrough;
 uniform float backdropDim;
 uniform float pressTintGlow;
+uniform float pressLight;
 uniform float rimLight;
 uniform float pressLighten;
 uniform float pressSaturation;
 uniform float pressZoom;
 uniform float pressBlur;
 uniform float pressBrighten;
-uniform float3 touchLook;
 
 const float FAR = 100000.0;
 const float EPSILON = 0.0001;
@@ -148,11 +150,23 @@ const float EDGE_FEATHER = 2.0;
 const float WEDGE_TIP_DP = 1.5;
 const float PILL_JOIN_DP = 6.0;
 const float LEAST_SLOPE = 0.05;
-const float LIFT_REACH_GAIN = 0.3;
+const float PILL_REACH_GAIN = 0.3;
 const float PILL_MAGNIFY = 0.25;
 const float PILL_FOLD_DP = 17.6;
 const float PILL_CURVE = 2.5;
 const float MIN_SPREAD_PX = 0.5;
+// The way red goes from green, read all round two lenses on an iPhone with iOS 27: along the long edges, a little against the normal at the short
+// ones, and along those as far in either lens.
+const float PARTING_AGAINST = -0.22;
+const float PARTING_SIDES_DP = 2.0;
+// How much more the rim folds for the furthest red of a lens's spectrum, and less for the furthest blue.
+const float SPECTRUM_FOLD = 0.17;
+// How far what a lens gathers leans outward from its middle, as a tangent, half its width away.
+const float LEAN = 0.6;
+// The shade of a lens's rim: its outline drawn in by the first, dropped by the second and blurred by the third.
+const float SHADE_INSET_DP = 2.75;
+const float SHADE_DROP_DP = 7.95;
+const float SHADE_BLUR_DP = 3.7;
 const half PLATTER_CLEARING = 1.0;
 const float RIM_WIDTH_DP = 1.5;
 const float SHEEN_END_DP = 12.0;
@@ -178,14 +192,12 @@ const float SEEN_THROUGH_LINE = 0.13;
 const half TINT_GLOW = 0.09;
 const half TINT_SHINE = 0.38;
 const half TINT_SHINE_OWN = 1.4;
-const float LIFT_GLOW = 0.05;
 const float RIM_REACH_DP = 2.0;
 
 half luma(half3 c) {
     return dot(c, LUMA);
 }
 
-// The direction away from a rounded rectangle, and the signed distance to it.
 // How far a capsule's outline stands inside its half circles, d being its place from the end's centre and n which way its edge faces: a
 // share of the radius r, most at the shoulder, where the straight side starts to turn. A circle has no straight side and no shoulder.
 float shoulderInset(float2 d, float2 halves, float2 n, float r) {
@@ -261,6 +273,21 @@ float foldAt(float depth, float2 bevel) {
     return bevel.y * (1.0 - sqrt(1.0 - across * across));
 }
 
+// The way a lens wider than it is tall gathers: not along the outline's normal `n`, but leaning outward from its middle, more the nearer the end of
+// its straight edge, and less again the further its end has turned.
+float2 leaning(float2 n, float2 coord, float4 rect) {
+    float2 halves = 0.5 * (rect.zw - rect.xy);
+    float2 q = coord - 0.5 * (rect.xy + rect.zw);
+    float upright = 1.0 - acos(min(abs(n.y), 1.0)) * 0.63662;
+    float lean = LEAN * min(abs(q.x), max(halves.x - halves.y, 0.0)) / halves.x * upright * upright;
+    return normalize(n + lean * float2(sign(q.x) * abs(n.y), -sign(n.y) * abs(n.x)));
+}
+
+// How far the furthest of a lens's spectrum is gathered along its edge, `n` the edge's normal: red this way, blue the other.
+float2 spectrumReach(float2 n) {
+    return float2(lensLook.w * (n.y + PARTING_AGAINST * n.x), PARTING_SIDES_DP * detail.y * n.x);
+}
+
 half3 pictureAt(float2 at) {
     half4 seen = content.eval(at);
     half3 rgb = LIVE && seeThrough > 0.5 ? seen.rgb / max(seen.a, 0.001) : seen.rgb;
@@ -312,10 +339,11 @@ struct Ground {
     half4 picture;
     half4 aura;
     float turned;
-    float lift;
+    float swelling;
     float glow;
     float white;
-    float touched;
+    float3 shine;
+    float everywhere;
 };
 
 Ground groundAt(float2 coord) {
@@ -325,41 +353,42 @@ Ground groundAt(float2 coord) {
     g.bevel = shapeBevel[0];
     g.picture = half4(shapePicture[0]);
     g.aura = half4(shapeAura[0]);
-    g.turned = shapeState[0].w;
-    g.lift = 0.0;
+    g.turned = shapeState[0].z;
+    g.swelling = 0.0;
     g.glow = 0.0;
     g.white = 0.0;
-    g.touched = 0.0;
+    g.shine = float3(0.0);
+    g.everywhere = 0.0;
     float closest = FAR;
     for (int i = 0; i < SURFACES; i++) {
         if (SURFACES == 1 || i < shapeCount) {
-            float3 outline = outlineOf(coord, shapeRect[i], shapeRadii[i], shapeWedge[i]);
-            g.edge = SURFACES == 1 ? outline : joined(g.edge, outline, shapeWedge[i] == 0.0 ? blend * facingShare(g.edge.xy, outline.xy) : blend);
+            float3 outline = outlineOf(coord, shapeRect[i], shapeRadii[i], shapeState[i].w);
+            g.edge = SURFACES == 1 ? outline : joined(g.edge, outline, shapeState[i].w == 0.0 ? blend * facingShare(g.edge.xy, outline.xy) : blend);
             if (SURFACES > 1 && outline.z < closest) {
                 closest = outline.z;
                 g.rect = shapeRect[i];
                 g.bevel = shapeBevel[i];
                 g.picture = half4(shapePicture[i]);
                 g.aura = half4(shapeAura[i]);
-                g.turned = shapeState[i].w;
+                g.turned = shapeState[i].z;
             }
             if (LIVE) {
                 float4 state = shapeState[i];
                 float within = 1.0 - smoothstep(-EDGE_FEATHER, EDGE_FEATHER, outline.z);
-                g.lift = max(g.lift, state.x * within);
-                g.glow = max(g.glow, state.y * within);
-                g.white = max(g.white, state.z * state.y * within);
-                if (shapeTouch[i].w > 0.0) {
+                g.glow = max(g.glow, state.x * within);
+                g.white = max(g.white, state.y * state.x * within);
+                if (shapeTouch[i].z > 0.0) {
                     float2 away = coord - shapeTouch[i].xy;
                     float sigma = shapeTouch[i].z;
-                    g.touched += within * shapeTouch[i].w * exp(-dot(away, away) / (2.0 * sigma * sigma));
+                    g.shine += within * exp(-dot(away, away) / (2.0 * sigma * sigma)) * shapeShine[i].xyz;
+                    g.everywhere += within * shapeTouch[i].w;
                 }
                 float4 look = pillLook[i];
                 if (look.x > 0.0 && look.w > 0.0) {
                     float3 pill = roundBox(coord, pillRect[i], float4(look.z));
                     g.edge = joined(g.edge, pill, PILL_JOIN_DP * detail.y);
                     float pillLift = look.w * look.x * (1.0 - smoothstep(-EDGE_FEATHER, EDGE_FEATHER, pill.z));
-                    g.lift = max(g.lift, pillLift);
+                    g.swelling = max(g.swelling, pillLift);
                     g.glow = max(g.glow, pillLift);
                 }
             }
@@ -448,16 +477,18 @@ half3 mirroredAt(float2 coord, float2 n) {
 }
 
 // The colour of the rim's light by the style's rim: `rimLook.x`, how much of the line mirrors the page outside, the rest showing what the
-// glass bends, x; `rimLook.y`, how far colours are taken past white light; `rimLook.z`, how far bright places are spared. A rim that mirrors
+// glass bends, x; `rimLook.y`, how far colours are taken past white light; `rimLook.z`, how far bright places are spared; `rimDark.z`, how far
+// its strength is the same over dark and bright. A rim that mirrors
 // shows how the page outside stands out from what lies around, and its sheen how x stands out from its own grey.
 half3 rimLightOf(float2 coord, float2 n, float2 shine, half3 x, float2 around) {
     half mirrors = half(rimLook.x);
     half vivid = half(rimLook.y);
-    half3 line = 1.0 + vivid * (x - mirrors * luma(x));
+    half evens = half(rimDark.z);
+    half3 line = 1.0 + vivid * (x - evens * luma(x));
     half3 sheen = line;
     if (mirrors > 0.0 && shine.x > 0.0) {
         half3 near = aura.w > 0.0 ? auraAt(around) : x;
-        line = 1.0 + vivid * (mix(x, mirroredAt(coord, n), mirrors) - mirrors * luma(near));
+        line = 1.0 + vivid * (mix(x, mirroredAt(coord, n), mirrors) - evens * luma(near));
     }
     half spared = mix(1.0, min(1.0, 2.0 * (1.0 - luma(x))), half(rimLook.z));
     return max(half(shine.x) * line + half(shine.y) * sheen, 0.0) * spared;
@@ -495,18 +526,29 @@ half3 answering(Ground g, half3 rgb, half3 seen, float2 at) {
             rgb = mix(rgb, half3(1.0), half(max(g.white, lighten)));
         }
     }
-    if (g.touched > 0.0) {
-        if (touchLook.y > 0.0) {
-            rgb = mix(rgb, clamp(vividOf(rgb, touchLook.z, touchLook.y), 0.0, 1.0), half(g.touched));
-        }
-        rgb = clamp(rgb + half(g.touched * touchLook.x), 0.0, 1.0);
-    }
-    return rgb;
+    // Held in range only once it is all added: a colour the light takes past full keeps the others' hue.
+    half3 base = rgb + half(g.everywhere);
+    half l = luma(base);
+    half3 shine = half3(g.shine);
+    return clamp(base + (base - l) * shine.x + l * shine.y + shine.z, 0.0, 1.0);
 }
 
-// Where the ray through a point lands, bent by shift towards the rim, and which place of the aura it sees.
-void landing(Ground g, float2 coord, float2 n, float shift, out float2 at, out float2 around) {
-    at = coord - n * shift;
+// How far from a point at a depth inside the edge the light it shows comes from. The rim folds inward along the edge's normal; a lens also gathers
+// what lies about its middle from `lensLook.y` further out, gone as a parabola at the depth `lensLook.x`, but nothing past its own edge. Read on
+// an iPhone with iOS 27, within 0.1 of a point all round four lenses. `folded` is how strong the fold is for the colour asked, 1 for green.
+float2 bentFrom(float2 coord, float depth, float2 n, Ground g, float folded) {
+    float2 bent = depth < g.bevel.x ? -n * (foldAt(depth, g.bevel) * folded * (1.0 + PILL_REACH_GAIN * g.swelling)) : float2(0.0);
+    if (lensLook.y > 0.0 && depth < lensLook.x) {
+        float left = 1.0 - depth / lensLook.x;
+        bent += leaning(n, coord, g.rect) * (lensLook.y * left * left);
+        bent -= n * max(dot(bent, n) - depth, 0.0);
+    }
+    return bent;
+}
+
+// Where the ray through a point lands, bent by so much, and which place of the aura it sees.
+void landing(Ground g, float2 coord, float2 bent, out float2 at, out float2 around) {
+    at = coord + bent;
     around = coord;
     if (LIVE) {
         float zoomed = zoom * mix(1.0, pressZoom, g.glow);
@@ -519,11 +561,37 @@ void landing(Ground g, float2 coord, float2 n, float shift, out float2 at, out f
     }
 }
 
-// The colour the ray brings back, its red and blue parted along the bend.
-half3 broughtBack(float2 at, float2 n, float shift) {
+// The backdrop as a lens shows it at a point, its fold `folded` strong, or as it is outside the lens.
+half3 throughLens(float2 coord, float folded) {
+    Ground g = groundAt(coord);
+    float depth = -g.edge.z;
+    return pictureAt(depth > 0.0 ? coord + bentFrom(coord, depth, g.edge.xy / max(length(g.edge.xy), EPSILON), g, folded) : coord);
+}
+
+// The spectrum a lens gathers from seven places in a row of what it shows, three either side of `coord`, the furthest `reach` away: red more from
+// each place ahead, blue the same behind, green most from the middle. Each place is bent on its own, so where the edge turns the copies part.
+half3 spectrumAt(float2 coord, half3 middle, float2 reach) {
+    half3 gathered = half3(0.0, middle.g / 3.0, 0.0);
+    for (int i = 1; i <= 3; i++) {
+        float2 away = reach * (float(i) / 3.0);
+        float parted = SPECTRUM_FOLD * float(i) / 3.0;
+        half3 ahead = throughLens(coord + away, 1.0 + parted);
+        half3 behind = throughLens(coord - away, 1.0 - parted);
+        half further = half(i);
+        gathered += half3(ahead.r * further / 6.0, (ahead.g + behind.g) * (3.0 - further) / 9.0, behind.b * further / 6.0);
+    }
+    return gathered;
+}
+
+// The colour the ray brings back from where it lands: its red and blue parted across the edge by a share of the bend, and in a lens a spectrum
+// along the edge, `lensLook.w` wide, mixed in less the deeper the point, down to nothing at the depth `lensLook.z`.
+half3 broughtBack(float2 coord, float2 at, float2 n, float depth, float2 bent) {
     half3 x = pictureAt(at);
-    float spread = detail.x * abs(shift);
-    return spread > MIN_SPREAD_PX ? half3(pictureAt(at + n * spread).r, x.g, pictureAt(at - n * spread).b) : x;
+    float across = detail.x * length(bent);
+    if (across > MIN_SPREAD_PX) {
+        x = half3(pictureAt(at + n * across).r, x.g, pictureAt(at - n * across).b);
+    }
+    return lensLook.w > 0.0 && depth < lensLook.z ? mix(spectrumAt(coord, x, spectrumReach(n)), x, half(depth / lensLook.z)) : x;
 }
 
 // The glass's colour under its tint, which brightens a little with what lies under it, and the light its rim catches over both.
@@ -548,33 +616,40 @@ half3 enlivened(Ground g, float2 coord, float2 n, half3 rgb, half3 seen, float2 
     return rgb;
 }
 
+// How much light the shade of a lens's rim takes, `rimDark.x` at most, in what the lens shows and on the page about it alike.
+half shadeAt(float2 coord) {
+    float away = (groundAt(coord - float2(0.0, SHADE_DROP_DP * detail.y)).edge.z + SHADE_INSET_DP * detail.y) / (SHADE_BLUR_DP * detail.y);
+    return half(rimDark.x * exp(-0.5 * away * away));
+}
+
 half4 main(float2 coord) {
     float pixel = detail.y;
     Ground g = groundAt(coord);
     float d = g.edge.z;
+    half shade = rimDark.x > 0.0 ? shadeAt(coord) : 0.0;
     if (d > 1.0 + DARK_LINE_DP * pixel) {
-        return half4(0.0);
+        return half4(half3(0.0), shade);
     }
     float depth = max(-d, 0.0);
     float2 n = g.edge.xy / max(length(g.edge.xy), EPSILON);
-    float shift = depth < g.bevel.x ? foldAt(depth, g.bevel) * (1.0 + LIFT_REACH_GAIN * g.lift) : 0.0;
+    float2 bent = bentFrom(coord, depth, n, g, 1.0);
     float2 at;
     float2 around;
-    landing(g, coord, n, shift, at, around);
+    landing(g, coord, bent, at, around);
 
-    half3 x = broughtBack(at, n, shift);
+    half3 x = broughtBack(coord, at, n, depth, bent);
     half3 squared = x * luma(x);
     if (LIVE && platterTone.w > 0.0) {
         mistAt(coord, at, x, squared);
     }
     half3 seen;
     half3 toned = tonedAt(g, x, squared, around, seen);
+    toned *= 1.0 - shade;
 
     float facing = dot(n, light.yz);
     facing *= facing;
     float inside = depth / pixel;
-    bool lit = pressLighten > 0.0 || g.white > 0.0 || g.touched > 0.0;
-    float glow = LIVE && !lit ? LIFT_GLOW * g.glow : 0.0;
+    float glow = LIVE ? pressLight * g.glow : 0.0;
     float2 shine = rimShine(inside, facing);
     half3 rgb = litUnderTint(g, coord, n, toned, seen, x, around, shine, glow);
     half rim = half(1.0 - smoothstep(0.0, RIM_WIDTH_DP, inside));
@@ -584,13 +659,15 @@ half4 main(float2 coord) {
     rgb = clamp(mix(rgb, half3(1.0), rim * half(rimLight)), 0.0, 1.0);
 
     float alpha = clamp(0.5 - d, 0.0, 1.0);
-    half dark = half(min(light.x, 1.0) * (1.0 - facing) * (1.0 - alpha) * clamp(0.5 - d + DARK_LINE_DP * pixel, 0.0, 1.0));
+    half dark = half(min(light.x, 1.0) * (1.0 - facing * (1.0 - rimDark.y)) * (1.0 - alpha) * clamp(0.5 - d + DARK_LINE_DP * pixel, 0.0, 1.0));
+    half shed = shade * half(1.0 - alpha);
     if (LIVE && seeThrough > 0.5) {
         half body = half(alpha) * content.eval(at).a;
-        // Where the content is clear the glass shows only its light: the shine and the rim's own light.
-        half shown = (half(alpha) - body) * half(clamp(shine.x + shine.y + glow + float(rim) * rimLight + veil, 0.0, 1.0));
-        return half4(rgb * body + shown, body + shown + dark * half(SEEN_THROUGH_LINE));
+        // Where the content is clear the glass shows only its light, the shine and the rim's own light, and its shade.
+        half shown = (half(alpha) - body) * half(clamp(shine.x + shine.y + glow + float(rim) * rimLight + g.aura.w, 0.0, 1.0));
+        half shaded = (half(alpha) - body - shown) * shade;
+        return half4(rgb * body + shown, body + shown + shaded + max(dark * half(SEEN_THROUGH_LINE), shed));
     }
-    return half4(rgb * half(alpha) + (dark > 0.0 ? outlineOver(coord) : half3(0.0)) * dark, half(alpha) + dark);
+    return half4(rgb * half(alpha) + (dark > 0.0 ? outlineOver(coord) : half3(0.0)) * dark, half(alpha) + max(dark, shed));
 }
 """

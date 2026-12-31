@@ -3,6 +3,9 @@ package tv.quven.glass
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,14 +38,14 @@ class PillLiftingTest {
     }
 
     @Test
-    fun aTabBarsLens_growsInProportion_andSqueezesAsItSwingsPastItsRest() {
+    fun aTabBarsLens_growsByItsOwnMeasures_andSqueezesAsItSwingsPastItsRest() {
         val rest = Size(100f, 50f)
 
-        val lifted = lensAbout(Offset.Zero, rest, 1f)
-        assertEquals(119.5f, lifted.width, 0.01f)
-        assertEquals(59.75f, lifted.height, 0.01f)
-        val squeezed = lensAbout(Offset.Zero, rest, -0.3f)
-        assertEquals(94.15f, squeezed.width, 0.01f)
+        val lifted = lensAbout(Offset.Zero, rest, growth = Size(20f, 16f), lift = 1f)
+        assertEquals(120f, lifted.width, 0.01f)
+        assertEquals(66f, lifted.height, 0.01f)
+        val squeezed = lensAbout(Offset.Zero, rest, growth = Size(20f, 16f), lift = -0.3f)
+        assertEquals(94f, squeezed.width, 0.01f)
         assertEquals(rest.width * rest.height, squeezed.width * squeezed.height, 0.1f)
     }
 
@@ -81,5 +84,18 @@ class PillLiftingTest {
             alpha.snapTo(1f)
             press.snapTo(1f)
         }
+    }
+
+    @Test
+    fun aGrownTrack_carriesWhatStandsOnItAwayFromItsMiddle() {
+        val growth = TrackGrowth(DpSize(300.dp, 50.dp)) { 1.1f }
+
+        assertEquals(Rect(-15f, -2.5f, 95f, 52.5f), growth.carried(Rect(0f, 0f, 100f, 50f), Density(1f)))
+        assertEquals(Offset(150f, 25f), growth.carried(Rect(100f, 0f, 200f, 50f), Density(1f)).center)
+    }
+
+    @Test
+    fun onlyAPillThatLiftsIntoALens_magnifiesTheOptionItHolds_andNotBeforeItLifts() {
+        listOf(PillLifting.Flat, PillLifting.WithinGlass, PillLifting.IntoLens()).forEach { assertEquals(1f, it.magnification(), 0f) }
     }
 }

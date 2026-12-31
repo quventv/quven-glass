@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -132,6 +133,8 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
         if (offset.isSpecified) translate(offset.x, offset.y) { drawLayer(page) }
     }
 
+    override fun liesUnder(node: DelegatableNode): Boolean = !node.isInsideSourceOf(this)
+
     private fun notifyReaders() {
         for (index in readers.indices.reversed()) readers.getOrNull(index)?.onBackdropChanged()
     }
@@ -146,6 +149,26 @@ internal interface GlassGround {
      * @param at Where the origin of this scope stands in the root.
      */
     fun DrawScope.drawUnder(at: Offset)
+
+    /**
+     * Returns a value indicating whether this lies under a node, rather than holding it: what holds a node cannot be recorded under it.
+     *
+     * @param node The node.
+     * @return `true` if it lies under the node; otherwise, `false`.
+     */
+    fun liesUnder(node: DelegatableNode): Boolean = true
+}
+
+/**
+ * Remembers what a control stands over: the page behind [backdrop] and, over it, the glass of the container it stands in.
+ *
+ * @param backdrop The page's backdrop, or `null` for none.
+ * @return What lies there, the furthest first.
+ */
+@Composable
+internal fun rememberGrounds(backdrop: QuvenGlassBackdrop?): List<GlassGround> {
+    val container = LocalGlassContainer.current?.takeIf { it.backdrop === backdrop }
+    return remember(backdrop, container) { listOfNotNull(backdrop, container) }
 }
 
 /** A surface that draws a [QuvenGlassBackdrop] again and must redraw when its source changes. */
@@ -236,16 +259,24 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
 
     private var layer: GraphicsLayer? = null
     private var aura: BackdropAura? = null
+    private var under: List<GlassGround> = emptyList()
 
     fun update(backdrop: QuvenGlassBackdrop, beneath: List<GlassGround>) {
         this.beneath = beneath
+        findUnder()
         if (this.backdrop === backdrop) return
         layer?.let(this.backdrop::detach)
         this.backdrop = backdrop
         layer?.let { own -> aura?.let { backdrop.attach(own, it) } }
     }
 
+    // What holds this node would draw it again into itself, so it is left out.
+    private fun findUnder() {
+        under = if (isAttached) beneath.filter { it.liesUnder(this) } else emptyList()
+    }
+
     override fun onAttach() {
+        findUnder()
         val graphics = requireGraphicsContext()
         val created = graphics.createGraphicsLayer()
         val glowing = BackdropAura(graphics, created)
@@ -267,7 +298,6 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
 
     override fun ContentDrawScope.draw() {
         val recording = layer ?: return drawContent()
-        val under = beneath
         recording.record {
             for (ground in under) with(ground) { drawUnder(backdrop.origin) }
             this@draw.drawContent()
