@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
  * @property submenuForm How the menu an entry opens stands to this one.
  * @property submenuWidening How much wider than [width] a menu holding such an entry is.
  * @property windowInset The least room between a menu and the window's sides.
+ * @property paletteLabelSize The size of the names in a row of actions side by side.
  */
 @Immutable
 public data class QuvenGlassMenuMetrics(
@@ -82,6 +83,7 @@ public data class QuvenGlassMenuMetrics(
     val submenuForm: QuvenGlassSubmenuForm = QuvenGlassSubmenuForm.OverRow,
     val submenuWidening: Dp = 0.dp,
     val windowInset: Dp = 8.dp,
+    val paletteLabelSize: TextUnit = 12.sp,
 ) {
     /** Gets the distance from a menu's top to the middle of its first row. */
     internal val firstRowCentre: Dp
@@ -118,6 +120,7 @@ public data class QuvenGlassMenuMetrics(
             paletteLabelCentre = 37.dp,
             submenuForm = QuvenGlassSubmenuForm.Beside,
             submenuWidening = 10.5.dp,
+            paletteLabelSize = 11.sp,
         )
 
         /** Gets the layout of a menu on a phone, as iOS lays out its system menus. */

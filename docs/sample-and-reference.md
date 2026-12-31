@@ -49,11 +49,12 @@ adb shell am start -S -W -n tv.quven.glass.sample/.BenchActivity --es scene glas
 
 The script needs `numpy`, `pillow` and `scipy`; run it before building the iOS reference, which takes the pictures along. There,
 `GLASS_BENCH`, `GLASS_BACKDROP` and `GLASS_OFFSET` name the same three. `flat_RRGGBB` and `wave_x_32_90` are pictures drawn on the
-spot, for reading a colour and a displacement. `adb shell wm size reset` and `wm density reset` give the phone its own screen back.
+spot over the whole window, for reading a colour and a displacement: a wave taken at 0, 90, 180 and 270 degrees, across and down, tells
+where each pixel of a lens has its light from. `adb shell wm size reset` and `wm density reset` give the phone its own screen back.
 
-On a tablet the canvas is an iPad's on its side, 1180 by 820 points: `wm size 2360x1640` and `wm density 320`. The scenes that lay
-controls where an iPad does are `tabs-top`, `bars-top`, `edges-soft-top` and `edges-hard-top`; the iPad shows them in `tabs`, `bars`,
-`edges-soft` and `edges-hard`.
+On a tablet the canvas is an iPad's on its side, 1180 by 820 points: `wm size 2360x1640` and `wm density 320`, or `1640x2360` for one
+held upright. The scenes that lay controls where an iPad does are `tabs-top`, `bars-top`, `edges-soft-top` and `edges-hard-top`; the iPad
+shows them in `tabs`, `bars`, `edges-soft` and `edges-hard`.
 
 Two scenes of the reference ask the system for a choice instead of showing a control, at the places `GLASS_PLACES` lists:
 `askplaces` stands buttons that far from the window's side, each opening a confirmation, and `selections` fields at those heights,

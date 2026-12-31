@@ -56,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
@@ -276,7 +277,7 @@ private fun EditMenu(request: Any, selection: Rect, origin: Offset, actions: Lis
     val metrics = if (standsInTabletWindow()) EditMenuMetrics.Tablet else EditMenuMetrics.Phone
     // What the bars and the keyboard leave of the window.
     val clear = WindowInsets.safeDrawing.let { bars -> bars.getTop(density).toFloat()..(window.height - bars.getBottom(density)).toFloat() }
-    val place = with(density) { EditMenuPlace(selection, origin, window, clear, gap = MenuGap.toPx(), margin = MenuMargin.roundToPx(), favour = AboveFavour.toPx()) }
+    val place = EditMenuPlace(selection, origin, window, clear, metrics.sides, density)
     val room = minOf(window.width - place.margin * 2, with(density) { metrics.maxWidth.roundToPx() })
     val hairlines = remember { LaidOut(emptyList<Float>()) }
     val bar = remember(request) { LaidOut(Rect.Zero) }
@@ -317,22 +318,26 @@ private fun EditMenu(request: Any, selection: Rect, origin: Offset, actions: Lis
  * @property origin The provider's place in the window.
  * @property window The window's size.
  * @property clear From where to where the window is clear of its bars and of the keyboard, in pixels.
- * @property gap The room between the menu and the selection, in pixels.
- * @property margin The least room between the menu and the window's edges, in pixels.
- * @property favour How much less room than below still sends the menu above, in pixels.
+ * @property sides How the capsule stands across the window.
+ * @property density The density the measures are read at.
  */
 internal class EditMenuPlace(
     private val selection: Rect,
     private val origin: Offset,
     private val window: IntSize,
     private val clear: ClosedFloatingPointRange<Float>,
-    private val gap: Float,
-    val margin: Int,
-    private val favour: Float,
+    private val sides: EditMenuSides,
+    private val density: Density,
 ) {
+    private val gap = with(density) { MenuGap.toPx() }
+    private val favour = with(density) { AboveFavour.toPx() }
+
+    /** Gets the least room between the menu and the window's edges, in pixels. */
+    val margin: Int = with(density) { MenuMargin.roundToPx() }
 
     /**
-     * Returns where the capsule stands: on the side of the selection with more room.
+     * Returns where the capsule stands: on the side of the selection with more room, in the middle of the selection as far as
+     * the window's sides let it.
      *
      * @param size The capsule's size.
      * @return Its top left corner, in the provider's coordinates.
@@ -341,7 +346,13 @@ internal class EditMenuPlace(
         val over = origin.y + selection.top - clear.start
         val under = clear.endInclusive - origin.y - selection.bottom
         val top = if (over >= under - favour) selection.top - gap - size.height else selection.bottom + gap
-        return Offset((selection.center.x - size.width / 2f).coerceAtLeast(margin - origin.x), top)
+        return Offset(middleOf(size.width) - size.width / 2f - origin.x, top)
+    }
+
+    // The middle of a capsule a width wide, across the window and never out of it.
+    private fun middleOf(width: Float): Float {
+        val least = margin + width / 2f
+        return sides.middleFor(origin.x + selection.center.x, width, window.width.toFloat(), density).coerceIn(least, maxOf(least, window.width - least))
     }
 
     /**
@@ -477,6 +488,40 @@ private fun EditMenuMore(metrics: EditMenuMetrics, onClick: () -> Unit) {
 private class LaidOut<T>(var value: T)
 
 /**
+ * How an edit menu's capsule stands across the window.
+ *
+ * @property room The room it keeps from the window's sides.
+ * @property lead How far past the middle of the selection its own middle stands.
+ * @property yields How much of what a selection asks of it past that room it still gives, from 0 to 1.
+ */
+internal class EditMenuSides(private val room: Dp, private val lead: Dp, private val yields: Float) {
+
+    /**
+     * Returns where the middle of a capsule stands.
+     *
+     * @param selection The middle of the selection, in pixels from the window's start.
+     * @param width The capsule's width, in pixels.
+     * @param window The window's width, in pixels.
+     * @param density The density the measures are read at.
+     * @return The middle, in pixels from the window's start.
+     */
+    fun middleFor(selection: Float, width: Float, window: Float, density: Density): Float = with(density) {
+        val wanted = selection + lead.toPx()
+        val nearest = room.toPx() + width / 2f
+        val held = if (nearest * 2f < window) wanted.coerceIn(nearest, window - nearest) else window / 2f
+        held + (wanted - held) * yields
+    }
+
+    companion object {
+        /** Gets where an iPhone stands its menu, read for a word at ten places of a line within 0.2 of a point. */
+        val Phone: EditMenuSides = EditMenuSides(room = 32.5.dp, lead = 3.dp, yields = 0.07f)
+
+        /** Gets where an iPad stands its menu, read the same way within 0.2 of a point. */
+        val Tablet: EditMenuSides = EditMenuSides(room = 20.dp, lead = 6.dp, yields = 0f)
+    }
+}
+
+/**
  * The layout of an edit menu's capsule, as the system lays it out on a phone and on a tablet.
  *
  * @property height The capsule's height.
@@ -486,6 +531,7 @@ private class LaidOut<T>(var value: T)
  * @property hairlineColor The colour of the hairline.
  * @property endInset The room before the first action and after the last beyond their own.
  * @property maxWidth The widest the capsule stands.
+ * @property sides How the capsule stands across the window.
  * @property expanded The layout of the menu its chevron expands it into.
  */
 internal class EditMenuMetrics(
@@ -496,16 +542,17 @@ internal class EditMenuMetrics(
     val hairlineColor: Color,
     val endInset: Dp,
     val maxWidth: Dp,
+    val sides: EditMenuSides,
     val expanded: QuvenGlassMenuMetrics,
 ) {
     companion object {
         /** Gets the layout on a phone, measured on the system's edit menu on an iPhone with iOS 27. */
         val Phone: EditMenuMetrics =
-            EditMenuMetrics(44.3.dp, 15.sp, 17.dp, 18.3.dp, Color(0x1FFFFFFF), endInset = 4.dp, Dp.Infinity, QuvenGlassMenuMetrics.Phone)
+            EditMenuMetrics(44.3.dp, 15.sp, 15.5.dp, 18.3.dp, Color(0x1FFFFFFF), endInset = 4.dp, Dp.Infinity, EditMenuSides.Phone, QuvenGlassMenuMetrics.Phone)
 
         /** Gets the layout on a tablet: an iPhone's capsule no wider than this, and a menu of its own, measured on an iPad with iPadOS 27. */
         val Tablet: EditMenuMetrics = with(Phone) {
-            EditMenuMetrics(height, actionSize, actionPadding, hairlineHeight, hairlineColor, endInset, 500.dp, QuvenGlassMenuMetrics.Tablet.copy(width = 236.dp))
+            EditMenuMetrics(height, actionSize, actionPadding, hairlineHeight, hairlineColor, endInset, 500.dp, EditMenuSides.Tablet, QuvenGlassMenuMetrics.Tablet.copy(width = 236.dp))
         }
     }
 }

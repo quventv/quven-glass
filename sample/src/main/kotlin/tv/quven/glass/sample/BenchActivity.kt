@@ -1,6 +1,7 @@
 package tv.quven.glass.sample
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -83,7 +84,7 @@ class BenchActivity : ComponentActivity() {
         }
         val scene = intent.getStringExtra("scene") ?: "glass"
         val name = intent.getStringExtra("backdrop") ?: "hard"
-        val picture = pattern(name) ?: File("/data/local/tmp/quven-bench/backdrop_$name.png")
+        val picture = pattern(name, resources.configuration) ?: File("/data/local/tmp/quven-bench/backdrop_$name.png")
             .takeIf(File::exists)?.let { BitmapFactory.decodeFile(it.path).asImageBitmap() }
         val offset = intent.getFloatExtra("offset", 0f)
         val sweep = intent.getFloatExtra("sweep", 0f)
@@ -172,15 +173,16 @@ class BenchActivity : ComponentActivity() {
  * Draws a picture the optics are read from: `flat_RRGGBB` for the tone, and `wave_x_24_90`, a grey sine across `x` or down
  * `y` with a period in points and a phase in degrees, for the blur and the fold, `line_y_110_24`, a white line three points wide every period from
  * an offset on, `step_x_120`, white up to there and black past it, or `step_x_120_C84040_405BC8`, one colour
- * and then another, for how far light and colour reach.
+ * and then another, for how far light and colour reach. It covers the whole window, so a tablet's bar stands over it as a phone's does.
  *
  * @param name The picture's name.
+ * @param window The window it lies in.
  * @return The picture, or `null` for the name of no pattern.
  */
-private fun pattern(name: String): ImageBitmap? {
+private fun pattern(name: String, window: Configuration): ImageBitmap? {
     val fields = name.split('_')
-    val width = 1260
-    val height = 2736
+    val width = 3 * window.screenWidthDp.coerceAtLeast(420)
+    val height = 3 * window.screenHeightDp.coerceAtLeast(912)
     val pixels = when (fields[0]) {
         "flat" -> IntArray(width * height) { 0xFF000000.toInt() or fields[1].toInt(16) }
         "wave" -> {

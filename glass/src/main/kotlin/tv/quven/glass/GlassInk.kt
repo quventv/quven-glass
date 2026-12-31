@@ -29,23 +29,40 @@ import kotlin.math.ceil
  *
  * @return The decorated modifier.
  */
-public fun Modifier.quvenGlassInk(): Modifier = drawWithCache {
+public fun Modifier.quvenGlassInk(): Modifier = drawnOnce { picture, room ->
+    // Before Android 10 the ground keeps its colours, as no blend takes them away.
+    if (BlendMode.Color.isSupported()) drawInked(picture, room, Greyed)
+    drawInked(picture, room, Dimmed)
+    drawInked(picture, room, Added)
+}
+
+/**
+ * Draws this node, while [isEnlarged], as the picture of it at its own size: what scales the node then enlarges letters already drawn, between two
+ * pixels where that is where they fall, as the system does with the words of a held track. Letters drawn anew come out sharper and on whole pixels.
+ *
+ * @param isEnlarged Reads whether anything scales the node.
+ * @return The decorated modifier.
+ */
+internal fun Modifier.enlargedAsDrawn(isEnlarged: () -> Boolean): Modifier = drawnOnce(isEnlarged) { picture, room -> lay(picture, room) }
+
+// Draws the node into a picture, a little wider than itself, and hands it to be laid down, or draws it as it is where no picture is asked for.
+private fun Modifier.drawnOnce(isAsked: () -> Boolean = { true }, laid: DrawScope.(picture: GraphicsLayer, room: Rect) -> Unit): Modifier = drawWithCache {
     val picture = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
     val room = size.toRect().inflate(Overhang)
     onDrawWithContent {
+        if (!isAsked()) return@onDrawWithContent drawContent()
         picture.record(IntSize(ceil(room.width).toInt(), ceil(room.height).toInt())) {
             translate(Overhang, Overhang) { this@onDrawWithContent.drawContent() }
         }
-        // Before Android 10 the ground keeps its colours, as no blend takes them away.
-        if (BlendMode.Color.isSupported()) drawInked(picture, room, Greyed)
-        drawInked(picture, room, Dimmed)
-        drawInked(picture, room, Added)
+        laid(picture, room)
     }
 }
 
+private fun DrawScope.lay(picture: GraphicsLayer, room: Rect) = translate(room.left, room.top) { drawLayer(picture) }
+
 private fun DrawScope.drawInked(picture: GraphicsLayer, room: Rect, paint: Paint) = drawIntoCanvas { canvas ->
     canvas.saveLayer(room, paint)
-    translate(room.left, room.top) { drawLayer(picture) }
+    lay(picture, room)
     canvas.restore()
 }
 

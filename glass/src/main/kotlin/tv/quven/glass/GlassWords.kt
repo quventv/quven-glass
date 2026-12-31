@@ -19,6 +19,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.floor
 
 /**
@@ -40,22 +41,24 @@ internal fun GlassWords(
 ) = BasicText(text, modifier, style.quvenEvenInk(), maxLines = maxLines, overflow = overflow)
 
 /**
- * Draws a word at the very middle of the room it is given, between two pixels where that is where the middle falls, as the system sets the
- * days of a calendar and the value in a ring: the word is drawn on whole pixels, and that picture of it laid where it belongs. Its middle is that of its exact width
- * rounded up, where a layout sums widths rounded letter by letter and keeps to whole pixels.
+ * Draws a word with its middle at the very middle of the room it is given, or at another share of it, between two pixels where that is where it
+ * falls, as the system sets the days of a calendar, their names and the value in a ring: the word is drawn on whole pixels, and that picture of it
+ * laid where it belongs. Its middle is that of its exact width rounded up, where a layout sums widths rounded letter by letter and keeps to whole
+ * pixels.
  *
  * @param text The word, on one line.
  * @param style Its style.
+ * @param at Where its middle stands, as a share of the room's width from its start.
  */
 @Composable
-internal fun CentredWords(text: String, style: TextStyle) {
+internal fun CentredWords(text: String, style: TextStyle, at: Float = 0.5f) {
     val measurer = rememberTextMeasurer(cacheSize = 1)
     val width = remember(text, style, measurer) { measurer.measure(text, style.copy(textMotion = TextMotion.Animated), maxLines = 1).size.width }
     GlassWords(
         text,
         Modifier.layout { word, constraints ->
             val placed = word.measure(constraints.copyMaxDimensions())
-            val left = (constraints.maxWidth - width) / 2f
+            val left = constraints.maxWidth * (if (layoutDirection == LayoutDirection.Rtl) 1f - at else at) - width / 2f
             layout(constraints.maxWidth, placed.height) {
                 placed.placeWithLayer(floor(left).toInt(), 0) {
                     translationX = left - floor(left)

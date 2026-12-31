@@ -2,6 +2,7 @@ package tv.quven.glass
 
 import android.app.Application
 import android.content.res.Configuration
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,5 +26,17 @@ class GlassScreenTest {
     fun aTabletsRims_areLessLitThanAPhones() {
         assertEquals(1f, GlassScreen().rimShare, 0f)
         assertEquals(0.72f, GlassScreen(isTablet = true).rimShare, 0f)
+    }
+
+    @Test
+    fun aHeldLensHasAWiderLine_andWiderStillOnATablet() {
+        val lens = GlassLensThumb.LensMaterial.rim
+        val phone = GlassScreen()
+        val tablet = GlassScreen(isTablet = true)
+
+        assertEquals(0.5.dp, QuvenGlassRim.Frosted.lineOn(phone))
+        assertEquals("glass at rest has one line on every screen", QuvenGlassRim.Frosted.lineOn(phone), QuvenGlassRim.Frosted.lineOn(tablet))
+        assertEquals(0.6.dp, lens.lineOn(phone))
+        assertEquals(1.dp, lens.lineOn(tablet))
     }
 }

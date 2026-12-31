@@ -1,6 +1,7 @@
 package tv.quven.glass
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -10,7 +11,7 @@ import androidx.compose.ui.util.lerp
  * Describes how glass blurs the backdrop: a near-sharp picture of it, which the lens bends, under the glow of what lies
  * around each point, which stays in place, as Apple's glass keeps an edge readable under a soft light.
  *
- * @property sharp The standard deviation of the picture's blur.
+ * @property sharp The standard deviation of the picture's blur, never less on the screen than spreads an edge over one pixel; 0 for a picture left as it is.
  * @property wide The standard deviation of the glow's.
  * @property share How much of the luminance the glass passes is the glow's, from 0, the picture alone, to 1, the glow alone.
  * @property colour How much of the colour is the glow's.
@@ -48,7 +49,18 @@ public data class QuvenGlassFrost(
     internal val glowsAlone: Boolean
         get() = share == 1f && colour == 1f && shade == 1f && contrast == 0f
 
+    /**
+     * Returns the picture's blur on a screen: the thinnest glass of an iPhone and of an iPad spreads an edge of the page over the same third of a
+     * pixel, three pixels to the point or two.
+     *
+     * @param density The screen's.
+     * @return The standard deviation, in pixels.
+     */
+    internal fun sharpOn(density: Density): Float = if (sharp == 0.dp) 0f else with(density) { sharp.toPx() }.coerceAtLeast(LeastSharp)
+
     public companion object {
+        private const val LeastSharp = 0.7f
+
         /** Gets glass that does not blur. */
         public val None: QuvenGlassFrost = uniform(0.dp)
 

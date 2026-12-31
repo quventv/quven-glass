@@ -286,8 +286,10 @@ internal class SheetFloat(val width: Float, val bottomGap: Float, val mediumTop:
  */
 internal fun floatingSheet(width: Float, height: Float, density: Density): SheetFloat? = with(density) {
     if (!isTabletWindow(width, height)) return null
-    val bottom = FloatingBottomGap.toPx()
-    SheetFloat(FloatingWidth.toPx(), bottom, height - bottom - FloatingMediumHeight.toPx(), FloatingLargeTop.toPx())
+    val bottomGap = FloatingBottomGap.toPx()
+    val largeTop = FloatingLargeTop.toPx()
+    val fullHeight = height - bottomGap - largeTop
+    SheetFloat(FloatingWidth.toPx(), bottomGap, height - bottomGap - fullHeight * FloatingMediumShare, largeTop)
 }
 
 /**
@@ -535,10 +537,10 @@ private const val BeyondResistance = 0.3f
 private const val FlingProjectionSeconds = 0.15f
 private const val CloseShare = 0.5f
 
-// Measured on the system's sheet on an iPad, in a window 1180 by 820.
+// Measured on the system's sheet on an iPad, in a window 1180 by 820 and in one 820 by 1180.
 private val FloatingWidth = 580.dp
 private val FloatingBottomGap = 25.5.dp
-private val FloatingMediumHeight = 426.5.dp
+private const val FloatingMediumShare = 0.56f
 private val FloatingLargeTop = 32.dp
 private const val SettleStiffness = 372f
 // Read on an iPhone with iOS 27, whose sheet keeps to this curve within a hundredth of its way, the screen darkening with it.

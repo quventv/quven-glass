@@ -11,8 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.core.graphics.createBitmap
 
@@ -39,6 +43,18 @@ internal fun ComposeContentTestRule.setMenuContent(metrics: QuvenGlassMenuMetric
             QuvenGlassMenuHost(host, backdrop = null, metrics = metrics)
         }
     }
+}
+
+/**
+ * Returns how the words of a node are laid out.
+ *
+ * @param text The words.
+ * @return Their layout.
+ */
+internal fun ComposeContentTestRule.layoutOf(text: String): TextLayoutResult {
+    val layouts = mutableListOf<TextLayoutResult>()
+    onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    return layouts.single()
 }
 
 /**

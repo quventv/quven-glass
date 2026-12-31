@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -48,6 +48,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle as DayNameStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -85,8 +86,8 @@ public fun QuvenGlassDatePicker(
     val words = CalendarText.merge(textStyle)
     BoxWithConstraints(modifier.widthIn(max = CalendarMaxWidth).padding(top = CalendarTop, bottom = CalendarFoot)) {
         val look = remember(accent, words, locale) { DayLook(accent, words, locale) }
-        // A day stands in a square cell as wide as a seventh of the calendar, so it shrinks with the room it is given.
-        val cell = (maxWidth - CalendarSide * 2) / DaysOfWeek
+        // A day stands in a square cell as wide as a seventh of the calendar, cut to a whole pixel: 48.33 pt on an iPhone, 48.5 on an iPad.
+        val cell = with(LocalDensity.current) { floor(maxWidth.toPx() / DaysOfWeek).toDp() }
         Column {
             Row(Modifier.fillMaxWidth().padding(start = HeadInset, end = HeadEnd).height(HeadHeight), verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -106,18 +107,17 @@ public fun QuvenGlassDatePicker(
                 MonthWheels(month, range, locale, words, Modifier.fillMaxWidth()) { shown = it.toString() }
                 return@Column
             }
-            Row(Modifier.fillMaxWidth().padding(top = WeekdayDrop).offset(x = WeekdaysShift)) {
+            // The names' columns are a seventh of the calendar and are not cut, so a name may stand between two pixels.
+            Box(Modifier.fillMaxWidth().padding(top = WeekdayDrop).height(WeekdayHeight), contentAlignment = Alignment.CenterStart) {
                 repeat(DaysOfWeek) { index ->
                     val day = first.plus(index.toLong())
-                    Box(Modifier.weight(1f).height(WeekdayHeight), contentAlignment = Alignment.Center) {
-                        CentredWords(day.getDisplayName(DayNameStyle.SHORT, locale).uppercase(locale), words.merge(WeekdayText))
-                    }
+                    CentredWords(day.getDisplayName(DayNameStyle.SHORT, locale).uppercase(locale), words.merge(WeekdayText), at = (index + 0.5f) / DaysOfWeek)
                 }
             }
             monthCells(month, first).chunked(DaysOfWeek).forEach { week ->
-                Row(Modifier.fillMaxWidth().padding(end = CalendarSide * 2).offset(x = DaysShift)) {
+                Row(Modifier.fillMaxWidth()) {
                     week.forEach { day ->
-                        Box(Modifier.weight(1f).height(cell), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(cell), contentAlignment = Alignment.Center) {
                             if (day != null) Day(day, DayStanding(chosen = day == selected, today = day == today, offered = day in range), look) { onSelect(day) }
                         }
                     }
@@ -251,7 +251,6 @@ private const val DaysOfWeek = 7
 private const val TodayShare = 0.12f
 private const val DisabledShare = 0.3f
 private val CalendarMaxWidth = 340.dp
-private val CalendarSide = 1.dp
 private val CalendarTop = 12.7.dp
 private val CalendarFoot = 8.dp
 private val HeadInset = 11.67.dp
@@ -260,10 +259,6 @@ private val HeadHeight = 44.dp
 private val WeekdayDrop = 11.73.dp
 private val WeekdayHeight = 18.dp
 
-/** The room beside the days' names, which are laid out a little wider than the days under them. */
-// The names and the numbers stand this far past the middle of their columns.
-private val WeekdaysShift = 0.33.dp
-private val DaysShift = 0.33.dp
 private val DaySize = 44.dp
 private val DayGap = 3.dp
 private val ArrowTouch = DpSize(27.dp, 36.dp)

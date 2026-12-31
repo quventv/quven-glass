@@ -279,13 +279,15 @@ final class BenchScroll {
 /// A picture the optics are read from: `flat_RRGGBB` for the tone, and `wave_x_24_90`, a grey sine across `x` or down `y` with a
 /// period in points and a phase in degrees, for the blur and the fold, and `line_y_110_24`, a white line three points wide every period
 /// from an offset on, for where each pixel takes its light, and `step_x_120`, white up to there and black past it, or
-/// `step_x_120_C84040_405BC8`, one colour and then another, for how far light and colour reach.
+/// `step_x_120_C84040_405BC8`, one colour and then another, for how far light and colour reach. It covers the whole window, so a
+/// tablet's bar stands over it as a phone's does.
 struct BenchPattern {
     let picture: UIImage
 
     init?(_ name: String) {
         let fields = name.split(separator: "_").map(String.init)
-        let width = 1260, height = 2736
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.coordinateSpace.bounds.size }.first ?? .zero
+        let width = 3 * Int(max(window.width, 420)), height = 3 * Int(max(window.height, 912))
         var pixels = [UInt32](repeating: 0, count: width * height)
         switch fields.first {
         case "flat":
@@ -419,6 +421,7 @@ struct BenchScene: View {
                     case "buttons": BenchButtons()
                     case "values": BenchValues()
                     case "fields": BenchFields()
+                    case "across": BenchAcross()
                     case "selections": BenchSelections()
         case "readings": BenchReadings()
         case "wheel": BenchWheel()
@@ -576,6 +579,16 @@ struct BenchSelections: View {
         ForEach(Bench.places.indices, id: \.self) { index in
             TextField("", text: $words[index]).textFieldStyle(.roundedBorder).inter(17).frame(width: 372).at(24, Bench.places[index])
         }
+    }
+}
+
+/// A line of short words across a field, to see where along the window the menu of a selection stands.
+struct BenchAcross: View {
+    @State private var words = "one two six ten one two six ten one two"
+
+    var body: some View {
+        Color.black
+        TextField("", text: $words).textFieldStyle(.roundedBorder).inter(17).frame(width: 372).at(24, 260)
     }
 }
 

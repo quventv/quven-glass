@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.coroutines.runBlocking
@@ -93,6 +94,8 @@ class PillLiftingTest {
 
         assertEquals(Rect(-15f, -2.5f, 95f, 52.5f), growth.carried(Rect(0f, 0f, 100f, 50f), Density(1f)))
         assertEquals(Offset(150f, 25f), growth.carried(Rect(100f, 0f, 200f, 50f), Density(1f)).center)
+        assertTrue(growth.isGrown)
+        assertFalse("at rest its options are drawn as they are", TrackGrowth(DpSize(300.dp, 50.dp)) { 1f }.isGrown)
     }
 
     @Test

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
  * @property outset How far outside the edge that shows the lens begins, as if its glass went on a little under the rim: the bend reads its
  * depth from there.
  * @property partingAgainst How much of [parting] goes against the edge's normal at the lens's ends, and not along the edge.
+ * @property partingSides What [parting] is along the lens's short edges.
  */
 @Immutable
 public data class QuvenGlassLens(
@@ -38,7 +39,8 @@ public data class QuvenGlassLens(
     val parting: Dp = 0.dp,
     val partingWidth: Dp = 0.dp,
     val outset: Dp = 0.dp,
-    val partingAgainst: Float = 0.38f,
+    val partingAgainst: Float = 0.3f,
+    val partingSides: Dp = 2.dp,
 ) {
 
     /**
@@ -53,20 +55,20 @@ public data class QuvenGlassLens(
      * Returns which way red is gathered for a normal of the edge, blue going the other: two rows of a matrix, what it goes across and what it goes
      * down.
      *
-     * Read all round two lenses of an iPhone with iOS 27: along the long edges by [parting], by [partingAgainst] of it against the normal at the short ones,
-     * and along those as far in either. Apple parts the colours along the axes of the panel, not of the window: on an iPhone or an iPad on its
-     * side red stands where blue does on the same device upright.
+     * Read all round the lenses of an iPhone with iOS 27, upright and on its side, and of an iPad: along the long edges by [parting], along the short
+     * ones by [partingSides], by [partingAgainst] of the first against the normal at the short ones, and by half a point along it at the long ones.
+     * On a screen that lies on its side red and blue change places.
      *
      * @param isOnItsSide Whether the screen is wider than it is tall.
      * @return The matrix, in dp.
      */
     internal fun partingAxes(isOnItsSide: Boolean): FloatArray {
-        val along = parting.value
-        val against = -partingAgainst * along
-        return if (isOnItsSide) floatArrayOf(0f, -PartingSides, -along, against) else floatArrayOf(against, along, PartingSides, 0f)
+        val red = if (isOnItsSide) -1f else 1f
+        val along = red * parting.value
+        return floatArrayOf(-partingAgainst * along, along, red * partingSides.value, red * PartingOnward)
     }
 
     private companion object {
-        const val PartingSides = 2.4f
+        const val PartingOnward = 0.5f
     }
 }

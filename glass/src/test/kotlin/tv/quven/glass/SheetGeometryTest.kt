@@ -16,18 +16,26 @@ class SheetGeometryTest {
     fun onAnIPadSizedWindow_theSheetFloatsAsTheSystemsDoes_atHalfAndAtFullHeight() {
         val geometry = SheetGeometry(820f, 24f, floatingSheet(1180f, 820f, density))
 
-        assertEquals(368f, geometry.topOf(QuvenGlassSheetDetent.Medium), 0.01f)
+        assertEquals(367.5f, geometry.topOf(QuvenGlassSheetDetent.Medium), 0.01f)
         assertEquals(32f, geometry.topOf(QuvenGlassSheetDetent.Large), 0.01f)
-        assertEquals(Rect(300f, 368f, 880f, 794.5f), geometry.boundsAt(368f, 1180f, 9f, 574f))
+        assertEquals(Rect(300f, 367.5f, 880f, 794.5f), geometry.boundsAt(367.5f, 1180f, 9f, 574f))
         assertEquals(Rect(300f, 32f, 880f, 794.5f), geometry.boundsAt(32f, 1180f, 9f, 574f))
         assertSame(SheetFurniture.Floating, geometry.furniture)
+    }
+
+    @Test
+    fun onAnIPadHeldUpright_halfHeightIsTheSameShareOfTheFullOne() {
+        val geometry = SheetGeometry(1180f, 24f, floatingSheet(820f, 1180f, density))
+
+        assertEquals(525.9f, geometry.topOf(QuvenGlassSheetDetent.Medium), 0.01f)
+        assertEquals(Rect(120f, 32f, 700f, 1154.5f), geometry.boundsAt(geometry.topOf(QuvenGlassSheetDetent.Large), 820f, 9f, 574f))
     }
 
     @Test
     fun aFloatingSheet_slidesDownWhole_onItsWayOut() {
         val geometry = SheetGeometry(820f, 24f, floatingSheet(1180f, 820f, density))
 
-        assertEquals(426.5f, geometry.boundsAt(700f, 1180f, 9f, 574f).height, 0.01f)
+        assertEquals(427f, geometry.boundsAt(700f, 1180f, 9f, 574f).height, 0.01f)
     }
 
     @Test

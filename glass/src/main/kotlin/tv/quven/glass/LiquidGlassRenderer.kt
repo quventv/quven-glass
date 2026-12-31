@@ -98,7 +98,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         val forms = surfaces.map(GlassSurface::form)
         // One blur serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
         val frost = style.frostFor(surfaces.maxOf(GlassSurface::restSide), this)
-        val sigma = if (frost.glowsAlone) 0f else frost.sharp.toPx()
+        val sigma = if (frost.glowsAlone) 0f else frost.sharpOn(this)
         val least = marginAround(style)
         val outreach = forms.maxOf { style.lens.outreach(it.rect.minDimension) }
         val margin = if (style.blursWithin) 0f else max(glassMargin(forms, sigma * MarginPerSigma, style.zoom) + outreach, least.toPx())

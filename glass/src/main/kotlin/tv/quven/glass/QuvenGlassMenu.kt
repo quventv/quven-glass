@@ -352,7 +352,8 @@ internal fun MenuPalette(actions: List<PaletteAction>, modifier: Modifier = Modi
                     style = menu.textStyle.merge(
                         TextStyle(
                             color = menu.colors.label,
-                            fontSize = PaletteLabelSize,
+                            fontSize = metrics.paletteLabelSize,
+                            fontWeight = FontWeight.Medium,
                             lineHeight = PaletteLabelLine.value.sp,
                             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
                         ),
@@ -687,7 +688,6 @@ private object FromTheFoot : Arrangement.Vertical {
 private val TrailingGap = 8.dp
 
 // Measured on the palette heading an expanded edit menu on an iPad.
-private val PaletteLabelSize = 12.sp
 private val PaletteLabelLine = 14.dp
 private val PaletteCorner = 12.dp
 internal const val PaletteGlyphTag = "quven-glass-palette-glyph"

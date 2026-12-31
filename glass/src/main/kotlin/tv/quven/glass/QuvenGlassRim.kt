@@ -1,6 +1,8 @@
 package tv.quven.glass
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * Describes the colour of the light at the rim of glass: a bright line at its edge with a sheen inside it, and the dark line just outside.
@@ -29,7 +31,17 @@ public data class QuvenGlassRim(
     val shines: Float = 1f,
     val below: Float = 1f,
 ) {
+    /**
+     * Returns how wide the dark line outside the edge is: that of a held lens, which goes on all round it, as wide as the screen has it.
+     *
+     * @param screen The screen it is drawn on.
+     * @return The width.
+     */
+    internal fun lineOn(screen: GlassScreen): Dp = if (rings == 0f) Line else screen.ring
+
     public companion object {
+        private val Line = 0.5.dp
+
         /** Gets the rim of frosted glass, which mirrors what lies 3.5 to 19 dp outside it, measured on an iPhone with iOS 27. */
         public val Frosted: QuvenGlassRim = QuvenGlassRim(mirrors = 1f, vivid = 2.07f, spares = 0f, bites = 0.7f)
 

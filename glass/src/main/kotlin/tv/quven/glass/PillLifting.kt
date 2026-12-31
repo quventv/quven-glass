@@ -173,8 +173,8 @@ internal fun lensAbout(centre: Offset, rest: Size, growth: Size, lift: Float): R
  */
 internal fun platterUnder(lift: Float): Float = 1f - lift.coerceIn(0f, 1f).pow(5)
 
-/** How much larger the lens is than the pill it lifts from, before the track grows it, as read on an iPhone with iOS 27. */
-private val LensGrowth = DpSize(16.9.dp, 15.95.dp)
+/** How much larger the lens is than the pill it lifts from, before the track grows it, as the dark line about it tells on an iPhone with iOS 27. */
+private val LensGrowth = DpSize(16.dp, 16.dp)
 
 /** The share of the lift by which the lens has fully appeared. */
 private const val LensShown = 0.3f
@@ -187,19 +187,23 @@ private const val LensShown = 0.3f
  */
 internal class TabLens(val magnifies: Float, val material: QuvenGlassStyle) {
     companion object {
-        private fun glass(shines: Float, rings: Float, edge: QuvenGlassLens): QuvenGlassStyle =
-            GlassLensThumb.LensMaterial.copy(rim = GlassLensThumb.LensMaterial.rim.copy(shines = shines, rings = rings), lens = edge)
+        private fun glass(shines: Float, edge: QuvenGlassLens): QuvenGlassStyle =
+            GlassLensThumb.LensMaterial.copy(rim = GlassLensThumb.LensMaterial.rim.copy(shines = shines), lens = edge)
 
         /** Gets the lens of an iPhone's bar, 71 pt tall. */
         val Phone: TabLens = TabLens(
             magnifies = 0.158f,
-            glass(shines = 0.57f, rings = 0.32f, GlassLensThumb.heldEdge(fold = 15.4.dp, gathers = true).copy(bevel = 7.37.dp, parting = 6.34.dp, partingWidth = 14.2.dp, outset = 0.09.dp)),
+            glass(shines = 0.57f, GlassLensThumb.heldEdge(fold = 15.4.dp, gathers = true).copy(bevel = 7.37.dp, parting = 6.37.dp, partingWidth = 13.8.dp, outset = 0.09.dp)),
         )
 
         /** Gets the lens of the bar at the top of an iPad's window, 53.5 pt tall, read upright and on its side: it leaves the words at their size. */
         val Tablet: TabLens = TabLens(
             magnifies = 0f,
-            glass(shines = 1.18f, rings = 0.48f, GlassLensThumb.heldEdge(fold = 10.dp, gathers = true).copy(bevel = 7.2.dp, parting = 3.4.dp, partingWidth = 10.dp, outset = 0.09.dp, partingAgainst = 0.14f)),
+            glass(
+                shines = 1.18f,
+                GlassLensThumb.heldEdge(fold = 8.3.dp, gathers = true)
+                    .copy(bevel = 4.64.dp, parting = 4.8.dp, partingWidth = 9.9.dp, outset = 0.09.dp, partingSides = 1.45.dp),
+            ),
         )
     }
 }

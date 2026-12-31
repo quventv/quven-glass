@@ -25,7 +25,7 @@ class QuvenGlassStyleTest {
         assertEquals(QuvenGlassRim.Frosted, QuvenGlassStyle.Standard.rim)
         assertEquals(QuvenGlassRim.Frosted, QuvenGlassStyle.Standard.tinted(Color.Red).rim)
         assertEquals(QuvenGlassRim.Clear, QuvenGlassStyle.Clear.rim)
-        assertEquals("a lens has the light of any rim and mirrors nothing", QuvenGlassRim.Frosted.copy(mirrors = 0f, rings = 0.4f), GlassLensThumb.LensMaterial.rim)
+        assertEquals("a lens has the light of any rim and mirrors nothing", QuvenGlassRim.Frosted.copy(mirrors = 0f, bites = 0f, rings = 0.65f), GlassLensThumb.LensMaterial.rim)
         assertEquals("a lens catches as much light as any glass", QuvenGlassStyle.Standard.specular, GlassLensThumb.LensMaterial.specular, 0f)
     }
 
@@ -119,6 +119,18 @@ class QuvenGlassStyleTest {
         assertEquals((GlassOpacityLevels[1].largeTone.depth + GlassOpacityLevels[2].largeTone.depth) / 2f, between.largeTone.depth, 0.0001f)
         assertEquals(glassOpacityAt(1f).thickTone, glassOpacityAt(3f).thickTone)
         assertEquals(glassOpacityAt(0f).thickFrost, glassOpacityAt(-1f).thickFrost)
+    }
+
+    @Test
+    fun theFinestFrost_softensAnEdgeOnEveryScreen_andACoarserOneAsManyPointsAsItIsGiven() {
+        val finest = QuvenGlassStyle.Standard.thinFrost
+        val coarse = QuvenGlassStyle.Standard.largeFrost
+
+        listOf(1.5f, 2f, 2.625f, 3f).forEach { screen ->
+            assertTrue("$screen", softens(finest.sharpOn(Density(screen))))
+            assertEquals("$screen", coarse.sharp.value * screen, coarse.sharpOn(Density(screen)), 0.001f)
+            assertEquals("$screen", 0f, QuvenGlassFrost.None.sharpOn(Density(screen)), 0f)
+        }
     }
 
     @Test

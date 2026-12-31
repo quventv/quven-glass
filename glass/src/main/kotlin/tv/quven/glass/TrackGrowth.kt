@@ -31,6 +31,10 @@ internal fun Modifier.scaledAbout(times: () -> Float, about: Density.() -> Offse
  */
 internal class TrackGrowth(private val span: DpSize, private val scale: () -> Float) {
 
+    /** Gets a value indicating whether the track stands at another size than at rest. */
+    val isGrown: Boolean
+        get() = scale() != 1f
+
     /** Gets the modifier that grows what the track holds with it. */
     val modifier: Modifier = Modifier.scaledAbout(scale) { middle(this) }
 

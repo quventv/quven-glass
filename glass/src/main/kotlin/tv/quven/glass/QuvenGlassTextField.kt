@@ -64,7 +64,7 @@ public fun QuvenGlassTextField(
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth().semantics { contentDescription = label ?: placeholder },
         enabled = enabled,
-        textStyle = words,
+        textStyle = words.quvenEvenInk(),
         singleLine = true,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,

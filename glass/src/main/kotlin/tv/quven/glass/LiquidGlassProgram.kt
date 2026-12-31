@@ -56,7 +56,7 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     FarLook("farLook", 2),
     Light("light", 4),
     RimLook("rimLook", 4),
-    Detail("detail", 3),
+    Detail("detail", 4),
     LensLook("lensLook", 4),
     Parting("parting", 4),
     RimDark("rimDark", 4),
@@ -94,7 +94,7 @@ internal const val LiquidGlassContent = "content"
  *
  * Lens. The edge is a quarter of a circle: `shapeBevel` holds its width `w` and how far in the rim shows, `r`, and a pixel at a
  * depth `d` shows the backdrop `r (1 - sqrt(1 - (1 - d / w)^2))` further in. Red and blue part by `detail.x` of the bend;
- * `detail.y` is the pixels in a density-independent pixel.
+ * `detail.y` is the pixels in a density-independent pixel, and `detail.w` how far outside the edge the dark line goes.
  *
  * Colour. The picture `x` the lens bends gives way, by `shapeYield`, to the aura `h`, the wide blur, which stays in place and which the
  * layer keeps at `aura`, wherever `h` is the darker of the two, colour by colour. What is left of it and `h` show with their luminances `X`
@@ -141,7 +141,7 @@ uniform float4 farEdge;
 uniform float2 farLook;
 uniform float4 light;
 uniform float4 rimLook;
-uniform float3 detail;
+uniform float4 detail;
 uniform float4 lensLook;
 uniform float4 parting;
 uniform float4 rimDark;
@@ -179,15 +179,11 @@ const float PILL_CURVE = 2.5;
 const float MIN_SPREAD_PX = 0.5;
 // How much further a lens gathers for its shorter side, read on three from 38 to 73 pt tall.
 const float SPREAD_BY_SIDE = 0.0152;
-// How much more a lens bends the furthest red of its spectrum, and less the furthest blue.
-const float DISPERSION = 0.145;
-// How much smaller all round the lens of a colour is than green's, as a share of its spectrum's reach, for each whole of the share by which it
-// gathers further out: a tab bar's furthest red has a lens 0.69 dp smaller, and its furthest blue one as much larger.
-const float LENS_OF_ITS_OWN = 0.75;
 // How far apart the three places a pixel of a lens is the mean of stand on the screen: together they cover two pixels.
 const float FOOTPRINT_PX = 0.667;
-// How far what a lens gathers leans outward from its middle, as a tangent, half its width away.
-const float LEAN = 0.58;
+// How fast what a lens gathers turns outward along its length, for the angle about its middle in the lens's own proportions.
+const float LEAN = 0.74;
+const float QUARTER_TURNS = 0.63662;
 // The shade of a lens's rim: its outline drawn in by the first, dropped by the second and blurred by the third.
 const float SHADE_INSET_DP = 2.75;
 const float SHADE_DROP_DP = 7.95;
@@ -201,7 +197,6 @@ const float LINE_FALL = 0.21;
 const float SHEEN_GAIN = 0.075;
 const float SHEEN_DP = 2.6;
 const float LINE_SPREAD = 0.6;
-const float DARK_LINE_DP = 0.5;
 // Apple's continuous corner, read from fringes under clear glass on an iPhone with iOS 27: it reaches 1.528665 times the radius it is given
 // along both sides, |x|^3.61 + |y|^3.61 about the point that far in.
 const float CORNER_POWER = 3.61;
@@ -212,8 +207,8 @@ const float SHOULDER_INSET = 0.0172;
 const half LINE_KEEPS = 0.1;
 const half LINE_SPARES = 0.6;
 const half LINE_BRIGHT = 0.55;
-// How dark the line about glass is where it is drawn over what it cannot read.
-const float SEEN_THROUGH_LINE = 0.13;
+// How dark the line about glass is where it is drawn over what it cannot read: what the line takes of a middle grey.
+const half SEEN_THROUGH_LINE = 0.6;
 const half TINT_SHARPNESS = 0.44;
 const half TINT_SHINE = 0.38;
 const half TINT_SHINE_OWN = 1.4;
@@ -303,14 +298,15 @@ float foldAt(float depth, float2 bevel) {
     return bevel.y * (1.0 - sqrt(1.0 - across * across));
 }
 
-// The way a lens wider than it is tall gathers: not along the outline's normal `n`, but leaning outward from its middle, more the nearer the end of
-// its straight edge, and less again the further its end has turned.
+// The way a lens wider than it is tall gathers: along the outline's normal `n`, and outward along its length too, by the angle about its middle in the
+// lens's own proportions: a quarter turn, as much as along the normal, on the line halfway down it, and less again the further its end has turned.
 float2 leaning(float2 n, float2 coord, float4 rect) {
     float2 halves = 0.5 * (rect.zw - rect.xy);
     float2 q = coord - 0.5 * (rect.xy + rect.zw);
-    float upright = 1.0 - acos(min(abs(n.y), 1.0)) * 0.63662;
-    float lean = LEAN * min(abs(q.x), max(halves.x - halves.y, 0.0)) / halves.x * upright * upright;
-    return normalize(n + lean * float2(sign(q.x) * abs(n.y), -sign(n.y) * abs(n.x)));
+    float upright = 1.0 - acos(min(abs(n.y), 1.0)) * QUARTER_TURNS;
+    float along = LEAN * min(abs(q.x), max(halves.x - halves.y, 0.0)) / halves.x;
+    float lean = atan(along, max(abs(q.y) / halves.y, 0.001)) * QUARTER_TURNS * upright * upright;
+    return n + lean * float2(sign(q.x) * abs(n.y), -sign(n.y) * abs(n.x));
 }
 
 // How far the furthest of a lens's spectrum is gathered along its edge, `n` the edge's normal: red this way, blue the other.
@@ -603,11 +599,11 @@ half3 answering(Ground g, half3 rgb, half3 seen, float2 at) {
 }
 
 // How far from a point at a depth inside the edge the light it shows comes from. The rim folds inward along the edge's normal; a lens also gathers
-// what lies about its middle from `lensLook.y` further out, gone as a parabola at the depth `lensLook.x`, but nothing past its own edge. Read on
-// an iPhone with iOS 27, within 0.1 of a point all round four lenses. `shown` is the depth inside the edge that
-// shows, `detail.z` less than the lens's own; `share` how far out the glass gathers the colour asked, 1 for green, and how small its lens is.
-float2 bentFrom(float2 coord, float shown, float2 n, Ground g, float share) {
-    float depth = shown + detail.z - LENS_OF_ITS_OWN * lensLook.w * (share - 1.0);
+// what lies about its middle from `lensLook.y` further out, gone as a parabola at the depth `lensLook.x`, but nothing past the rectangle it stands
+// in: at a round end that is further than its outline. Read on an iPhone with iOS 27 and on an iPad, all colours bent alike. `shown` is the depth inside
+// the edge that shows, `detail.z` less than the lens's own.
+float2 bentFrom(float2 coord, float shown, float2 n, Ground g) {
+    float depth = shown + detail.z;
     if (depth < 0.0) {
         return float2(0.0);
     }
@@ -615,8 +611,8 @@ float2 bentFrom(float2 coord, float shown, float2 n, Ground g, float share) {
     if (lensLook.y > 0.0 && depth < lensLook.x) {
         float left = 1.0 - depth / lensLook.x;
         float side = min(g.rect.z - g.rect.x, g.rect.w - g.rect.y);
-        bent += leaning(n, coord, g.rect) * ((lensLook.y + SPREAD_BY_SIDE * side) * share * left * left);
-        bent -= n * max(dot(bent, n) - depth, 0.0);
+        bent += leaning(n, coord, g.rect) * ((lensLook.y + SPREAD_BY_SIDE * side) * left * left);
+        bent = clamp(coord + bent, g.rect.xy - detail.z, g.rect.zw + detail.z) - coord;
     }
     return bent;
 }
@@ -636,17 +632,17 @@ void landing(Ground g, float2 coord, float2 bent, out float2 at, out float2 arou
     }
 }
 
-// The backdrop as a lens shows it at a point in the colour that gathers by `share`, or as it is outside the lens of that colour.
+// The backdrop as a lens shows it at a point, or as it is outside the lens.
 // Near its edge a lens shrinks what it shows, so a pixel there is the mean of three places across the edge, as a GPU with smaller copies of the
 // picture would take it: read at one alone, the rim would be all sharp grains.
-half3 throughLens(float2 coord, float share) {
+half3 throughLens(float2 coord) {
     Ground g = groundAt(coord);
     float2 n = g.edge.xy / max(length(g.edge.xy), EPSILON);
     half3 sum = half3(0.0);
     for (int i = -1; i <= 1; i++) {
         float outward = float(i) * FOOTPRINT_PX;
         float2 place = coord + n * outward;
-        sum += pictureAt(place + bentFrom(place, -g.edge.z - outward, n, g, share));
+        sum += pictureAt(place + bentFrom(place, -g.edge.z - outward, n, g));
     }
     return sum / 3.0;
 }
@@ -657,9 +653,8 @@ half3 spectrumAt(float2 coord, half3 middle, float2 reach) {
     half3 gathered = half3(0.0, middle.g / 3.0, 0.0);
     for (int i = 1; i <= 3; i++) {
         float2 away = reach * (float(i) / 3.0);
-        float parted = DISPERSION * float(i) / 3.0;
-        half3 ahead = throughLens(coord + away, 1.0 + parted);
-        half3 behind = throughLens(coord - away, 1.0 - parted);
+        half3 ahead = throughLens(coord + away);
+        half3 behind = throughLens(coord - away);
         half further = half(i);
         gathered += half3(ahead.r * further / 6.0, (ahead.g + behind.g) * (3.0 - further) / 9.0, behind.b * further / 6.0);
     }
@@ -670,7 +665,7 @@ half3 spectrumAt(float2 coord, half3 middle, float2 reach) {
 // along the edge, `lensLook.w` wide, mixed in less the deeper the point, down to nothing at the depth `lensLook.z`.
 half3 broughtBack(float2 coord, float2 at, float2 n, float depth, float2 bent) {
     if (lensLook.w > 0.0 && depth < lensLook.z) {
-        half3 seen = throughLens(coord, 1.0);
+        half3 seen = throughLens(coord);
         return mix(spectrumAt(coord, seen, spectrumReach(n)), seen, half(depth / lensLook.z));
     }
     half3 x = pictureAt(at);
@@ -724,12 +719,12 @@ half4 main(float2 coord) {
     Ground g = groundAt(coord);
     float d = g.edge.z;
     half shade = rimDark.x > 0.0 ? shadeAt(coord) : 0.0;
-    if (d > 1.0 + DARK_LINE_DP * pixel) {
+    if (d > 1.0 + detail.w) {
         return half4(half3(0.0), shade);
     }
     float depth = max(-d, 0.0);
     float2 n = g.edge.xy / max(length(g.edge.xy), EPSILON);
-    float2 bent = bentFrom(coord, depth, n, g, 1.0);
+    float2 bent = bentFrom(coord, depth, n, g);
     float2 at;
     float2 around;
     landing(g, coord, bent, at, around);
@@ -758,14 +753,17 @@ half4 main(float2 coord) {
     rgb = clamp(mix(rgb, half3(1.0), rim * half(rimLight)), 0.0, 1.0);
 
     float alpha = clamp(0.5 - d, 0.0, 1.0);
-    half dark = half(min(light.x, 1.0) * (1.0 - facing * (1.0 - rimDark.y)) * (1.0 - alpha) * clamp(0.5 - d + DARK_LINE_DP * pixel, 0.0, 1.0));
+    half dark = half(min(light.x, 1.0) * (1.0 - facing * (1.0 - rimDark.y)) * (1.0 - alpha) * clamp(0.5 - d + detail.w, 0.0, 1.0));
     half shed = shade * half(1.0 - alpha);
     if (LIVE && seeThrough > 0.5) {
         half body = half(alpha) * content.eval(at).a;
         // Where the content is clear the glass shows only its light, the shine and the rim's own light, and its shade.
         half shown = (half(alpha) - body) * half(clamp(shine.x + shine.y + glow + float(rim) * rimLight + g.aura.w, 0.0, 1.0));
         half shaded = (half(alpha) - body - shown) * shade;
-        return half4(rgb * body + shown, body + shown + shaded + max(dark * half(SEEN_THROUGH_LINE), shed));
+        // The line takes the page's colours where the page was recorded with the content, and is a plain dark one where it was not.
+        half known = dark > 0.0 ? content.eval(coord).a : 0.0;
+        half3 line = known > 0.0 ? outlineOver(coord) * dark * known : half3(0.0);
+        return half4(rgb * body + shown + line, body + shown + shaded + max(dark * mix(SEEN_THROUGH_LINE, 1.0, known), shed));
     }
     return half4(rgb * half(alpha) + (dark > 0.0 ? outlineOver(coord) : half3(0.0)) * dark, half(alpha) + max(dark, shed));
 }

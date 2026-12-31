@@ -128,7 +128,7 @@ internal class GlassLensThumb(
          * @return The edge.
          */
         fun heldEdge(fold: Dp, gathers: Boolean): QuvenGlassLens =
-            QuvenGlassLens(bevel = 6.8.dp, bevelShare = 1f, reach = fold, reachShare = 1f, spread = if (gathers) 5.47.dp else 0.dp, spreadWidth = 30.9.dp)
+            QuvenGlassLens(bevel = 6.6.dp, bevelShare = 1f, reach = fold, reachShare = 1f, spread = if (gathers) 5.47.dp else 0.dp, spreadWidth = 30.9.dp)
 
         // The lens of a switch or a slider veils what it shows a little.
         private val ThumbTone = QuvenGlassTone(lift = 0.098f, depth = 0f, gain = 0.9f, saturation = 0.9f)
@@ -139,7 +139,7 @@ internal class GlassLensThumb(
             brighten = 0f,
             // A held lens catches the light of any glass, and clear glass at rest catches more.
             specular = QuvenGlassStyle.Standard.specular,
-            rim = QuvenGlassRim.Frosted.copy(mirrors = 0f, rings = 0.4f),
+            rim = QuvenGlassRim.Frosted.copy(mirrors = 0f, bites = 0f, rings = 0.65f),
             shadow = Color.Transparent,
             rimShade = 0.05f,
         ).withTone(QuvenGlassTone.None).withFrost(QuvenGlassFrost.None)
@@ -149,11 +149,11 @@ internal class GlassLensThumb(
 
         /** Gets the thumb of a slider and the lens it lifts into, which shows its track where it lies. */
         val Slider: GlassLensThumb =
-            GlassLensThumb(ThumbSize, DpSize(57.6.dp, 37.3.dp), glass = ThumbMaterial.copy(lens = heldEdge(fold = 11.6.dp, gathers = false)))
+            GlassLensThumb(ThumbSize, DpSize(57.6.dp, 37.3.dp), glass = ThumbMaterial.copy(lens = heldEdge(fold = 10.7.dp, gathers = false)))
 
         /** Gets the thumb of a switch and the lens it lifts into, which gathers its track about it. */
         val Switch: GlassLensThumb =
-            GlassLensThumb(ThumbSize, DpSize(58.2.dp, 38.5.dp), glass = ThumbMaterial.copy(lens = heldEdge(fold = 16.dp, gathers = true)))
+            GlassLensThumb(ThumbSize, DpSize(58.2.dp, 38.5.dp), glass = ThumbMaterial.copy(lens = heldEdge(fold = 14.75.dp, gathers = true)))
     }
 }
 

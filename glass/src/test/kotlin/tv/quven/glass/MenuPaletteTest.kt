@@ -7,7 +7,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.width
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,6 +47,9 @@ class MenuPaletteTest {
         assertEquals(8f + 16.75f - 11f, glyph.top.value, 0.5f)
         assertEquals(22f, glyph.height.value, 0.5f)
         assertEquals(22f, glyph.width.value, 0.5f)
+        val name = compose.layoutOf("Copy").layoutInput.style
+        assertEquals("smaller than a phone's, as on an iPad", 11.sp, name.fontSize)
+        assertEquals(FontWeight.Medium, name.fontWeight)
         compose.onNodeWithText("Copy").performClick()
 
         compose.runOnIdle {

@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.TextToolbarStatus
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,8 +67,36 @@ class QuvenGlassTextToolbarTest {
     // On which side of a word in a field 34 tall that begins at a height the menu stands: how far its top is from the word's.
     private fun sideOf(field: Float, clear: ClosedFloatingPointRange<Float>): Float {
         val word = Rect(32f, field + 6f, 80f, field + 28f)
-        val place = EditMenuPlace(word, Offset.Zero, IntSize(420, 912), clear, gap = 14f, margin = 8, favour = 20f)
+        val place = EditMenuPlace(word, Offset.Zero, IntSize(420, 912), clear, EditMenuSides.Phone, Density(1f))
         return place.beside(Size(300f, 44f)).y - word.top
+    }
+
+    @Test
+    fun theMenu_followsTheSelection_andYieldsALittlePastItsRoomFromTheSides_asReadOnAnIphone() {
+        val read = mapOf(43.2f to 182.5f, 137.2f to 189.2f, 204.5f to 207.3f, 263.8f to 229.8f, 331f to 234.7f)
+
+        read.forEach { (word, middle) -> assertEquals("a word at $word", middle, middleOf(word, menu = 321f), 0.3f) }
+    }
+
+    @Test
+    fun onATablet_theMenuKeepsItsRoomFromTheSides_asReadOnAnIpad() {
+        val read = mapOf(43.2f to 243.6f, 204.5f to 243.6f, 264f to 270f, 331f to 337f)
+
+        read.forEach { (word, middle) -> assertEquals("a word at $word", middle, middleOf(word, menu = 447f, window = 1180, sides = EditMenuSides.Tablet), 0.3f) }
+    }
+
+    @Test
+    fun theMenu_neverLeavesTheWindow_howeverWideItIs_andWhereverItsProviderStands() {
+        assertEquals("a wide one stands in the middle", 210f, middleOf(word = 210f, menu = 400f), 0.3f)
+        assertEquals("and stays inside for a word at the end", 212f, middleOf(word = 420f, menu = 400f), 0f)
+        assertEquals("a provider inside the window", middleOf(word = 331f, menu = 321f), middleOf(word = 331f, menu = 321f, origin = 24f), 0.01f)
+    }
+
+    // The middle of a menu of a width across the window, for a word whose middle stands at a place.
+    private fun middleOf(word: Float, menu: Float, window: Int = 420, sides: EditMenuSides = EditMenuSides.Phone, origin: Float = 0f): Float {
+        val bounds = Rect(word - origin - 16f, 260f, word - origin + 16f, 282f)
+        val place = EditMenuPlace(bounds, Offset(origin, 0f), IntSize(window, 912), 68f..878f, sides, Density(1f))
+        return place.beside(Size(menu, 44f)).x + menu / 2f + origin
     }
 
     @Test

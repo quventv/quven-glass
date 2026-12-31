@@ -3,10 +3,13 @@ package tv.quven.glass
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.testTag
@@ -76,6 +79,23 @@ class GlassOverlaysTest {
         assertEquals(light, inked.green, 0.02f)
         assertEquals(0.6f + light, inked.red, 0.02f)
         assertEquals(0.8f, bare.green, 0.02f)
+    }
+
+    @Test
+    fun aNodeEnlargedAsDrawn_standsWhereItWouldDrawnAnew() {
+        compose.setGlassContent {
+            Column(Modifier.testTag(Screen).background(Color.Black)) {
+                listOf(true, false).forEach { isPicture ->
+                    val corner = Modifier.drawBehind { drawRect(Color.White, size = Size(5f, 5f)) }
+                    Box(Modifier.size(40.dp, 20.dp).scaledAbout({ 4f }) { Offset.Zero }.enlargedAsDrawn { isPicture }.then(corner))
+                }
+            }
+        }
+
+        val (pictured, anew) = listOf(0, 20).map { top -> listOf(1, 18, 22, 38).map { compose.colourAt(Screen, it, top + 10) } }
+
+        assertEquals(listOf(Color.White, Color.White, Color.Black, Color.Black), anew)
+        assertEquals(anew, pictured)
     }
 
     // The colours near the top start corner of a node and near its bottom end one.

@@ -7,21 +7,18 @@ import org.junit.Test
 class QuvenGlassLensTest {
 
     @Test
-    fun theColoursOfALens_turnWithThePanel_asOnAnIpadUprightAndOnItsSide() {
-        val lens = QuvenGlassLens(parting = 5.dp)
+    fun theColoursOfALens_changePlacesOnAScreenOnItsSide_andKeepToTheLongEdges() {
+        val lens = QuvenGlassLens(parting = 5.dp, partingAgainst = 0.2f, partingSides = 2.dp)
 
         fun red(isOnItsSide: Boolean, normalX: Float, normalY: Float): Pair<Float, Float> {
             val (acrossX, acrossY, downX, downY) = lens.partingAxes(isOnItsSide)
             return acrossX * normalX + acrossY * normalY to downX * normalX + downY * normalY
         }
 
-        // Turning the edge and what it gathers by a quarter is what turning the screen does.
-        listOf(1f to 0f, 0f to 1f, 0.6f to 0.8f).forEach { (x, y) ->
-            val upright = red(isOnItsSide = false, normalX = x, normalY = y)
-            val turned = red(isOnItsSide = true, normalX = -y, normalY = x)
+        val upright = red(isOnItsSide = false, normalX = 0.6f, normalY = 0.8f)
 
-            assertEquals(-upright.second, turned.first, 0.001f)
-            assertEquals(upright.first, turned.second, 0.001f)
-        }
+        assertEquals("along a long edge, and a little along its normal", 5f to 0.5f, red(isOnItsSide = false, normalX = 0f, normalY = 1f))
+        assertEquals("along a short edge, and against its normal", -1f to 2f, red(isOnItsSide = false, normalX = 1f, normalY = 0f))
+        assertEquals("blue in the place of red", -upright.first to -upright.second, red(isOnItsSide = true, normalX = 0.6f, normalY = 0.8f))
     }
 }

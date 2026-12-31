@@ -116,6 +116,7 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "buttons" to { BenchButtons() },
     "values" to { BenchValues() },
     "fields" to { BenchFields() },
+    "across" to { BenchAcross() },
     "wheel" to { BenchWheel() },
     "calendar" to { BenchCalendar() },
     "menus" to { BenchMenus() },
@@ -256,8 +257,8 @@ private fun BoxScope.BenchFields() {
     var closed by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(true) }
     BlackPage()
-    Box(Modifier.offset(24.dp, 90.dp).width(372.dp)) { QuvenGlassTextField(empty, { empty = it }, "Server name", textStyle = BenchText) }
-    Box(Modifier.offset(24.dp, 140.dp).width(372.dp)) { QuvenGlassTextField(full, { full = it }, "Server name", textStyle = BenchText) }
+    BenchField(90, empty) { empty = it }
+    BenchField(140, full) { full = it }
     Box(Modifier.offset(24.dp, 200.dp).width(372.dp)) { QuvenGlassDisclosureGroup("Advanced", closed, { closed = it }, textStyle = BenchText) {} }
     Box(Modifier.offset(24.dp, 260.dp).width(372.dp)) {
         QuvenGlassDisclosureGroup("General", open, { open = it }, textStyle = BenchText) { BasicText("Shown", style = BenchText.copy(color = Color.White, fontSize = 17.sp).quvenEvenInk()) }
@@ -266,6 +267,18 @@ private fun BoxScope.BenchFields() {
     QuvenGlassActivityIndicator(Modifier.at(80, 350), QuvenGlassActivityIndicatorSize.Large)
     QuvenGlassActivityIndicator(Modifier.at(150, 362), QuvenGlassActivityIndicatorSize.Small)
 }
+
+// A line of short words across a field, to see where along the window the menu of a selection stands.
+@Composable
+private fun BoxScope.BenchAcross() {
+    var words by remember { mutableStateOf("one two six ten one two six ten one two") }
+    BlackPage()
+    BenchField(260, words) { words = it }
+}
+
+@Composable
+private fun BenchField(y: Int, words: String, onChange: (String) -> Unit) =
+    Box(Modifier.offset(24.dp, y.dp).width(372.dp)) { QuvenGlassTextField(words, onChange, "Server name", textStyle = BenchText) }
 
 @Composable
 private fun BoxScope.BenchWheel() {

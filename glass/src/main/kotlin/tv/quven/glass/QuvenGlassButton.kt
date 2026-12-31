@@ -69,10 +69,10 @@ public enum class QuvenGlassButtonSize(
     Small(10.dp, 5.dp, 15.sp, 18.sp, 16.dp, 6.dp),
 
     /** The size of a regular control, 34.6 dp tall. */
-    Regular(12.dp, 7.dp, 17.sp, 20.57.sp, 18.dp, 7.7.dp),
+    Regular(12.dp, 7.dp, 17.sp, 20.57.sp, 18.dp, 8.dp),
 
     /** The size of a large control, 50.6 dp tall. */
-    Large(20.dp, 15.dp, 17.sp, 20.57.sp, 18.dp, 7.7.dp),
+    Large(20.dp, 15.dp, 17.sp, 20.57.sp, 18.dp, 8.dp),
 }
 
 /**
