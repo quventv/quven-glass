@@ -2,6 +2,16 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.18] - 2026-12-31
+
+### Added
+- `QuvenGlassTrackFeel.CompactTabBar`, the feel of the tab bar iOS 27 draws on a phone on its side: 44 dp tall, each glyph beside its name.
+
+### Changed
+- On a phone on its side a `QuvenGlassSheet` covers the window at every height, black and without a grabber, and is drawn down in the corners of the screen.
+- On a phone on its side the menu of a `QuvenGlassContextMenuBox` stands at the side of its card, their tops level, and the card keeps its size. It stood under the card, which shrank to leave it room.
+- Menus, popovers and lifted cards keep off the camera at the side of a phone on its side. They kept a fixed distance from the edge of the window and could open under it.
+
 ## [4.1.17] - 2026-12-31
 
 ### Changed
