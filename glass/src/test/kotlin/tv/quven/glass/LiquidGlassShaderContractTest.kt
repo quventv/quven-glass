@@ -7,6 +7,15 @@ import org.junit.Test
 class LiquidGlassShaderContractTest {
 
     @Test
+    fun theMirroredPage_isRecordedAsFarAsTheProgramReadsIt() {
+        val mirrored = LiquidGlassForm.Joined.source.substringAfter("half3 mirroredAt(").substringBefore("\n}")
+        val read = Regex("""out1 \* ([\d.]+)""").findAll(mirrored).map { it.groupValues[1].toFloat() }.toList()
+
+        assertTrue("the program mirrors nothing", read.isNotEmpty())
+        assertTrue("$read reach past $MirrorMargin", read.max() < MirrorMargin.value)
+    }
+
+    @Test
     fun everyUniformTheBinderSets_isDeclaredWithTheFloatsItIsGiven() {
         val wanted = LiquidGlassUniform.entries.associate { it.uniform to it.floats } + (LiquidGlassContent to 0)
 

@@ -169,9 +169,9 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         val radians = Math.toRadians(style.lightAngle.toDouble())
         setFloatUniform(LiquidGlassUniform.Light.uniform, style.specular, sin(radians).toFloat(), -cos(radians).toFloat())
         with(style.rim) { setFloatUniform(LiquidGlassUniform.RimLook.uniform, mirrors, vivid, spares, bites) }
-        setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp)
+        setFloatUniform(LiquidGlassUniform.Detail.uniform, style.dispersion, dp, style.lens.outset.value * dp)
         with(style.lens) { setFloatUniform(LiquidGlassUniform.LensLook.uniform, spreadWidth.value * dp, spread.value * dp, partingWidth.value * dp, parting.value * dp) }
-        setFloatUniform(LiquidGlassUniform.RimDark.uniform, style.rimShade, style.rim.rings, style.rim.evens)
+        setFloatUniform(LiquidGlassUniform.RimDark.uniform, style.rimShade, style.rim.rings, style.rim.evens, style.rim.shines)
         with(GlassTint.of(style.tint, style.tintFollows)) {
             setFloatUniform(LiquidGlassUniform.Tint.uniform, base[0], base[1], base[2], style.tint.alpha)
             setFloatUniform(LiquidGlassUniform.TintLift.uniform, lift[0], lift[1], lift[2], through)

@@ -18,11 +18,13 @@ import androidx.compose.ui.unit.dp
  * lies beyond the glass.
  * @property spread How much further out than it stands a point at the edge would show the backdrop, as the lens of a switch or of a tab
  * bar gathers what lies about its middle: at a depth `d` it shows `spread * (1 - d / spreadWidth)^2` further out, less the rim's own bend,
- * and never anything beyond its own edge. A larger lens gathers a little more, 1.2% of its shorter side. 0 gathers nothing.
+ * and never anything beyond its own edge. A larger lens gathers a little more, 1.5% of its shorter side. 0 gathers nothing.
  * @property spreadWidth How deep inside the edge the spread is gone.
  * @property parting How far along the edge of a held lens the furthest of its spectrum is gathered, red one way and blue the other: Apple's
  * lenses turn their colours along the rim, where a prism would part them across it. 0 parts nothing.
  * @property partingWidth How deep inside the edge the spectrum has given way to the picture whole.
+ * @property outset How far outside the edge that shows the lens begins, as if its glass went on a little under the rim: the bend reads its
+ * depth from there.
  */
 @Immutable
 public data class QuvenGlassLens(
@@ -34,6 +36,7 @@ public data class QuvenGlassLens(
     val spreadWidth: Dp = 0.dp,
     val parting: Dp = 0.dp,
     val partingWidth: Dp = 0.dp,
+    val outset: Dp = 0.dp,
 ) {
 
     /**

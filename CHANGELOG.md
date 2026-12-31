@@ -6,6 +6,7 @@ Versions follow Semantic Versioning.
 
 ### Added
 - `tintFollows` of a style sets how far a tint follows the light about it, from 0, a flat fill, `touchSpares` how much less of a press's light a light colour takes, and `touchDeepens` how much deeper a long piece turns in its own colour.
+- `outset` of a lens starts its bend a little outside the edge that shows, and `shines` of a rim sets its bright line apart from its dark one.
 - `paletteHeight`, `paletteIconCentre` and `paletteLabelCentre` of a menu's metrics place a row of actions side by side.
 
 ### Changed

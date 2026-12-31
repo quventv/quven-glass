@@ -25,7 +25,7 @@ class QuvenGlassStyleTest {
         assertEquals(QuvenGlassRim.Frosted, QuvenGlassStyle.Standard.rim)
         assertEquals(QuvenGlassRim.Frosted, QuvenGlassStyle.Standard.tinted(Color.Red).rim)
         assertEquals(QuvenGlassRim.Clear, QuvenGlassStyle.Clear.rim)
-        assertEquals("a lens has the light of any rim and mirrors nothing", QuvenGlassRim.Frosted.copy(mirrors = 0f, rings = 0.5f), GlassLensThumb.LensMaterial.rim)
+        assertEquals("a lens has the light of any rim and mirrors nothing", QuvenGlassRim.Frosted.copy(mirrors = 0f, rings = 0.4f), GlassLensThumb.LensMaterial.rim)
         assertEquals("a lens catches as much light as any glass", QuvenGlassStyle.Standard.specular, GlassLensThumb.LensMaterial.specular, 0f)
     }
 

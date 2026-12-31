@@ -222,7 +222,7 @@ class QuvenGlassSwitchTest {
         val (switch, slider) = listOf(GlassLensThumb.Switch, GlassLensThumb.Slider).map { it.glass.lens }
 
         assertEquals(slider.bevel, switch.bevel)
-        assertEquals(5.58.dp, switch.spread)
+        assertEquals(5.47.dp, switch.spread)
         assertEquals(0.dp, slider.spread)
         assertEquals(0f, switch.outreach(38f), 0f)
     }

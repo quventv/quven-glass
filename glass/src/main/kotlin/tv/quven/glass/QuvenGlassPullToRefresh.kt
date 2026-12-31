@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -94,12 +95,13 @@ private fun PullWheel(pull: PagePull, modifier: Modifier) {
         .graphicsLayer {
             scaleX = WaitSize / WheelSize.diameter
             scaleY = scaleX
+            rotationZ = SpokeTurn
         }
         .size(WheelSize.diameter)
     if (pull.waits) {
         TurningWheel(wheel, isAsked = pull.asked)
     } else {
-        Canvas(wheel) { drawSpokes(WheelSize, ActivityIndicatorColor) { pulledSpokeLight(pull.distance / pull.threshold, it) } }
+        Canvas(wheel) { drawSpokes(WheelSize, WheelColor) { pulledSpokeLight(pull.distance / pull.threshold, it) } }
     }
 }
 
@@ -121,7 +123,7 @@ private fun TurningWheel(modifier: Modifier, isAsked: Boolean) {
         label = "lead",
     )
     Canvas(modifier.progressSemantics().graphicsLayer { rotationZ = HalfTurn * handOver.value }) {
-        drawSpokes(WheelSize, ActivityIndicatorColor) { lerp(FullSpoke, turningSpokeLight(lead, it), handOver.value) }
+        drawSpokes(WheelSize, WheelColor) { lerp(FullSpoke, turningSpokeLight(lead, it), handOver.value) }
     }
 }
 
@@ -256,5 +258,9 @@ private const val HalfTurn = 180f
 private val HandOverSpring = spring<Float>(dampingRatio = 1f, stiffness = 21f, visibilityThreshold = 0.001f)
 
 private val WheelSize = QuvenGlassActivityIndicatorSize.Medium
-private val WaitSize = 29.7.dp
-private val WaitTop = 19.8.dp
+private val WheelColor = Color(0xFF9898A5)
+
+// The system's spokes stand half a pixel round from the eight points of the wheel.
+private const val SpokeTurn = 0.9f
+private val WaitSize = 30.dp
+private val WaitTop = 20.1.dp

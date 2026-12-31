@@ -128,7 +128,7 @@ internal class GlassLensThumb(
          * @return The edge.
          */
         fun heldEdge(fold: Dp, gathers: Boolean): QuvenGlassLens =
-            QuvenGlassLens(bevel = 6.8.dp, bevelShare = 1f, reach = fold, reachShare = 1f, spread = if (gathers) 5.58.dp else 0.dp, spreadWidth = 30.9.dp)
+            QuvenGlassLens(bevel = 6.8.dp, bevelShare = 1f, reach = fold, reachShare = 1f, spread = if (gathers) 5.47.dp else 0.dp, spreadWidth = 30.9.dp)
 
         // The lens of a switch or a slider veils what it shows a little.
         private val ThumbTone = QuvenGlassTone(lift = 0.098f, depth = 0f, gain = 0.9f, saturation = 0.9f)
@@ -139,7 +139,7 @@ internal class GlassLensThumb(
             brighten = 0f,
             // A held lens catches the light of any glass, and clear glass at rest catches more.
             specular = QuvenGlassStyle.Standard.specular,
-            rim = QuvenGlassRim.Frosted.copy(mirrors = 0f, rings = 0.5f),
+            rim = QuvenGlassRim.Frosted.copy(mirrors = 0f, rings = 0.4f),
             shadow = Color.Transparent,
             rimShade = 0.05f,
         ).withTone(QuvenGlassTone.None).withFrost(QuvenGlassFrost.None)

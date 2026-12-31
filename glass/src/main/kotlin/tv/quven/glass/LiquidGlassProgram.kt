@@ -49,9 +49,9 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     AuraEdge("auraEdge", 4),
     Light("light", 3),
     RimLook("rimLook", 4),
-    Detail("detail", 2),
+    Detail("detail", 3),
     LensLook("lensLook", 4),
-    RimDark("rimDark", 3),
+    RimDark("rimDark", 4),
     Tint("tint", 4),
     TintLift("tintLift", 4),
     Platter("platter", 4),
@@ -124,9 +124,9 @@ uniform float4 aura;
 uniform float4 auraEdge;
 uniform float3 light;
 uniform float4 rimLook;
-uniform float2 detail;
+uniform float3 detail;
 uniform float4 lensLook;
-uniform float3 rimDark;
+uniform float4 rimDark;
 uniform float4 tint;
 uniform float4 tintLift;
 uniform float4 platter;
@@ -164,9 +164,11 @@ const float MIN_SPREAD_PX = 0.5;
 const float PARTING_AGAINST = -0.22;
 const float PARTING_SIDES_DP = 2.0;
 // How much further a lens gathers for its shorter side, read on three from 38 to 73 pt tall.
-const float SPREAD_BY_SIDE = 0.0123;
+const float SPREAD_BY_SIDE = 0.0152;
 // How much more a lens bends the furthest red of its spectrum, and less the furthest blue.
-const float DISPERSION = 0.17;
+const float DISPERSION = 0.16;
+// How many times as far the fold is parted as the spread.
+const float FOLD_DISPERSION = 1.85;
 // How far what a lens gathers leans outward from its middle, as a tangent, half its width away.
 const float LEAN = 0.6;
 // The shade of a lens's rim: its outline drawn in by the first, dropped by the second and blurred by the third.
@@ -481,7 +483,7 @@ float2 rimShine(float inside, float facing) {
     focused *= focused;
     focused *= focused;
     float line = max(LINE_GAIN - LINE_FALL * inside, 0.0) * (1.0 - smoothstep(LINE_DP - 0.1, LINE_DP + 0.1, inside));
-    return light.x * mix(focused, facing, LINE_SPREAD) * float2(line, SHEEN_GAIN * exp(-inside / SHEEN_DP));
+    return light.x * rimDark.w * mix(focused, facing, LINE_SPREAD) * float2(line, SHEEN_GAIN * exp(-inside / SHEEN_DP));
 }
 
 // The page the line at the rim mirrors, from outside the glass: all alike from 3.5 dp off the edge to 19, at the middles of its four quarters.
@@ -549,10 +551,11 @@ half3 answering(Ground g, half3 rgb, half3 seen, float2 at) {
 
 // How far from a point at a depth inside the edge the light it shows comes from. The rim folds inward along the edge's normal; a lens also gathers
 // what lies about its middle from `lensLook.y` further out, gone as a parabola at the depth `lensLook.x`, but nothing past its own edge. Read on
-// an iPhone with iOS 27, within 0.1 of a point all round four lenses. `share` is how much the glass bends the
-// colour asked, 1 for green: what parts it from 1 counts twice in the fold.
-float2 bentFrom(float2 coord, float depth, float2 n, Ground g, float share) {
-    float2 bent = depth < g.bevel.x ? -n * (foldAt(depth, g.bevel) * (2.0 * share - 1.0) * (1.0 + PILL_REACH_GAIN * g.swelling)) : float2(0.0);
+// an iPhone with iOS 27, within 0.1 of a point all round four lenses. `shown` is the depth inside the edge that
+// shows, `detail.z` less than the lens's own; `share` how much the glass bends the colour asked, 1 for green.
+float2 bentFrom(float2 coord, float shown, float2 n, Ground g, float share) {
+    float depth = shown + detail.z;
+    float2 bent = depth < g.bevel.x ? -n * (foldAt(depth, g.bevel) * (1.0 + FOLD_DISPERSION * (share - 1.0)) * (1.0 + PILL_REACH_GAIN * g.swelling)) : float2(0.0);
     if (lensLook.y > 0.0 && depth < lensLook.x) {
         float left = 1.0 - depth / lensLook.x;
         float side = min(g.rect.z - g.rect.x, g.rect.w - g.rect.y);
@@ -581,7 +584,7 @@ void landing(Ground g, float2 coord, float2 bent, out float2 at, out float2 arou
 half3 throughLens(float2 coord, float share) {
     Ground g = groundAt(coord);
     float depth = -g.edge.z;
-    return pictureAt(depth > 0.0 ? coord + bentFrom(coord, depth, g.edge.xy / max(length(g.edge.xy), EPSILON), g, share) : coord);
+    return pictureAt(depth > -detail.z ? coord + bentFrom(coord, depth, g.edge.xy / max(length(g.edge.xy), EPSILON), g, share) : coord);
 }
 
 // The spectrum a lens gathers from seven places in a row of what it shows, three either side of `coord`, the furthest `reach` away: red more from

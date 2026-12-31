@@ -260,7 +260,6 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
 
         // How far below a lens the shade of its rim is still seen.
         val ShadeReach = 17.dp
-        val MirrorMargin = 15.dp
         const val FineSigma = 4f
 
         // The least radius worth a blur: it softens an edge by one pixel, as the system's sharpest glass does.
@@ -279,6 +278,9 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
  * @return The radius, or 0 where no radius gives so small a blur.
  */
 internal fun blurRadius(sigma: Float): Float = ((sigma - SigmaBias) / SigmaPerRadius).coerceAtLeast(0f)
+
+/** How far beyond the glass the page is recorded for a rim that mirrors it, past the furthest point the program reads there. */
+internal val MirrorMargin = 18.dp
 
 private const val SigmaPerRadius = 0.57735f
 private const val SigmaBias = 0.5f
