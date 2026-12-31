@@ -261,7 +261,7 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
     override fun onDetach() {
         unregister()
         press.stop()
-        fingerLight.stop()
+        fingerLight.stop(coroutineScope)
         fingerWatch?.cancel()
         fingerWatch = null
         watchedBackdrop = null

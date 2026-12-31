@@ -5,6 +5,7 @@ import android.graphics.RuntimeShader
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import kotlin.math.cos
@@ -100,14 +101,20 @@ internal class BlurShelf(val origin: Offset, val bounds: Rect, val scale: Float)
  * The blurs of its backdrop a recorded layer keeps.
  *
  * @property glow The aura.
+ * @property haze The light of what lies farther about large glass, or [BlurShelf.None] for glass that takes none.
  * @property far The light of the whole screen, or [BlurShelf.None] for a material that takes none.
  * @property share How much of the aura a press sees through the glass, from 0 to 1.
+ * @property hazes How much of its haze the glass takes, from 0 to 1.
  */
-internal class GlassAura(val glow: BlurShelf, val far: BlurShelf, val share: Float) {
+internal class GlassAura(val glow: BlurShelf, val haze: BlurShelf, val far: BlurShelf, val share: Float, val hazes: Float) {
+
+    /** Gets how much of the layer the blurs fill, from its start corner. */
+    val extent: Size
+        get() = listOf(glow, haze, far).let { shelves -> Size(shelves.maxOf { it.bounds.right }, shelves.maxOf { it.bounds.bottom }) }
 
     companion object {
         /** Gets the aura of glass that shows none. */
-        val None: GlassAura = GlassAura(BlurShelf.None, BlurShelf.None, 0f)
+        val None: GlassAura = GlassAura(BlurShelf.None, BlurShelf.None, BlurShelf.None, share = 0f, hazes = 0f)
     }
 }
 
@@ -125,6 +132,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
     private val bevels = FloatArray(LiquidGlassUniform.ShapeBevel.floats)
     private val pictures = FloatArray(LiquidGlassUniform.ShapePicture.floats)
     private val auras = FloatArray(LiquidGlassUniform.ShapeAura.floats)
+    private val yields = FloatArray(LiquidGlassUniform.ShapeYield.floats)
     private val states = FloatArray(LiquidGlassUniform.ShapeState.floats)
     private val touches = FloatArray(LiquidGlassUniform.ShapeTouch.floats)
     private val shines = FloatArray(LiquidGlassUniform.ShapeShine.floats)
@@ -161,6 +169,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.ShapeBevel.uniform, bevels)
         setFloatUniform(LiquidGlassUniform.ShapePicture.uniform, pictures)
         setFloatUniform(LiquidGlassUniform.ShapeAura.uniform, auras)
+        setFloatUniform(LiquidGlassUniform.ShapeYield.uniform, yields)
         setFloatUniform(LiquidGlassUniform.ShapeState.uniform, states)
         setFloatUniform(LiquidGlassUniform.ShapeTouch.uniform, touches)
         setFloatUniform(LiquidGlassUniform.ShapeShine.uniform, shines)
@@ -172,6 +181,8 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
 
     private fun bindBackdrop(aura: GlassAura, style: QuvenGlassStyle, seeThrough: Boolean) = with(shader) {
         bindShelf(LiquidGlassUniform.Aura, LiquidGlassUniform.AuraEdge, aura.glow, aura.share)
+        bindShelf(LiquidGlassUniform.Haze, LiquidGlassUniform.HazeEdge, aura.haze, GlassHaze.Sparing)
+        setFloatUniform(LiquidGlassUniform.HazeLook.uniform, GlassHaze.Light * aura.hazes, GlassHaze.Colour * aura.hazes)
         val far = style.far.takeIf { aura.far !== BlurShelf.None }
         bindShelf(LiquidGlassUniform.Far, LiquidGlassUniform.FarEdge, aura.far, far?.sparing ?: 0f)
         setFloatUniform(LiquidGlassUniform.FarLook.uniform, far?.light ?: 0f, far?.colour ?: 0f)
@@ -228,6 +239,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         constants.bevel.writeTo(bevels, index * 2)
         constants.picture.writeTo(pictures, at, last = constants.shared)
         constants.aura.writeTo(auras, at, last = constants.lift)
+        yields[index] = constants.yields
         states.put(at, surface.glow, surface.white, constants.light, form.wedge)
         with(surface.touch) {
             touches.put(at, this.at.x, this.at.y, sigma, shine.everywhere)

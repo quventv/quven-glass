@@ -1,19 +1,34 @@
 package tv.quven.glass
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.layout.LayoutCoordinates
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * What a finger does on a glass menu: the rows it can reach, how many of them are pressed, the row a sliding finger
@@ -23,19 +38,25 @@ import kotlinx.coroutines.awaitCancellation
  */
 internal class MenuTouch(private val scroll: ScrollState) {
 
-    /** Gets or sets the number of rows pressed now. */
-    var pressedRows: Int by mutableIntStateOf(0)
-        private set
+    private var pressed: MenuRow? by mutableStateOf(null)
 
-    /** Counts a row as pressed for as long as the caller waits. */
-    suspend fun holdRow() {
-        pressedRows++
+    /**
+     * Holds [row] for as long as the caller waits.
+     *
+     * @param row The row pressed.
+     */
+    suspend fun holdRow(row: MenuRow) {
+        pressed = row
         try {
             awaitCancellation()
         } finally {
-            pressedRows--
+            if (pressed === row) pressed = null
         }
     }
+
+    /** Gets the row a finger holds, pressing it or sliding over it, or `null` for none. */
+    val held: MenuRow?
+        get() = scrubbed ?: pressed.takeUnless { isScrubbing }
 
     /** Gets or sets the row a sliding finger lights, or `null` for none. */
     var scrubbed: MenuRow? by mutableStateOf(null)
@@ -55,7 +76,18 @@ internal class MenuTouch(private val scroll: ScrollState) {
 
     /** Gets a value indicating whether a row is pressed or a finger slides along the menu. */
     val isTouched: Boolean
-        get() = pressedRows > 0 || isScrubbing
+        get() = pressed != null || isScrubbing
+
+    /**
+     * Returns where [row] stands.
+     *
+     * @param row A row of the menu.
+     * @return Its bounds in the menu's coordinates, or `null` while either is not placed.
+     */
+    fun boundsOf(row: MenuRow): Rect? {
+        val menu = menu?.takeIf { it.isAttached } ?: return null
+        return row.coordinates?.takeIf { it.isAttached }?.let { menu.localBoundingBoxOf(it, clipBounds = false) }
+    }
 
     /**
      * Returns the row under [position] that can be chosen.
@@ -63,13 +95,69 @@ internal class MenuTouch(private val scroll: ScrollState) {
      * @param position A point in the menu's coordinates.
      * @return The row, or `null` where none stands or the one there is disabled.
      */
-    fun rowAt(position: Offset): MenuRow? {
-        val menu = menu?.takeIf { it.isAttached } ?: return null
-        return rows.firstOrNull { row ->
-            row.enabled && row.coordinates?.takeIf { it.isAttached }
-                ?.let { menu.localBoundingBoxOf(it, clipBounds = false).contains(position) } == true
+    fun rowAt(position: Offset): MenuRow? = rows.firstOrNull { it.enabled && boundsOf(it)?.contains(position) == true }
+}
+
+/**
+ * The light over the row a finger holds: it gathers once the finger has rested a moment, as a touch that goes on at once never lights the first
+ * row, and glides with it from row to row.
+ */
+@Stable
+internal class RowCapsule {
+
+    private val light = Animatable(0f)
+    private val top = Animatable(0f)
+    private var height by mutableFloatStateOf(0f)
+
+    /**
+     * Follows the rows held in a menu for as long as the caller waits.
+     *
+     * @param touch What the menu knows of the finger.
+     */
+    suspend fun follow(touch: MenuTouch) = coroutineScope {
+        launch {
+            snapshotFlow { touch.held != null }.collectLatest { held ->
+                if (held) light.animateTo(1f, tween(GatherMillis, delayMillis = if (light.value > 0f) 0 else RestMillis)) else light.snapTo(0f)
+            }
+        }
+        snapshotFlow { touch.held }.collectLatest { row ->
+            val bounds = row?.let(touch::boundsOf) ?: return@collectLatest
+            height = bounds.height
+            if (light.value > 0f) top.animateTo(bounds.top, Glide) else top.snapTo(bounds.top)
         }
     }
+
+    /**
+     * Draws the light over the menu's glass, under its words.
+     *
+     * @param metrics The layout of the menu's rows.
+     * @param color The light it adds.
+     */
+    fun DrawScope.draw(metrics: QuvenGlassMenuMetrics, color: Color) {
+        if (light.value > 0f) drawRowLight(metrics, color, light.value, Rect(0f, top.value, size.width, top.value + height))
+    }
+
+    // Read on an iPhone with iOS 27: a held row's light by itself, and a finger sliding over three rows.
+    private companion object {
+        const val RestMillis = 150
+        const val GatherMillis = 220
+        val Glide = spring<Float>(dampingRatio = 0.65f, stiffness = 900f)
+    }
+}
+
+/**
+ * Adds the light of a row to what the glass shows, which a white mixed in would take the colour from.
+ *
+ * @param metrics The layout of the menu's rows.
+ * @param color The light.
+ * @param share How much of it, from 0 to 1.
+ * @param row The row's bounds.
+ */
+internal fun DrawScope.drawRowLight(metrics: QuvenGlassMenuMetrics, color: Color, share: Float, row: Rect) {
+    val inset = metrics.highlightInset.toPx()
+    val sliver = metrics.highlightSliver.toPx()
+    val capsule = Size(row.width - 2f * inset, row.height - 2f * sliver)
+    drawRoundRect(color, Offset(row.left + inset, row.top + sliver), capsule, CornerRadius(capsule.height / 2f), alpha = share, blendMode = BlendMode.Plus)
 }
 
 /**

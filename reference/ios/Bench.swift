@@ -417,10 +417,12 @@ struct BenchScene: View {
                     case "wheel": BenchWheel()
                     case "calendar": BenchCalendar()
                     case "menus": BenchMenus()
+                    case "menuplaces": BenchMenuPlaces()
                     case "submenus": BenchSubmenus()
                     case "submenus-wide": BenchWideSubmenus()
                     case "context": BenchContext()
                     case "dialogs": BenchDialogs()
+                    case "asks": BenchAsks()
                     case "presses": BenchPresses()
                     case "interactive": BenchInteractive()
                     case "wide": BenchWideButtons()
@@ -575,6 +577,25 @@ struct BenchCalendar: View {
     var body: some View {
         Color.black.frame(width: 420, height: 912).at(0, 0)
         DatePicker("", selection: $date, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden().frame(width: 340).at(40, 100)
+    }
+}
+
+/// The same menu out of discs that stand nearer and nearer the window's sides, a row for each distance: how far a menu keeps off a side.
+struct BenchMenuPlaces: View {
+    private static let insets: [CGFloat] = [4, 16, 24, 27, 40, 60, 90]
+
+    var body: some View {
+        ForEach(Self.insets.indices, id: \.self) { row in
+            let inset = Self.insets[row]
+            disc("start \(Int(inset))").at(inset, top(of: row))
+            disc("end \(Int(inset))").padding(.trailing, inset).padding(.top, top(of: row)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        }
+    }
+
+    private func top(of row: Int) -> CGFloat { 90 + 75 * CGFloat(row) }
+
+    private func disc(_ name: String) -> some View {
+        MenuDisc("list", name) { MenuRow("Collection", "list"); MenuRow("Favorites", "heart"); MenuRow("Saved", "bookmark") }
     }
 }
 
@@ -740,8 +761,40 @@ struct BenchDialogs: View {
             .at(150, 440)
     }
 
-    private func opener(_ name: String, _ action: @escaping () -> Void) -> some View {
+    private func opener(_ name: String, _ action: @escaping () -> Void) -> some View { BenchOpener(name: name, action: action) }
+}
+
+/// A button that opens what a scene shows, found by its name.
+private struct BenchOpener: View {
+    let name: String
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) { Text(name).inter(17) }.buttonStyle(.glass).controlSize(.large).accessibilityIdentifier(name.lowercased())
+    }
+}
+
+/// Confirmations of a short title, of a long one and of two actions: how wide the system draws them, whatever they say.
+struct BenchAsks: View {
+    var body: some View {
+        BenchAsk(name: "Short", title: "Remove?", actions: ["Remove"]).at(24, 90)
+        BenchAsk(name: "Long", title: "Remove this collection and every title it holds?", actions: ["Remove"]).at(150, 90)
+        BenchAsk(name: "Two", title: "Remove this collection?", actions: ["Remove", "Remove with files"]).at(280, 90)
+    }
+}
+
+/// A button that asks for confirmation beside itself.
+private struct BenchAsk: View {
+    let name: String
+    let title: String
+    let actions: [String]
+    @State private var asks = false
+
+    var body: some View {
+        BenchOpener(name: name) { asks = true }
+            .confirmationDialog(title, isPresented: $asks, titleVisibility: .visible) {
+                ForEach(actions, id: \.self) { Button($0, role: .destructive) {} }
+            }
     }
 }
 

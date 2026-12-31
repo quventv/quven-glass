@@ -141,9 +141,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
     // Records the picture under a region and, to its right with a gap between them, its light: the program reads one layer.
     private fun DrawScope.record(size: IntSize, light: GlassLight?, picture: DrawScope.() -> Unit): GlassAura {
         val aura = light?.shelvedFrom(size.width + ShelfGap, ShelfGap) ?: GlassAura.None
-        val right = maxOf(size.width.toFloat(), aura.glow.bounds.right, aura.far.bounds.right)
-        val bottom = maxOf(size.height.toFloat(), aura.glow.bounds.bottom, aura.far.bounds.bottom)
-        layer.record(IntSize(right.toInt(), bottom.toInt())) {
+        layer.record(IntSize(maxOf(size.width, aura.extent.width.toInt()), maxOf(size.height, aura.extent.height.toInt()))) {
             clipRect(right = size.width.toFloat(), bottom = size.height.toFloat(), block = picture)
             light?.run { draw(aura) }
         }

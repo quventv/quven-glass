@@ -201,6 +201,9 @@ public class QuvenGlassMorphState {
     /** Gets or sets the corner of the open panel nearest its control, which the panel keeps as it recedes. */
     internal var heldCorner: Offset by mutableStateOf(Offset.Zero)
 
+    /** Gets the light a finger gathers on the open panel, where what the panel holds brings it. */
+    internal val finger: FingerLight = FingerLight()
+
     /** Reads how far the submenu open over this panel, if any, covers it, from 0 to 1. */
     internal var coverage: () -> Float by mutableStateOf({ 0f })
 
@@ -404,12 +407,12 @@ private fun MorphingGlass(state: QuvenGlassMorphState, frame: MorphFrame, glass:
     val lit = remember(player) { GlassLiftSource { player.pose.lit } }
     // Its button's glass lights as the button does; the panel's own material rules the rest.
     val style = glass.style
-    val material = remember(style) { style.forButtons().copy(pressExpansion = 0.dp, rimGlow = style.rimGlow, backdropDim = style.backdropDim) }
+    val material = remember(style) { style.forButtons().touchedAs(style).copy(pressExpansion = 0.dp, rimGlow = style.rimGlow, backdropDim = style.backdropDim) }
     Box(
         Modifier
             .standingAt { frame.body }
             .graphicsLayer { alpha = player.pose.glass }
-            .liquidGlass(glass.backdrop, material.receded(state.coverage()), shape, lift = still, adapts = false, glow = lit),
+            .liquidGlass(glass.backdrop, material.receded(state.coverage()), shape, lift = still, adapts = false, glow = lit, finger = state.finger),
     )
 }
 
@@ -451,7 +454,7 @@ private fun alignedStart(size: IntSize, anchor: IntRect, space: IntSize): Int =
     if (anchor.center.x > space.width / 2) anchor.right - size.width else anchor.left
 
 // Moves a start along one axis so the extent it begins stands inside the space, or at the inset where it cannot.
-private fun Int.keptInside(extent: Int, space: Int, inset: Int): Int = coerceIn(inset, maxOf(inset, space - inset - extent))
+internal fun Int.keptInside(extent: Int, space: Int, inset: Int): Int = coerceIn(inset, maxOf(inset, space - inset - extent))
 
 internal fun Rect.toIntRectRounded(): IntRect = IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
 

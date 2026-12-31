@@ -78,6 +78,17 @@ class QuvenGlassMorphTest {
     }
 
     @Test
+    fun offTheSides_movesAPhonesMenuInFromBothSides_andLeavesOneFurtherInAlone() {
+        val placement = QuvenGlassMorphPlacement.overAnchor().offTheSides(QuvenGlassMenuMetrics.Phone.windowInset)
+        val menu = IntSize(250, 146)
+        val window = IntSize(420, 912)
+
+        assertEquals(IntOffset(27, 90), placement.place(menu, IntRect(16, 90, 72, 146), window, Unit))
+        assertEquals(IntOffset(143, 90), placement.place(menu, IntRect(348, 90, 404, 146), window, Unit))
+        assertEquals(IntOffset(40, 90), placement.place(menu, IntRect(40, 90, 96, 146), window, Unit))
+    }
+
+    @Test
     fun above_centresTheGlassOverTheAnchor_andKeepsItInsideTheSides() {
         val placement = QuvenGlassMorphPlacement.above(gap = 8.dp, edge = 10.dp)
 

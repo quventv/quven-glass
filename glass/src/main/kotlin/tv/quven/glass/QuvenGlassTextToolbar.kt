@@ -271,7 +271,7 @@ private fun EditMenu(request: Any, selection: Rect, origin: Offset, actions: Lis
     LaunchedEffect(request, expanded) { appear.animateTo(1f, tween(AppearMillis)) }
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
-    val metrics = if (with(density) { isTabletWindow(window.width.toFloat(), window.height.toFloat()) }) EditMenuMetrics.Tablet else EditMenuMetrics.Phone
+    val metrics = if (standsInTabletWindow()) EditMenuMetrics.Tablet else EditMenuMetrics.Phone
     val place = with(density) { EditMenuPlace(selection, origin, window, gap = MenuGap.toPx(), margin = MenuMargin.roundToPx()) }
     val room = minOf(window.width - place.margin * 2, with(density) { metrics.maxWidth.roundToPx() })
     val hairlines = remember { LaidOut(emptyList<Float>()) }

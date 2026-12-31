@@ -153,7 +153,7 @@ class QuvenGlassButtonTest {
         assertEquals(0f, prominent.pressGlow, 0f)
         assertEquals(0f, prominent.rimLight, 0f)
         assertEquals(3.6f, menus.pressGlow, 0f)
-        assertEquals(1.7f, menus.rimGlow, 0f)
+        assertEquals("a menu's rim is that of any glass", 0f, menus.rimGlow, 0f)
         assertEquals(QuvenGlassStyle.Standard.largeFrost, menus.largeFrost)
         assertEquals(menus, menus.forMenus())
     }

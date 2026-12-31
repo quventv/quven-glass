@@ -75,6 +75,9 @@ internal class GlassConstants(style: QuvenGlassStyle, shorterSide: Float, light:
     /** Gets how the aura weighs. */
     val aura: GlassWeights
 
+    /** Gets how far the picture gives way where the aura is the darker. */
+    val yields: Float
+
     /** Gets what each copy gains for the other's luminance. */
     val shared: Float
 
@@ -89,9 +92,11 @@ internal class GlassConstants(style: QuvenGlassStyle, shorterSide: Float, light:
             val still = lerpTone(lerpTone(style.thinTone, style.thickTone, thickness), style.largeTone, largeness)
             val tone = lerpTone(still, style.lightTone, this@GlassConstants.light)
             val frost = style.frostFor(shorterSide, density)
-            picture = tone.weighed(colour = 1f - frost.colour, shade = 1f - frost.shade, share = 1f - frost.share, frost.contrast)
-            aura = tone.weighed(frost.colour, frost.shade, frost.share, frost.contrast)
-            shared = frost.contrast
+            // A tone loses colour by its luminance: taken of a mixture, it loses by each copy's own and by the two together.
+            shared = frost.contrast - frost.together * tone.depth * frost.share * (1f - frost.share)
+            picture = tone.weighed(colour = 1f - frost.colour, shade = 1f - frost.shade, share = 1f - frost.share, shared)
+            aura = tone.weighed(frost.colour, frost.shade, frost.share, shared)
+            yields = frost.yields
             lift = tone.lift + style.brighten
         }
     }

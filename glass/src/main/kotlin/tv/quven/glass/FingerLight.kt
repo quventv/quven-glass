@@ -40,15 +40,16 @@ internal class FingerLight {
 
     /**
      * Follows the presses of [source], replacing any source followed before. A finger is followed closer than its press tells: see
-     * [FingerNode].
+     * [FingerNode]. Glass that takes the light over from other glass, or comes back to the screen, sees its motion through.
      *
      * @param scope The scope the light gathers and fades in.
      * @param source The source of the presses, or `null` to follow none.
      */
     fun follow(scope: CoroutineScope, source: InteractionSource?) {
+        val takesOver = this.scope !== scope
         this.scope = scope
-        // Glass that left the screen under a finger comes back with no press to end.
-        if (!isLit && glow.value > 0f) turn { glow.animateTo(0f, Fade) }
+        // The motion under way ends with the glass that began it.
+        if (takesOver) turn { if (isLit) glow.animateTo(1f, Rise) else glow.animateTo(0f, Fade) }
         presses?.cancel()
         presses = source?.let {
             scope.launch {
@@ -84,8 +85,14 @@ internal class FingerLight {
         }
     }
 
-    /** Stops following presses, and forgets the one under way. */
-    fun stop() {
+    /**
+     * Stops following presses, and forgets the one under way, unless other glass has taken the light over: where one replaces another on the screen,
+     * the former may leave after the latter has come.
+     *
+     * @param scope The scope the glass that leaves followed in.
+     */
+    fun stop(scope: CoroutineScope) {
+        if (this.scope !== scope) return
         isLit = false
         presses?.cancel()
         turning?.cancel()

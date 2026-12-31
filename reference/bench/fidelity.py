@@ -95,13 +95,19 @@ SCENES = {
     'footgroups': {'three at the foot': (28, 836, 159, 48), 'two at the foot': (227, 836, 106, 48), 'one at the foot': (344, 836, 48, 48)},
     'badges': {'bar with badges': (16, 824, 388, 60)}, 'folding': {'bar accessory': (21, 773, 378, 48), 'bar under it': (16, 824, 388, 60)},
     'folded': {'folded tabs': (28, 836, 48, 48), 'accessory beside': (90, 836, 302, 48)},
-    'menu': {'menu': (24, 90, 262, 142)}, 'options': {'options menu': (144, 90, 256, 352)}, 'timer': {'timer menu': (24, 308, 262, 188)},
-    'rising': {'rising menu': (24, 710, 262, 142)}, 'grouped': {'menu of a toolbar group': (144, 60, 272, 202)}, 'nested': {'menu with a submenu': (146, 392, 254, 102)}, 'submenu-hanging-second': {'submenu hanging, second row': (24, 90, 262, 182)},
-    'submenu-hanging-last': {'submenu hanging, last row': (146, 90, 256, 272)}, 'submenu-rising-second': {'submenu rising, second row': (24, 654, 262, 202)},
-    'submenu-rising-last': {'submenu rising, last row': (146, 594, 256, 262)},
+    'menu': {'menu': (24, 90, 262, 142)}, 'options': {'options menu': (140, 90, 256, 352)}, 'timer': {'timer menu': (24, 308, 262, 188)},
+    'rising': {'rising menu': (24, 710, 262, 142)}, 'grouped': {'menu of a toolbar group': (136, 60, 272, 202)}, 'nested': {'menu with a submenu': (141, 392, 256, 102)}, 'submenu-hanging-second': {'submenu hanging, second row': (24, 90, 262, 182)},
+    'submenu-hanging-last': {'submenu hanging, last row': (141, 90, 256, 272)}, 'submenu-rising-second': {'submenu rising, second row': (24, 654, 262, 202)},
+    'submenu-rising-last': {'submenu rising, last row': (141, 594, 256, 262)},
+    'row-menu': {'menu, a row held': (24, 90, 262, 146)}, 'row-options': {'tall menu, a row held': (140, 90, 256, 352)},
+    'row-submenu': {'submenu, a row held': (24, 90, 262, 212)}, 'press-stepper': {'stepper held': (24, 300, 93, 32)}, 'ask-long': {'confirmation of a title alone': (65, 150, 250, 172)}, 'ask-two': {'confirmation of two actions': (148, 150, 250, 210)}, 'press-sheet': {'sheet, a finger on it': (14, 434, 392, 452)},
+    'press-alert': {'alert, a button held': (44, 394, 332, 162)}, 'press-confirm': {'confirmation, its button held': (74, 154, 272, 192)},
     'alert': {'alert': (44, 394, 332, 162)}, 'confirm': {'confirmation': (74, 154, 272, 192)}, 'popover': {'popover': (64, 314, 282, 162)},
     'context': {'context menu': (18, 184, 272, 412)}, 'context2': {'context menu above': (144, 374, 258, 452)}, 'sheet': {'sheet': (14, 434, 392, 452)},
 }
+
+# The same pieces at either end of the opacity a viewer sets.
+SCENES |= {'translucent': SCENES['glass'], 'opaque': SCENES['glass']}
 
 # The prominent buttons a finger holds, by their tint, short and long.
 TINTS = ('blue', 'red', 'green', 'grey', 'yellow', 'violet')

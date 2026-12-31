@@ -58,6 +58,26 @@ class PressShineTest {
         assertEquals(5f, grown.last().value, 0.3f)
     }
 
+    @Test
+    fun aMenu_lightsAboutAFingerAlike_howeverTallItStands() {
+        val menu = QuvenGlassStyle.Standard.forMenus()
+
+        for (size in listOf(DpSize(250.dp, 146.dp), DpSize(250.dp, 352.dp), DpSize(224.dp, 92.dp))) {
+            assertShine(PressShine(saturation = 0.98f, gain = 0.59f, light = 0f, everywhere = 0f), menu.shineOn(size))
+            assertEquals(90f, menu.shineReachOn(size).value, 0f)
+        }
+    }
+
+    @Test
+    fun anAlertAndASheet_lightLessThanAMenu_andAlike() {
+        val alert = QuvenGlassStyle.Standard.forAlerts()
+        val sheet = QuvenGlassStyle.Standard.forSheets()
+
+        assertShine(PressShine(saturation = 0.367f, gain = 0.21f, light = 0.012f, everywhere = 0f), alert.shineOn(DpSize(319.dp, 152.dp)))
+        assertEquals("a sheet is far larger", alert.shineOn(DpSize(319.dp, 152.dp)), sheet.shineOn(DpSize(392.dp, 452.dp)))
+        assertEquals(95f, sheet.shineReachOn(DpSize(392.dp, 452.dp)).value, 0f)
+    }
+
     private fun assertShine(expected: PressShine, shine: PressShine) {
         assertEquals("saturation", expected.saturation, shine.saturation, 0.005f)
         assertEquals("gain", expected.gain, shine.gain, 0.005f)

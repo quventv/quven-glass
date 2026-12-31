@@ -121,19 +121,12 @@ internal class BlurredPicture(private val graphics: GraphicsContext) {
         val spread = blur.spreadFrom(held)
         layer.renderEffect = if (softens(spread)) blurRadius(spread).let { BlurEffect(it, it, edge) } else null
         layer.clip = true
-        // Whoever laid it over another thinned it: a step of a taller blur, as a menu's is once it has grown, has to be whole again.
-        layer.alpha = 1f
         this@BlurredPicture.blur = blur
         scale = ScaleFactor(heldScale.scaleX * across, heldScale.scaleY * down)
     }
 
-    /**
-     * Draws the picture at the size of the page, or of a picture of it.
-     *
-     * @param onto How many pixels of what it is drawn on make one of the page's.
-     */
-    fun DrawScope.drawBack(onto: ScaleFactor = Unscaled) =
-        scale(onto.scaleX / scale.scaleX, onto.scaleY / scale.scaleY, pivot = Offset.Zero) { drawLayer(layer) }
+    /** Draws the picture at the size of the page. */
+    fun DrawScope.drawBack() = scale(1f / scale.scaleX, 1f / scale.scaleY, pivot = Offset.Zero) { drawLayer(layer) }
 
     /** Releases the layer. */
     fun release() = graphics.releaseGraphicsLayer(layer)

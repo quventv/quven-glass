@@ -3,6 +3,7 @@ package tv.quven.glass
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,6 +58,41 @@ class GlassConstantsTest {
     }
 
     @Test
+    fun aWhiteLetterAndThePageBesideIt_showAsAppleGlassShowsThem() {
+        // The opacity, the shorter side, the picture under the middle of the glass, its glow and what the iPhone shows.
+        val read = listOf(
+            Letter(0.5f, 51f, Rgb(255, 255, 255), Rgb(226, 113, 181), Rgb(231, 116, 185)),
+            Letter(0.5f, 51f, Rgb(204, 31, 140), Rgb(219, 102, 176), Rgb(242, 75, 181)),
+            Letter(0.5f, 70f, Rgb(255, 255, 255), Rgb(249, 121, 171), Rgb(242, 116, 164)),
+            Letter(0.5f, 48f, Rgb(10, 10, 10), Rgb(44, 44, 44), Rgb(58, 58, 58)),
+            Letter(0f, 51f, Rgb(255, 255, 255), Rgb(226, 113, 181), Rgb(218, 141, 187)),
+            Letter(0f, 51f, Rgb(204, 31, 140), Rgb(219, 102, 176), Rgb(251, 45, 175)),
+            Letter(0f, 70f, Rgb(255, 255, 255), Rgb(249, 121, 171), Rgb(225, 140, 172)),
+            Letter(0f, 48f, Rgb(10, 10, 10), Rgb(44, 44, 44), Rgb(41, 41, 41)),
+        )
+
+        read.forEach { letter ->
+            val glass = GlassConstants(QuvenGlassStyle.Standard.withOpacity(letter.opacity), letter.side, 0f, Points)
+            assertArrayEquals("$letter", letter.shown.levels, colourThrough(glass, letter.picture.levels, letter.glow.levels), LevelsApart)
+        }
+    }
+
+    @Test
+    fun theToneOfRegularGlass_isTakenOfThePictureAndItsGlowMixed_atEverySizeAndOpacity() {
+        val picture = floatArrayOf(40f, 190f, 90f)
+        val glow = floatArrayOf(120f, 200f, 160f)
+
+        for (opacity in listOf(0f, 0.3f, 0.5f, 0.75f)) for (side in listOf(48f, 66f, 85f, 200f)) {
+            val style = QuvenGlassStyle.Standard.withOpacity(opacity)
+            val glass = GlassConstants(style, side, 0f, Points)
+            val share = style.frostFor(side, Points).share
+            val mixture = FloatArray(3) { picture[it] + share * (glow[it] - picture[it]) }
+
+            assertArrayEquals("$side at $opacity", colourThrough(glass, mixture, mixture), colourThrough(glass, picture, glow), 0.01f)
+        }
+    }
+
+    @Test
     fun onlyThinGlass_turnsLight() {
         assertEquals(1f, GlassConstants(QuvenGlassStyle.Standard, 48f, 1f, Points).light, 0f)
         assertEquals(0f, GlassConstants(QuvenGlassStyle.Standard, 120f, 1f, Points).light, 0f)
@@ -91,8 +127,22 @@ class GlassConstantsTest {
         return bevel.reach * (1f - sqrt(1f - across * across))
     }
 
-    private fun greyThrough(glass: GlassConstants, grey: Float): Float =
-        listOf(glass.picture, glass.aura).sumOf { copy -> (grey * (copy.own - copy.loss * grey + glass.shared * grey + copy.light)).toDouble() }.toFloat() + glass.lift
+    private fun greyThrough(glass: GlassConstants, grey: Float): Float = colourThrough(glass, FloatArray(3) { grey * 255f }, FloatArray(3) { grey * 255f })[0] / 255f
+
+    // As the program works it out, in levels.
+    private fun colourThrough(glass: GlassConstants, picture: FloatArray, glow: FloatArray): FloatArray {
+        val h = FloatArray(3) { glow[it] / 255f }
+        val x = FloatArray(3) { (picture[it] / 255f).let { own -> own + glass.yields * minOf(h[it] - own, 0f) } }
+        val luminance = luminanceOf(x)
+        val around = luminanceOf(h)
+        return FloatArray(3) {
+            val left = x[it] * (glass.picture.own - glass.picture.loss * luminance + glass.shared * around) + glass.picture.light * luminance
+            val lit = h[it] * (glass.aura.own - glass.aura.loss * around + glass.shared * luminance) + glass.aura.light * around
+            (left + lit + glass.lift).coerceIn(0f, 1f) * 255f
+        }
+    }
+
+    private fun luminanceOf(colour: FloatArray): Float = 0.2126f * colour[0] + 0.7152f * colour[1] + 0.0722f * colour[2]
 
     @Test
     fun glassGrownByAPress_keepsTheEdgeOfItsSizeAtRest() {
@@ -106,7 +156,14 @@ class GlassConstantsTest {
 
     private fun surface(live: Boolean) = GlassSurface(GlassForm(Rect(0f, 0f, 48f, 48f), 24f, 24f, 24f, 24f), 0f, null, live = live)
 
+    private data class Rgb(val red: Int, val green: Int, val blue: Int) {
+        val levels: FloatArray get() = floatArrayOf(red.toFloat(), green.toFloat(), blue.toFloat())
+    }
+
+    private data class Letter(val opacity: Float, val side: Float, val picture: Rgb, val glow: Rgb, val shown: Rgb)
+
     private companion object {
+        const val LevelsApart = 7f
         val Points = Density(1f)
     }
 }

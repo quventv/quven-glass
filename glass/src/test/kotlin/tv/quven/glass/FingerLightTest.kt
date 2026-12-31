@@ -14,6 +14,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Rule
@@ -66,7 +68,7 @@ class FingerLightTest {
                 val scope = rememberCoroutineScope()
                 DisposableEffect(Unit) {
                     light.follow(scope, presses)
-                    onDispose(light::stop)
+                    onDispose { light.stop(scope) }
                 }
             }
         }
@@ -75,6 +77,31 @@ class FingerLightTest {
 
         compose.runOnIdle { stands = false }
         compose.runOnIdle { stands = true }
+        compose.waitForIdle()
+
+        assertSame(TouchLight.None, seenFrom(Offset.Zero))
+    }
+
+    @Test
+    fun aLightThatOtherGlassTakesOver_diesAway_evenWhereTheFormerLeavesLast() {
+        lateinit var former: CoroutineScope
+        lateinit var latter: CoroutineScope
+        compose.setGlassContent {
+            former = rememberCoroutineScope()
+            latter = rememberCoroutineScope()
+        }
+        compose.runOnIdle {
+            light.follow(former, presses)
+            light.gather(Offset.Zero)
+        }
+        compose.waitForIdle()
+
+        compose.runOnIdle {
+            light.fade()
+            light.follow(latter, presses)
+            light.stop(former)
+            former.cancel()
+        }
         compose.waitForIdle()
 
         assertSame(TouchLight.None, seenFrom(Offset.Zero))

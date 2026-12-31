@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,21 +50,24 @@ public fun QuvenGlassStepper(
     containerColor: Color = StepperContainer,
     color: Color = Color.White,
 ) {
-    Row(modifier.size(StepperWidth, StepperHeight).clip(CircleShape).background(containerColor), verticalAlignment = Alignment.CenterVertically) {
-        StepPress(onDecrement, decrementLabel, canDecrement, color, plus = false, Modifier.weight(1f))
-        Box(Modifier.size(1.dp, DividerHeight).background(StepperDivider))
-        StepPress(onIncrement, incrementLabel, canIncrement, color, plus = true, Modifier.weight(1f))
+    Row(modifier.size(StepperWidth, StepperHeight).clip(CircleShape), verticalAlignment = Alignment.CenterVertically) {
+        StepPress(onDecrement, decrementLabel, canDecrement, containerColor, color, plus = false, Modifier.weight(1f))
+        Box(Modifier.width(1.dp).fillMaxHeight().background(containerColor), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(1.dp, DividerHeight).background(StepperDivider))
+        }
+        StepPress(onIncrement, incrementLabel, canIncrement, containerColor, color, plus = true, Modifier.weight(1f))
     }
 }
 
+// Half of the capsule. Held, its fill turns black for as much as it was light, at once and back, as read on an iPhone with iOS 27.
 @Composable
-private fun StepPress(onClick: () -> Unit, label: String, enabled: Boolean, color: Color, plus: Boolean, modifier: Modifier) {
+private fun StepPress(onClick: () -> Unit, label: String, enabled: Boolean, fill: Color, color: Color, plus: Boolean, modifier: Modifier) {
     val presses = remember { MutableInteractionSource() }
     val pressed by presses.collectIsPressedAsState()
     Box(
         modifier
             .fillMaxHeight()
-            .background(if (pressed) StepperPressed else Color.Transparent)
+            .background(if (pressed) Color.Black.copy(alpha = fill.alpha) else fill)
             .clickable(interactionSource = presses, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -86,4 +90,3 @@ private val SignWidth = 2.dp
 private const val DisabledShare = 0.3f
 private val StepperContainer = SystemFills.Faint
 private val StepperDivider = SystemFills.Quiet
-private val StepperPressed = Color(0x1AFFFFFF)

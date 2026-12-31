@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.MotionEvent
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -65,7 +66,8 @@ import tv.quven.glass.rememberQuvenGlassSheetHostState
  * The canvas is an iPhone Air's, 420 by 912, given to the device by `wm size` and `wm density`; the bars are hidden and the
  * room they would take is that iPhone's. `scene` names the scene, `backdrop` the picture, pushed to `/data/local/tmp/quven-bench/`, `offset`
  * how far it is scrolled, `sweep` how fast it scrolls and `script` the finger's moves, as `milliseconds action x y`
- * separated by `;`, such as `900 down 60 120;1020 up 60 120`.
+ * separated by `;`, such as `900 down 60 120;1020 up 60 120`. Each move is told in the log under `QuvenBench` once it is made, after the name `run`
+ * gives this start, so a picture is taken after it, however slowly the bench started and whatever an earlier start has told.
  */
 class BenchActivity : ComponentActivity() {
 
@@ -87,7 +89,7 @@ class BenchActivity : ComponentActivity() {
         val root = PhoneCanvas(this)
         root.addView(ComposeView(this).apply { setContent { Bench(scene, picture, offset, sweep) { pressed } } })
         setContentView(root)
-        intent.getStringExtra("script")?.let(::perform)
+        intent.getStringExtra("script")?.let { perform(it, run = intent.getStringExtra("run").orEmpty()) }
     }
 
     // The bars leave once the window is the viewer's, or the system brings them back.
@@ -102,7 +104,7 @@ class BenchActivity : ComponentActivity() {
     }
 
     // Performs the script from a moment after launch, a straight move between two points in steps of a frame.
-    private fun perform(script: String) {
+    private fun perform(script: String, run: String) {
         val density = resources.displayMetrics.density
         val start = SystemClock.uptimeMillis() + SettleMillis
         var downAt = 0L
@@ -135,11 +137,13 @@ class BenchActivity : ComponentActivity() {
                 "up" -> post(at, MotionEvent.ACTION_UP, x.toFloat(), y.toFloat())
                 else -> error("$action is no move of a finger.")
             }
+            hands.postAtTime({ Log.i(Told, "$run $step") }, at)
             last = Triple(at, x.toFloat(), y.toFloat())
         }
     }
 
     private companion object {
+        const val Told = "QuvenBench"
         const val SettleMillis = 1500L
         const val FrameMillis = 8L
     }

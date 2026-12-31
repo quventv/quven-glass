@@ -46,14 +46,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isUnspecified
@@ -121,6 +119,8 @@ public fun QuvenGlassMenu(
         label = "wash",
     )
     val submenus = LocalSubmenuSlot.current
+    val capsule = remember(touch) { RowCapsule() }
+    LaunchedEffect(capsule) { capsule.follow(touch) }
     CompositionLocalProvider(LocalOpenMenu provides menu) {
         Column(
             modifier
@@ -129,7 +129,10 @@ public fun QuvenGlassMenu(
                 .width(IntrinsicSize.Max)
                 .onPlaced { touch.menu = it }
                 .pointerInput(touch, haptics) { scrubRows(touch, haptics) }
-                .drawBehind { if (wash > 0f) drawRect(colors.pressWash, alpha = wash) }
+                .drawBehind {
+                    if (wash > 0f) drawRect(colors.pressWash, alpha = wash)
+                    capsule.run { draw(metrics, colors.highlight) }
+                }
                 .verticalScroll(scroll)
                 .padding(vertical = metrics.verticalInset),
             verticalArrangement = entriesArrangement(rising, contents),
@@ -495,18 +498,18 @@ private fun MenuRowBody(
     }
     val row = remember(touch, choose) { MenuRow(choose) }
     row.enabled = enabled
-    val lit = rowLight(pressed, scrubbed = touch.scrubbed === row, focused, held)
+    val lit = rowLight(focused, held)
     DisposableEffect(touch, row) {
         touch.rows += row
         onDispose { touch.rows -= row }
     }
-    LaunchedEffect(pressed) { if (pressed) touch.holdRow() }
+    LaunchedEffect(pressed) { if (pressed) touch.holdRow(row) }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = menu.metrics.rowHeight)
             .onPlaced { row.coordinates = it }
-            .drawBehind { drawRowLight(menu, lit.value) }
+            .drawBehind { if (lit.value > 0f) drawRowLight(menu.metrics, menu.colors.highlight, lit.value, size.toRect()) }
             .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, role = role, onClick = choose),
         contentAlignment = Alignment.CenterStart,
         content = content,
@@ -514,29 +517,15 @@ private fun MenuRowBody(
 }
 
 /**
- * Returns how brightly a row lights: a press only once it has lasted, as a touch that goes on to slide never lights the first row, and less while
- * it is only held for the second menu beside it.
+ * Returns how brightly a row lights by itself, whatever finger the menu follows: while a key or a remote stands on it, and less while a second menu
+ * stands beside it, at once as the finger that opened it leaves.
  */
 @Composable
-private fun rowLight(pressed: Boolean, scrubbed: Boolean, focused: Boolean, held: Boolean): State<Float> = animateFloatAsState(
-    if (pressed || scrubbed || focused) 1f else if (held) HeldLight else 0f,
-    when {
-        scrubbed -> snap()
-        pressed -> tween(HighlightFadeMillis, delayMillis = HighlightDelayMillis)
-        focused || held -> tween(HighlightFadeMillis)
-        else -> snap()
-    },
+private fun rowLight(focused: Boolean, held: Boolean): State<Float> = animateFloatAsState(
+    if (focused) 1f else if (held) HeldLight else 0f,
+    if (focused) tween(FocusMillis) else snap(),
     label = "highlight",
 )
-
-private fun DrawScope.drawRowLight(menu: OpenMenu, lit: Float) {
-    if (lit <= 0f) return
-    val inset = menu.metrics.highlightInset.toPx()
-    val sliver = menu.metrics.highlightSliver.toPx()
-    val capsule = Size(size.width - 2f * inset, size.height - 2f * sliver)
-    // Light added to what the glass shows, which a white mixed in would take the colour from.
-    drawRoundRect(menu.colors.highlight, Offset(inset, sliver), capsule, CornerRadius(capsule.height / 2f), alpha = lit, blendMode = BlendMode.Plus)
-}
 
 /**
  * Draws a row's glyph at the menu's glyph size, in the row's colour.
@@ -702,11 +691,10 @@ private val PaletteLabelSize = 12.sp
 private val PaletteLabelLine = 14.dp
 private val PaletteCorner = 12.dp
 internal const val PaletteGlyphTag = "quven-glass-palette-glyph"
-private const val HighlightFadeMillis = 180
+private const val FocusMillis = 180
 
-// Read on a simulated iPad with iPadOS 27: 28 levels of 255, beside the 45 of a pressed row on an iPhone.
-private const val HeldLight = 0.62f
-private const val HighlightDelayMillis = 150
+// Read on an iPad with iPadOS 27: 28 levels of 255, beside the 41 of a held row.
+private const val HeldLight = 0.68f
 private const val WashInMillis = 50
 private const val WashOutMillis = 150
 private val CheckStart = Offset(0.06f, 0.53f)

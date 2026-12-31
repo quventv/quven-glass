@@ -53,6 +53,8 @@ import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -173,8 +175,9 @@ public fun QuvenGlassSheetHost(
         SheetLayout(geometry = geometry, top = { motion.top }, maxWidth = constraints.maxWidth) {
             SheetCard(
                 request,
+                geometry.furniture,
                 Modifier
-                    .liquidGlass(backdrop, remember(style) { style.forMenus().dimmed(ScreenDim) }, SheetShape, reduceMotion = reduceMotion, adapts = false)
+                    .liquidGlass(backdrop, remember(style) { style.forSheets() }, SheetShape, reduceMotion = reduceMotion, adapts = false)
                     .sheetGround { geometry.opacityAt(motion.top) }
                     .sheetDrag(motion, rests, release),
             )
@@ -184,7 +187,7 @@ public fun QuvenGlassSheetHost(
 
 /** Draws a sheet's card: its grabber, where it rests at more than one height, and what it holds. */
 @Composable
-private fun SheetCard(request: SheetRequest, modifier: Modifier) {
+private fun SheetCard(request: SheetRequest, furniture: SheetFurniture, modifier: Modifier) {
     Box(
         modifier.semantics {
             dismiss {
@@ -197,13 +200,13 @@ private fun SheetCard(request: SheetRequest, modifier: Modifier) {
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = GrabberTop)
-                    .size(GrabberSize.first, GrabberSize.second)
+                    .padding(top = furniture.grabberTop)
+                    .size(furniture.grabberSize)
                     .background(GrabberColor, CircleShape)
                     .testTag(GrabberTag),
             )
         }
-        Column(request.modifier.fillMaxWidth().padding(top = ContentTop).navigationBarsPadding(), content = request.content)
+        Column(request.modifier.fillMaxWidth().padding(top = furniture.contentTop).navigationBarsPadding(), content = request.content)
     }
 }
 
@@ -288,6 +291,24 @@ internal fun floatingSheet(width: Float, height: Float, density: Density): Sheet
 }
 
 /**
+ * The parts a sheet lays over its content, as the system does on a phone and on a tablet.
+ *
+ * @property grabberTop The room above the grabber.
+ * @property grabberSize The grabber's size.
+ * @property contentTop The room above the content.
+ */
+internal class SheetFurniture(val grabberTop: Dp, val grabberSize: DpSize, val contentTop: Dp) {
+
+    companion object {
+        /** Gets the furniture of a sheet that rises from the window's bottom edge, measured on an iPhone. */
+        val Rising: SheetFurniture = SheetFurniture(grabberTop = 5.dp, grabberSize = DpSize(36.dp, 5.dp), contentTop = 16.dp)
+
+        /** Gets the furniture of a sheet that floats, measured on an iPad with iPadOS 27. */
+        val Floating: SheetFurniture = SheetFurniture(grabberTop = 5.5.dp, grabberSize = DpSize(60.dp, 4.dp), contentTop = 24.dp)
+    }
+}
+
+/**
  * Where a sheet stands in a window [height] tall below a top inset of [topInset], and how it looks there: the higher it
  * stands between half the window and full height, the nearer the edges it reaches and the more opaque it turns.
  *
@@ -296,6 +317,9 @@ internal fun floatingSheet(width: Float, height: Float, density: Density): Sheet
  * @property floating Where the sheet floats as a card, or `null` where it rises from the window's bottom edge.
  */
 internal class SheetGeometry(val height: Float, val topInset: Float, val floating: SheetFloat? = null) {
+
+    /** Gets the parts the sheet lays over its content. */
+    val furniture: SheetFurniture = if (floating == null) SheetFurniture.Rising else SheetFurniture.Floating
 
     private val mediumTop = floating?.mediumTop ?: (height * (1f - MediumShare))
     private val largeTop = floating?.largeTop ?: topInset
@@ -505,20 +529,17 @@ private const val OpaqueStart = 0.45f
 private const val OpaqueEnd = 0.85f
 private const val LargeDim = 0.85f
 private val OpaqueSheet = Color(0xFF1B1A1D)
-private val GrabberTop = 5.dp
-private val GrabberSize = 36.dp to 5.dp
 private val GrabberColor = Color(0x59FFFFFF)
 internal const val GrabberTag = "quven-glass-sheet-grabber"
-private val ContentTop = 16.dp
 private const val BeyondResistance = 0.3f
 private const val FlingProjectionSeconds = 0.15f
 private const val CloseShare = 0.5f
 
 // Measured on the system's sheet on an iPad, in a window 1180 by 820.
 private val FloatingWidth = 580.dp
-private val FloatingBottomGap = 92.5.dp
-private val FloatingMediumHeight = 357.5.dp
-private val FloatingLargeTop = 84.5.dp
+private val FloatingBottomGap = 25.5.dp
+private val FloatingMediumHeight = 426.5.dp
+private val FloatingLargeTop = 32.dp
 private const val SettleStiffness = 372f
 // Read on an iPhone with iOS 27, whose sheet keeps to this curve within a hundredth of its way, the screen darkening with it.
 private val SettleSpring = spring<Float>(dampingRatio = 1f, stiffness = SettleStiffness)

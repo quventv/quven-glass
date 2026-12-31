@@ -140,7 +140,7 @@ internal class MenuOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) {
                 expanded = expanded,
                 anchor = stage.controlOf(morph),
                 // The side is the one the window gives the control, bars and all; the menu is only held clear of them.
-                placement = placement.heldBetween(stage.roomTop, stage.roomBottom),
+                placement = placement.offTheSides(look.metrics.windowInset).heldBetween(stage.roomTop, stage.roomBottom),
                 modifier = Modifier.fillMaxSize(),
                 style = look.style,
                 cornerRadius = look.metrics.cornerRadius,
@@ -219,7 +219,7 @@ internal fun OpenedMenu(
         glass {
             CompositionLocalProvider(LocalSubmenuSlot provides submenus) {
                 QuvenGlassMenu(
-                    stage.panel.heightIn(max = maxHeight),
+                    stage.panel.heightIn(max = maxHeight).lightsUnderFinger(opening.morph.finger),
                     metrics = look.metrics,
                     colors = look.colors,
                     textStyle = look.textStyle,
@@ -274,7 +274,8 @@ private fun OpenSubmenu(
     ) {
         CompositionLocalProvider(LocalSubmenuSlot provides null) {
             QuvenGlassMenu(
-                Modifier.width(form.widthFor(with(density) { row.width.toDp() })).heightIn(max = with(density) { stage.size.height.toDp() } - MenuEdge * 2),
+                Modifier.width(form.widthFor(with(density) { row.width.toDp() })).heightIn(max = with(density) { stage.size.height.toDp() } - MenuEdge * 2)
+                    .lightsUnderFinger(submenu.morph.finger),
                 metrics = look.metrics,
                 colors = look.colors,
                 textStyle = look.textStyle,

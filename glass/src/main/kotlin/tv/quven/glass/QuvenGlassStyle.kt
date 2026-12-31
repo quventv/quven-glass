@@ -94,6 +94,8 @@ import androidx.compose.ui.unit.dp
  * @property touchGlow How much brighter interactive glass shows its own colours under the finger, at its middle, as a
  * factor; 0 for glass whose colours do not brighten where it is touched.
  * @property touchSaturation The saturation of the colours [touchGlow] brightens, 1 leaving it unchanged.
+ * @property touchBySize How far the size of a piece changes what a press makes of it, from 0, the same on every piece, as on a menu, to 1, as on
+ * interactive glass.
  * @property touchSpares How much less a light colour takes of the light under the finger, by its luminance, from 0 to 1.
  * @property touchDeepens How much deeper in its own colour the whole of a long piece turns as it lights, for the light it gains everywhere.
  * @property touchPassesThrough Whether a press on glass that lights under the finger also reaches what lies under it, as
@@ -189,6 +191,7 @@ public data class QuvenGlassStyle(
     val pressLight: Float = 0.05f,
     val touchSpares: Float = 0f,
     val touchDeepens: Float = 0f,
+    val touchBySize: Float = 1f,
 ) {
 
     /**
@@ -313,12 +316,33 @@ public data class QuvenGlassStyle(
         }
 
     /**
-     * Returns this material as a menu draws it: its rim lit by what lies just outside it, and still lit by the press of
-     * the control it grows from, as Apple's system menus are. Its tone and blur are those of its size.
+     * Returns this material as a menu draws it: still lit by the press of the control it grows from, and lit by a finger as far about itself on a
+     * short menu as on a tall one, as Apple's system menus are. Its rim, its tone and its blur are those of any glass of its size.
      *
      * @return The menu's material.
      */
-    public fun forMenus(): QuvenGlassStyle = copy(pressGlow = MenuPressGlow, rimGlow = MenuRimGlow)
+    public fun forMenus(): QuvenGlassStyle = copy(
+        pressGlow = MenuPressGlow,
+        touchGlow = MenuTouchGlow,
+        touchSaturation = MenuTouchSaturation,
+        touchLight = 0f,
+        touchLightSpread = MenuTouchSpread,
+        touchBySize = 0f,
+    )
+
+    /**
+     * Returns this material answering a finger as [other] does.
+     *
+     * @param other The material whose answer it takes.
+     * @return The material.
+     */
+    internal fun touchedAs(other: QuvenGlassStyle): QuvenGlassStyle = copy(
+        touchGlow = other.touchGlow,
+        touchSaturation = other.touchSaturation,
+        touchLight = other.touchLight,
+        touchLightSpread = other.touchLightSpread,
+        touchBySize = other.touchBySize,
+    )
 
     /**
      * Returns this material as a split view's sidebar draws it, as iPadOS draws its own: blurring what lies around it so
@@ -338,12 +362,24 @@ public data class QuvenGlassStyle(
         withFrost(DockedFrost).withTone(DockedTone).copy(far = DockedFar, specular = 0f, rimLight = 0f, shadow = Color.Transparent)
 
     /**
+     * Returns this material as a sheet draws it: a menu's over a dimmed screen, lit about a finger wherever it rests on the sheet, less than a menu is.
+     *
+     * @return The material.
+     */
+    internal fun forSheets(): QuvenGlassStyle = forMenus().dimmed(ScreenDim).copy(
+        touchGlow = PanelTouchGlow,
+        touchSaturation = PanelTouchSaturation,
+        touchLight = PanelTouchLight,
+        touchLightSpread = PanelTouchSpread,
+    )
+
+    /**
      * Returns this material as an alert draws it over the screen it dims, as Apple's alerts: a menu's glass, its rim
      * faintly lit.
      *
      * @return The alert's material.
      */
-    internal fun forAlerts(): QuvenGlassStyle = forMenus().dimmed(ScreenDim).copy(rimLight = AlertRimLight)
+    internal fun forAlerts(): QuvenGlassStyle = forSheets().copy(rimLight = AlertRimLight)
 
     /** Gets whether this material lights under the finger, which makes its glass follow the finger. */
     internal val followsFinger: Boolean
@@ -450,8 +486,19 @@ public data class QuvenGlassStyle(
         // Measured on the system's tab bar on an iPhone with iOS 27: it grows from 379.3 pt to 393.3 under the finger.
         private val TrackPressExpansion = 14.dp
         private const val MenuPressGlow = 3.6f
+
+        // Read on an iPhone with iOS 27, a row held in a menu of 146 pt and in one of 352 against the same menus at rest, within half a level of 255.
+        private const val MenuTouchGlow = 1.59f
+        private const val MenuTouchSaturation = 1.245f
+        private val MenuTouchSpread = 90.dp
+
+        // Read the same way on an alert, either of its buttons held, and on a sheet held at two places, over dark pages and light ones: 0.36 and 0.38 of
+        // the colour, 0.20 and 0.23 of the luminance, over 100 and 88 pt.
+        private const val PanelTouchGlow = 1.21f
+        private const val PanelTouchSaturation = 1.13f
+        private const val PanelTouchLight = 0.012f
+        private val PanelTouchSpread = 95.dp
         private val ButtonPressExpansion = 16.dp
-        private const val MenuRimGlow = 1.7f
 
         // Measured on a split view's sidebar on an iPad: what lies around it blurs by σ about 145 pt.
         private val DockedFrost = QuvenGlassFrost(sharp = 6.dp, wide = 15.dp, share = 0.766f, colour = 0.755f, shade = 0f)
@@ -464,20 +511,15 @@ public data class QuvenGlassStyle(
 }
 
 /**
- * Returns this material as glass over a screen dimmed by [dim] draws it: it reads the screen dimmed, and its rim shows
- * the dimmed screen beyond it [DimmedRimGlow] times brighter, as the system's menus and alerts do over the screen they
- * dim.
+ * Returns this material as glass over a screen dimmed by [dim] draws it, as the system's sheets and alerts do: it reads the screen dimmed.
  *
  * @param dim The share of black laid over the screen, from 0 to 1.
  * @return The material.
  */
-internal fun QuvenGlassStyle.dimmed(dim: Float): QuvenGlassStyle = copy(backdropDim = dim, rimGlow = DimmedRimGlow)
+internal fun QuvenGlassStyle.dimmed(dim: Float): QuvenGlassStyle = copy(backdropDim = dim)
 
 /** How dark the screen turns behind a context menu's lifted control or an alert, as measured on the system's. */
 internal const val ScreenDim = 0.48f
-
-/** How much brighter the rim of glass over a dimmed screen shows the screen beyond it, as measured on the system's. */
-private const val DimmedRimGlow = 1.2f
 
 /** The shorter side past which glass takes in some haze, and the one from which it takes all of it: a disc of 70 shows none yet on an iPhone Air. */
 private val HazeStarts = 70.dp

@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -95,7 +96,7 @@ public val LocalQuvenGlassMenuHost: ProvidableCompositionLocal<QuvenGlassMenuHos
  *
  * @param state The menus the screen opens.
  * @param modifier Modifier applied to the host, which fills its parent.
- * @param style The material of the menus' glass.
+ * @param style The glass the menus are made of, which the host turns into a menu's.
  * @param metrics The layout of the menus' rows.
  * @param colors The colours of the menus' rows.
  * @param textStyle The typeface of the menus' names and titles.
@@ -118,7 +119,7 @@ public fun QuvenGlassMenuHost(
     val inputMode = LocalInputModeManager.current
     val focus = remember(opening) { FocusRequester() }
     var holdsFocus by remember(opening) { mutableStateOf(false) }
-    val look = remember(style, metrics, colors, textStyle, backdrop, reduceMotion) { OpeningLook(style, metrics, colors, textStyle, backdrop, reduceMotion) }
+    val look = remember(style, metrics, colors, textStyle, backdrop, reduceMotion) { OpeningLook(style.forMenus(), metrics, colors, textStyle, backdrop, reduceMotion) }
     LaunchedEffect(opening) {
         snapshotFlow { opening.expanded || opening.morph.isShown }.first { !it }
         state.release(opening)
@@ -316,6 +317,18 @@ internal fun QuvenGlassMorphPlacement.heldBetween(top: Float, bottom: Float): Qu
         val placed = place(size, anchor, space, density)
         val highest = top.roundToInt()
         IntOffset(placed.x, placed.y.coerceIn(highest, (bottom.roundToInt() - size.height).coerceAtLeast(highest)))
+    }
+
+/**
+ * Returns this placement moved no further than keeps the glass [inset] away from the window's sides.
+ *
+ * @param inset The least room between the glass and either side.
+ * @return The placement.
+ */
+internal fun QuvenGlassMorphPlacement.offTheSides(inset: Dp): QuvenGlassMorphPlacement =
+    QuvenGlassMorphPlacement { size, anchor, space, density ->
+        val placed = place(size, anchor, space, density)
+        IntOffset(placed.x.keptInside(size.width, space.width, with(density) { inset.roundToPx() }), placed.y)
     }
 
 /**

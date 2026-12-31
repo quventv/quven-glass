@@ -1,6 +1,7 @@
 package tv.quven.glass
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
@@ -17,6 +18,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,16 +37,23 @@ class BlurredPictureTest {
     val compose = createComposeRule()
 
     @Test
-    fun aPictureMadeAgain_isWhole_howeverThinItWasLaidDownBefore() = drawing { picture, page ->
-        picture.layer.alpha = 0.25f
+    fun largeGlass_keepsItsHazeBesideItsGlow_andThinGlassKeepsNone() = drawing { graphics, page ->
+        fun auraUnder(side: Float): GlassAura = GlassGlow(graphics).run {
+            val frost = QuvenGlassStyle.Standard.frostFor(side, Density(1f))
+            checkNotNull(recordLight(page, Rect(0f, 0f, 160f, 160f), Offset.Zero, frost, far = null)).shelvedFrom(left = 100f, gap = 4f)
+        }
 
-        picture.run { make(page, Rect(0f, 0f, 160f, 160f), Blur(0.25f, 8f), TileMode.Mirror) }
-
-        assertEquals(1f, picture.layer.alpha, 0f)
+        val large = auraUnder(200f)
+        assertEquals(1f, large.hazes, 0f)
+        assertEquals("four pixels past the glow", large.glow.bounds.right + 4f, large.haze.bounds.left, 0f)
+        assertEquals(large.haze.bounds.right, large.extent.width, 0f)
+        assertTrue("the haze is the smaller picture", large.haze.scale < large.glow.scale)
+        assertSame(BlurShelf.None, auraUnder(48f).haze)
     }
 
     @Test
-    fun aPicture_coversAllItIsMadeOf_whereItsSizeIsNoWholeNumberOfPixels() = drawing { picture, page ->
+    fun aPicture_coversAllItIsMadeOf_whereItsSizeIsNoWholeNumberOfPixels() = drawing { graphics, page ->
+        val picture = BlurredPicture(graphics)
         picture.run { make(page, Rect(0f, 0f, 150f, 90f), Blur(0.0625f, 8f), TileMode.Mirror) }
 
         assertEquals(IntSize(10, 6), picture.layer.size)
@@ -52,13 +62,13 @@ class BlurredPictureTest {
     }
 
     // Runs [check] inside a drawing, where a picture can be made, over a page of 160 pixels each way.
-    private fun drawing(check: DrawScope.(picture: BlurredPicture, page: GraphicsLayer) -> Unit) {
+    private fun drawing(check: DrawScope.(graphics: GraphicsContext, page: GraphicsLayer) -> Unit) {
         lateinit var graphics: GraphicsContext
         compose.setContent { graphics = LocalGraphicsContext.current }
         compose.runOnIdle {
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(ImageBitmap(Side, Side)), Size(Side.toFloat(), Side.toFloat())) {
                 val page = graphics.createGraphicsLayer().apply { record(IntSize(Side, Side)) { drawRect(Color.Red) } }
-                check(BlurredPicture(graphics), page)
+                check(graphics, page)
             }
         }
     }

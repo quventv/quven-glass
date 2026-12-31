@@ -3,6 +3,7 @@ package tv.quven.glass
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 
 /**
@@ -41,7 +42,7 @@ internal fun QuvenGlassStyle.shineOn(size: DpSize): PressShine {
     // A material whose colours do not brighten only adds its light.
     val colour = if (touchGlow > 0f) touchGlow * touchSaturation - 1f else 0f
     val luminance = if (touchGlow > 0f) touchGlow - 1f else 0f
-    val shares = size.pressShares
+    val shares = pressSharesOn(size)
     return PressShine(colour * shares.saturation, luminance * shares.gain, touchLight * shares.light, shares.everywhere, touchSpares)
 }
 
@@ -51,7 +52,7 @@ internal fun QuvenGlassStyle.shineOn(size: DpSize): PressShine {
  * @param size The glass's size.
  * @return The distance.
  */
-internal fun QuvenGlassStyle.shineReachOn(size: DpSize): Dp = touchLightSpread * size.pressShares.reach
+internal fun QuvenGlassStyle.shineReachOn(size: DpSize): Dp = touchLightSpread * pressSharesOn(size).reach
 
 /**
  * Returns how far the longer side of glass of this material grows under a press, by its size: as far as the material asks up to the thickness of
@@ -64,7 +65,10 @@ internal fun QuvenGlassStyle.pressExpansionOn(size: DpSize): Dp = pressExpansion
 
 private val DpSize.thickness: Dp get() = minOf(width, height)
 
-private val DpSize.pressShares: PressShares get() = if (maxOf(width, height) > ControlLength) PressShares.ofLong(thickness) else PressShares.Control
+private fun QuvenGlassStyle.pressSharesOn(size: DpSize): PressShares {
+    val bySize = if (maxOf(size.width, size.height) > ControlLength) PressShares.ofLong(size.thickness) else PressShares.Control
+    return if (touchBySize == 1f) bySize else PressShares.Control.towards(bySize, touchBySize)
+}
 
 /** The length up to which glass lights as a control: a button 113 long does, one 125 long no longer. */
 private val ControlLength = 118.dp
@@ -89,6 +93,26 @@ private data class PressShares(
     val reach: Float = 1f,
     val growth: Float = 1f,
 ) {
+    /**
+     * Returns the shares [fraction] of the way from these to [other].
+     *
+     * @param other The shares at 1.
+     * @param fraction How far along, from 0 to 1.
+     * @return The shares between.
+     */
+    fun towards(other: PressShares, fraction: Float): PressShares {
+        fun between(share: (PressShares) -> Float): Float = lerp(share(this), share(other), fraction)
+        return PressShares(
+            lerp(thickness, other.thickness, fraction),
+            between(PressShares::saturation),
+            between(PressShares::gain),
+            between(PressShares::light),
+            between(PressShares::everywhere),
+            between(PressShares::reach),
+            between(PressShares::growth),
+        )
+    }
+
     companion object {
         /** Gets what a press makes of a control. */
         val Control: PressShares = PressShares(thickness = 0.dp)
@@ -110,16 +134,7 @@ private data class PressShares(
             val thicker = Readings.firstOrNull { it.thickness >= thickness } ?: return Readings.last()
             val thinner = Readings.lastOrNull { it.thickness < thickness } ?: return thicker
             val way = (thickness - thinner.thickness) / (thicker.thickness - thinner.thickness)
-            fun between(share: (PressShares) -> Float): Float = lerp(share(thinner), share(thicker), way)
-            return PressShares(
-                thickness,
-                between(PressShares::saturation),
-                between(PressShares::gain),
-                between(PressShares::light),
-                between(PressShares::everywhere),
-                between(PressShares::reach),
-                between(PressShares::growth),
-            )
+            return thinner.towards(thicker, way).copy(thickness = thickness)
         }
     }
 }

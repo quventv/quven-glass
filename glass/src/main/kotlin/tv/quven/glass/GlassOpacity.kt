@@ -1,5 +1,6 @@
 package tv.quven.glass
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -25,6 +26,19 @@ private val Glow = 15.dp
 private val ThickAround = 36.dp
 private val LargeAround = 90.dp
 
+/**
+ * Returns the frost of regular glass, whose picture and glow are mixed before the glass tones them, as measured.
+ *
+ * @param sharp The standard deviation of the picture's blur.
+ * @param glow How much of the mixture is the glow's.
+ * @param yields How far the picture gives way to a darker glow.
+ * @param around How far about the glass the page has a part in the glow.
+ * @param haze How much of the light farther about it the glass takes.
+ * @return The frost.
+ */
+private fun mixed(sharp: Dp, glow: Float, yields: Float, around: Dp = 16.dp, haze: Float = 0f): QuvenGlassFrost =
+    QuvenGlassFrost(sharp = sharp, wide = Glow, share = glow, haze = haze, around = around, yields = yields, together = 1f)
+
 /** The measured levels, from the most translucent. */
 internal val GlassOpacityLevels: List<GlassOpacityLevel> = listOf(
     GlassOpacityLevel(
@@ -32,27 +46,27 @@ internal val GlassOpacityLevels: List<GlassOpacityLevel> = listOf(
         thinTone = QuvenGlassTone(lift = 0.129f, depth = 0.368f, gain = 0.965f, saturation = 1.279f),
         thickTone = QuvenGlassTone(lift = 0.128f, depth = 0.39f, gain = 0.966f, saturation = 1.282f),
         largeTone = QuvenGlassTone(lift = 0.117f, depth = 0.514f, gain = 0.98f, saturation = 1.257f),
-        thinFrost = QuvenGlassFrost(sharp = 0.2.dp, wide = Glow, share = -0.04f, colour = 0f, shade = -0.51f, contrast = 0.247f),
-        thickFrost = QuvenGlassFrost(sharp = 2.2.dp, wide = Glow, share = 0.106f, shade = -0.056f, contrast = 0.199f, around = ThickAround),
-        largeFrost = QuvenGlassFrost(sharp = 5.7.dp, wide = Glow, share = 0.353f, shade = 0.183f, contrast = 0.067f, around = LargeAround),
+        thinFrost = mixed(sharp = 0.2.dp, glow = 0f, yields = 0.68f),
+        thickFrost = mixed(sharp = 2.2.dp, glow = 0.1f, yields = 0.66f, around = ThickAround),
+        largeFrost = mixed(sharp = 5.7.dp, glow = 0.25f, yields = 0.7f, around = LargeAround, haze = 1f),
     ),
     GlassOpacityLevel(
         at = 0.5f,
         thinTone = QuvenGlassTone.Thin,
         thickTone = QuvenGlassTone.Thick,
         largeTone = QuvenGlassTone.Large,
-        thinFrost = QuvenGlassFrost(sharp = 0.2.dp, wide = Glow, share = 0.56f, colour = 0.646f, shade = 0.29f, contrast = 0.111f),
-        thickFrost = QuvenGlassFrost(sharp = 2.2.dp, wide = Glow, share = 0.754f, colour = 0.759f, shade = 0.782f, contrast = 0.248f, around = ThickAround),
-        largeFrost = QuvenGlassFrost(sharp = 5.7.dp, wide = Glow, share = 0.729f, colour = 0.758f, shade = 0.734f, contrast = 0.151f, haze = 0.25f, around = LargeAround),
+        thinFrost = mixed(sharp = 0.2.dp, glow = 0.5f, yields = 0.9f),
+        thickFrost = mixed(sharp = 2.2.dp, glow = 0.5f, yields = 0.9f, around = ThickAround),
+        largeFrost = mixed(sharp = 5.7.dp, glow = 0.55f, yields = 1f, around = LargeAround, haze = 1f),
     ),
     GlassOpacityLevel(
         at = 1f,
         thinTone = QuvenGlassTone(lift = 0.124f, depth = 0.205f, gain = 0.504f, saturation = 0.652f),
         thickTone = QuvenGlassTone(lift = 0.124f, depth = 0.227f, gain = 0.508f, saturation = 0.66f),
         largeTone = QuvenGlassTone(lift = 0.12f, depth = 0.319f, gain = 0.517f, saturation = 0.73f),
-        thinFrost = QuvenGlassFrost(sharp = Glow, wide = Glow, share = 1f),
-        thickFrost = QuvenGlassFrost(sharp = Glow, wide = Glow, share = 1f, around = ThickAround),
-        largeFrost = QuvenGlassFrost(sharp = Glow, wide = Glow, share = 1f, around = LargeAround),
+        thinFrost = mixed(sharp = Glow, glow = 1f, yields = 1f),
+        thickFrost = mixed(sharp = Glow, glow = 1f, yields = 1f, around = ThickAround),
+        largeFrost = mixed(sharp = Glow, glow = 1f, yields = 1f, around = LargeAround, haze = 1f),
     ),
 )
 

@@ -38,6 +38,7 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     ShapeBevel("shapeBevel", 2 * MaxGlassSurfaces),
     ShapePicture("shapePicture", 4 * MaxGlassSurfaces),
     ShapeAura("shapeAura", 4 * MaxGlassSurfaces),
+    ShapeYield("shapeYield", MaxGlassSurfaces),
     ShapeState("shapeState", 4 * MaxGlassSurfaces),
     ShapeTouch("shapeTouch", 4 * MaxGlassSurfaces),
     ShapeShine("shapeShine", 4 * MaxGlassSurfaces),
@@ -47,6 +48,9 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     Blend("blend", 1),
     Aura("aura", 4),
     AuraEdge("auraEdge", 4),
+    Haze("haze", 4),
+    HazeEdge("hazeEdge", 4),
+    HazeLook("hazeLook", 2),
     Far("far", 4),
     FarEdge("farEdge", 4),
     FarLook("farLook", 2),
@@ -91,9 +95,11 @@ internal const val LiquidGlassContent = "content"
  * depth `d` shows the backdrop `r (1 - sqrt(1 - (1 - d / w)^2))` further in. Red and blue part by `detail.x` of the bend;
  * `detail.y` is the pixels in a density-independent pixel.
  *
- * Colour. The picture `x` the lens bends and the aura `h`, the wide blur, which stays in place and which the layer keeps at
- * `aura`, show with their luminances `X` and `H` as `x (p0 - p1 X + p3 H) + h (a0 - a1 H + p3 X) + p2 X + a2 H + a3`, `p` and `a`
- * being `shapePicture` and `shapeAura`, which [GlassConstants] works out of the material.
+ * Colour. The picture `x` the lens bends gives way, by `shapeYield`, to the aura `h`, the wide blur, which stays in place and which the
+ * layer keeps at `aura`, wherever `h` is the darker of the two, colour by colour. What is left of it and `h` show with their luminances `X`
+ * and `H` as `x (p0 - p1 X + p3 H) + h (a0 - a1 H + p3 X) + p2 X + a2 H + a3`, `p` and `a` being `shapePicture` and `shapeAura`, which
+ * [GlassConstants] works out of the material. Large glass gains what a wider blur at `haze` has over `h`, `hazeLook.x` of its light and
+ * `hazeLook.y` of its colour, `1 - haze.w H` times.
  *
  * Light. Two lights, from `light.yz` and, `light.w` as strong, from its opposite, draw a line on the rim that faces them and a sheen fading inwards;
  * where neither reaches, a line as dark stands just outside the edge. They lie over the tint, and the pill's platter, which clears
@@ -116,6 +122,7 @@ uniform float4 shapeRadii[4];
 uniform float2 shapeBevel[4];
 uniform float4 shapePicture[4];
 uniform float4 shapeAura[4];
+uniform float shapeYield[4];
 uniform float4 shapeState[4];
 uniform float4 shapeTouch[4];
 uniform float4 shapeShine[4];
@@ -125,6 +132,9 @@ uniform int shapeCount;
 uniform float blend;
 uniform float4 aura;
 uniform float4 auraEdge;
+uniform float4 haze;
+uniform float4 hazeEdge;
+uniform float2 hazeLook;
 uniform float4 far;
 uniform float4 farEdge;
 uniform float2 farLook;
@@ -320,14 +330,32 @@ half3 auraAt(float2 around) {
     return blurAt(around, aura, auraEdge);
 }
 
+// What large glass gains of the light that lies farther about it than its aura h: as far as the one is brighter than the other, more of its colour
+// than of its light, and the less of both the brighter the glass stands.
+half3 hazeOver(half3 h, float2 around) {
+    half3 more = blurAt(around, haze, hazeEdge) - h;
+    half own = luma(more);
+    return (half(hazeLook.x) * own + half(hazeLook.y) * (more - own)) * max(1.0 - half(haze.w) * luma(h), 0.0);
+}
+
+// Whether the layer keeps an aura.
+bool glows() {
+    return auraEdge.z > auraEdge.x;
+}
+
+// What the glass is worked out of where the picture x stands over the aura h: x gives way by yields wherever h is the darker, colour by colour.
+half3 yielding(half3 x, half3 h, half yields) {
+    return x + yields * min(h - x, half3(0.0));
+}
+
 // What lies about a point: the aura, or x, what the glass shows there, for glass without one.
 half3 groundOf(float2 around, half3 x) {
-    return aura.w > 0.0 ? auraAt(around) : x;
+    return glows() ? auraAt(around) : x;
 }
 
 half3 backdropAt(float2 p) {
     half3 seen = pictureAt(p);
-    return aura.w > 0.0 ? mix(seen, auraAt(p), half(aura.w)) : seen;
+    return glows() ? mix(seen, auraAt(p), half(aura.w)) : seen;
 }
 
 // The colour c with its saturation scaled by saturation and its brightness by gain, as a press or a finger lights it.
@@ -365,6 +393,7 @@ struct Ground {
     float2 bevel;
     half4 picture;
     half4 aura;
+    half yields;
     float turned;
     float swelling;
     float glow;
@@ -381,6 +410,7 @@ Ground groundAt(float2 coord) {
     g.bevel = shapeBevel[0];
     g.picture = half4(shapePicture[0]);
     g.aura = half4(shapeAura[0]);
+    g.yields = half(shapeYield[0]);
     g.turned = shapeState[0].z;
     g.swelling = 0.0;
     g.glow = 0.0;
@@ -399,6 +429,7 @@ Ground groundAt(float2 coord) {
                 g.bevel = shapeBevel[i];
                 g.picture = half4(shapePicture[i]);
                 g.aura = half4(shapeAura[i]);
+                g.yields = half(shapeYield[i]);
                 g.turned = shapeState[i].z;
             }
             if (LIVE) {
@@ -453,9 +484,9 @@ float2 throughPills(float2 coord, float2 at) {
     return at;
 }
 
-// The picture about a point under a pill, blurred, with its colours weighed by their luminance: the toned glass is what is
-// blurred there, so what its tone is worked out of, the picture and its square, is.
-void mistAt(float2 coord, float2 at, inout half3 x, inout half3 squared) {
+// What the glass is worked out of about a point under a pill, blurred, with its colours weighed by their luminance: the toned glass is what is
+// blurred there, so what its tone is worked out of, the colour and its square, is.
+void mistAt(float2 coord, float2 at, half3 h, half yields, inout half3 x, inout half3 squared) {
     for (int i = 0; i < SURFACES; i++) {
         float covered = i < shapeCount ? pillCover(coord, pillRect[i], pillLook[i]) * (1.0 - pillLook[i].w) : 0.0;
         if (covered > 0.0) {
@@ -463,9 +494,9 @@ void mistAt(float2 coord, float2 at, inout half3 x, inout half3 squared) {
             half3 squares = half3(0.0);
             for (int tap = 0; tap < 12; tap++) {
                 float turn = float(tap) * (tap < 4 ? 1.570796 : 0.785398) + 0.392699;
-                half3 near = pictureAt(at + float2(cos(turn), sin(turn)) * platterTone.w * (tap < 4 ? 0.75 : 1.65));
-                sum += near;
-                squares += near * luma(near);
+                half3 beside = yielding(pictureAt(at + float2(cos(turn), sin(turn)) * platterTone.w * (tap < 4 ? 0.75 : 1.65)), h, yields);
+                sum += beside;
+                squares += beside * luma(beside);
             }
             x = mix(x, sum / 12.0, half(covered));
             squared = mix(squared, squares / 12.0, half(covered));
@@ -473,16 +504,16 @@ void mistAt(float2 coord, float2 at, inout half3 x, inout half3 squared) {
     }
 }
 
-// The colour of still glass before its light, unclamped, and what a press sees through it.
-half3 tonedAt(Ground g, half3 x, half3 squared, float2 around, out half3 seen) {
+// The colour of still glass before its light, unclamped, from what its picture leaves and its aura h.
+half3 tonedAt(Ground g, half3 x, half3 squared, half3 h, float2 around) {
     half X = luma(x);
     half3 toned = x * g.picture.x - squared * g.picture.y + g.picture.z * X + g.aura.w;
-    seen = x;
-    if (aura.w > 0.0) {
-        half3 h = auraAt(around);
+    if (glows()) {
         half H = luma(h);
         toned += x * (g.picture.w * H) + h * (g.aura.x - g.aura.y * H + g.picture.w * X) + g.aura.z * H;
-        seen = mix(x, h, half(aura.w));
+        if (hazeLook.y > 0.0) {
+            toned += hazeOver(h, around);
+        }
         if (farLook.y > 0.0) {
             half3 lit = blurAt(around, far, farEdge);
             half own = luma(lit);
@@ -701,12 +732,14 @@ half4 main(float2 coord) {
     landing(g, coord, bent, at, around);
 
     half3 x = broughtBack(coord, at, n, depth, bent);
-    half3 squared = x * luma(x);
+    half3 h = groundOf(around, x);
+    half3 left = yielding(x, h, g.yields);
+    half3 squared = left * luma(left);
     if (LIVE && platterTone.w > 0.0) {
-        mistAt(coord, at, x, squared);
+        mistAt(coord, at, h, g.yields, left, squared);
     }
-    half3 seen;
-    half3 toned = tonedAt(g, x, squared, around, seen);
+    half3 seen = mix(x, h, half(aura.w));
+    half3 toned = tonedAt(g, left, squared, h, around);
     toned *= 1.0 - shade;
 
     float towards = dot(n, light.yz);

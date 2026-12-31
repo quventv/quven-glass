@@ -1,7 +1,6 @@
 package tv.quven.glass
 
 import android.app.Application
-import android.graphics.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -10,12 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -82,17 +78,8 @@ class GlassOverlaysTest {
         assertEquals(0.8f, bare.green, 0.02f)
     }
 
-    // The colours near the top start corner of a node and near its bottom end one, drawn in software.
-    private fun cornersOf(tag: String): Pair<Color, Color> {
-        val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
-        val at = node.boundsInRoot.topLeft
-        val view = (node.root as ViewRootForTest).view
-        return compose.runOnUiThread {
-            val frame = createBitmap(view.width, view.height)
-            view.draw(Canvas(frame))
-            Color(frame.getPixel(at.x.toInt() + 10, at.y.toInt() + 10)) to Color(frame.getPixel(at.x.toInt() + 30, at.y.toInt() + 30))
-        }
-    }
+    // The colours near the top start corner of a node and near its bottom end one.
+    private fun cornersOf(tag: String): Pair<Color, Color> = compose.colourAt(tag, 10, 10) to compose.colourAt(tag, 30, 30)
 
     private companion object {
         const val Screen = "screen"

@@ -202,13 +202,13 @@ private fun ArrivingGlass(state: QuvenGlassMorphState, frame: MorphFrame, point:
     val tip = remember(frame) { PointShape { point(frame.open) } }
     QuvenGlassContainer(modifier, style = style, spacing = PointJoin, backdrop = backdrop) {
         // The panel's glass never turns light.
-        Box(Modifier.standingAt { frame.body }.liquidGlass(backdrop, style, body, adapts = false))
+        Box(Modifier.standingAt { frame.body }.liquidGlass(backdrop, style, body, adapts = false, finger = state.finger))
         // The static material draws each surface apart, so only joined glass keeps a point.
         if (backdrop != null && QuvenGlass.isLiquidSupported) {
             Box(
                 Modifier
                     .standingAt { point(frame.open)?.bounds?.carriedWith(frame) ?: Rect.Zero }
-                    .liquidGlass(backdrop, style, tip, adapts = false),
+                    .liquidGlass(backdrop, style, tip, adapts = false, finger = state.finger),
             )
         }
     }

@@ -1,5 +1,6 @@
 package tv.quven.glass
 
+import android.graphics.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,9 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
+import androidx.core.graphics.createBitmap
 
 /**
  * Shows [content] at a pixel to a dp, so a length reads the same in both.
@@ -33,5 +38,24 @@ internal fun ComposeContentTestRule.setMenuContent(metrics: QuvenGlassMenuMetric
             content()
             QuvenGlassMenuHost(host, backdrop = null, metrics = metrics)
         }
+    }
+}
+
+/**
+ * Returns the colour of a point of a node, drawn in software.
+ *
+ * @param tag The node's tag.
+ * @param x How far right of the node's left edge the point stands, in pixels.
+ * @param y How far below its top edge.
+ * @return The colour.
+ */
+internal fun ComposeContentTestRule.colourAt(tag: String, x: Int, y: Int): Color {
+    val node = onNodeWithTag(tag).fetchSemanticsNode()
+    val at = node.boundsInRoot.topLeft
+    val view = (node.root as ViewRootForTest).view
+    return runOnUiThread {
+        val frame = createBitmap(view.width, view.height)
+        view.draw(Canvas(frame))
+        Color(frame.getPixel(at.x.toInt() + x, at.y.toInt() + y))
     }
 }

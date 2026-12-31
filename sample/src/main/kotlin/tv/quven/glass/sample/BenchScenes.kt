@@ -107,6 +107,8 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "bare" to {},
     "glass" to { BenchGlass(QuvenGlassStyle.Standard) },
     "reach" to { BenchReach() },
+    "translucent" to { BenchGlass(QuvenGlassStyle.Standard.withOpacity(0f)) },
+    "opaque" to { BenchGlass(QuvenGlassStyle.Standard.withOpacity(1f)) },
     "clear" to { BenchGlass(QuvenGlassStyle.Clear) },
     "tinted" to { BenchGlass(QuvenGlassStyle.Standard.tinted(Accent)) },
     "buttons" to { BenchButtons() },
@@ -120,6 +122,7 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "groupmenu" to { BenchGroupMenu() },
     "context" to { BenchContext() },
     "dialogs" to { BenchDialogs() },
+    "asks" to { BenchAsks() },
     "presses" to { BenchPresses() },
     "interactive" to { BenchInteractive() },
     "tints" to { BenchTints() },
@@ -366,6 +369,28 @@ private fun Card(colour: Color, x: Int, y: Int) {
         onClick = {},
         modifier = Modifier.at(x, y),
     ) { Box(Modifier.size(150.dp, 200.dp).background(colour, RoundedCornerShape(14.dp))) }
+}
+
+// Confirmations that say no more than their title, a long one and one of two actions.
+@Composable
+private fun BenchAsks() {
+    BenchAsk("Long", 150, "Remove this collection and every title it holds?", "Remove")
+    BenchAsk("Two", 280, "Remove this collection?", "Remove", "Remove with files")
+}
+
+@Composable
+private fun BenchAsk(name: String, x: Int, title: String, vararg actions: String) {
+    var asks by remember { mutableStateOf(false) }
+    val asking = rememberQuvenGlassMorphState()
+    Opener(name, Modifier.at(x, 90).quvenGlassAnchor(asking)) { asks = true }
+    QuvenGlassConfirmationDialog(
+        state = asking,
+        expanded = asks,
+        title = title,
+        actions = actions.map { QuvenGlassAlertAction(it, { asks = false }, QuvenGlassAlertRole.Destructive) },
+        onDismissRequest = { asks = false },
+        textStyle = BenchText,
+    )
 }
 
 @Composable

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
  * @property paletteInset The room between the menu's sides and a row of actions side by side.
  * @property submenuForm How the menu an entry opens stands to this one.
  * @property submenuWidening How much wider than [width] a menu holding such an entry is.
+ * @property windowInset The least room between a menu and the window's sides.
  */
 @Immutable
 public data class QuvenGlassMenuMetrics(
@@ -80,6 +81,7 @@ public data class QuvenGlassMenuMetrics(
     val paletteInset: Dp = highlightInset,
     val submenuForm: QuvenGlassSubmenuForm = QuvenGlassSubmenuForm.OverRow,
     val submenuWidening: Dp = 0.dp,
+    val windowInset: Dp = 16.dp,
 ) {
     /** Gets the distance from a menu's top to the middle of its first row. */
     internal val firstRowCentre: Dp
@@ -137,16 +139,18 @@ public data class QuvenGlassMenuMetrics(
             dividerBelowHead = 9.dp,
             labelSize = 17.sp,
             titleSize = 13.sp,
-            highlightInset = 14.dp,
+            highlightInset = 10.dp,
+            highlightSliver = 0.dp,
+            paletteInset = 14.dp,
             trailingCentre = 30.7.dp,
-            previewLift = 1.133f,
             paletteHeight = 77.dp,
             paletteIconCentre = 28.3.dp,
             paletteLabelCentre = 52.6.dp,
+            windowInset = 27.dp,
         )
 
-        // Measured on the system's context menus: an iPhone and an iPad lift the card a tenth larger.
-        private const val PreviewLift = 1.1f
+        // Measured on the system's context menus: an iPhone and an iPad with iOS 27 lift the card alike.
+        private const val PreviewLift = 1.133f
     }
 }
 
@@ -159,7 +163,7 @@ public data class QuvenGlassMenuMetrics(
  * @property destructive The colour of a row whose action cannot be undone.
  * @property disabled The colour of a row that cannot be chosen now.
  * @property highlight The light a held row's highlight adds to what the glass shows.
- * @property pressWash The colour laid over the whole menu while a row is pressed.
+ * @property pressWash The colour laid over the whole menu while a row is pressed, none by default: its glass lights about the finger.
  * @property glyph The colour of the rows' glyphs, as an application's accent colours those of a system menu, or [Color.Unspecified] for
  * that of their names; a destructive or disabled row's keeps its name's.
  */
@@ -170,8 +174,8 @@ public data class QuvenGlassMenuColors(
     val divider: Color = Color(0x14FFFFFF),
     val destructive: Color = Color(0xFFFF6B6E),
     val disabled: Color = Color(0x4DEBEBF5),
-    val highlight: Color = Color(0x2DFFFFFF),
-    val pressWash: Color = Color(0x26FFFFFF),
+    val highlight: Color = Color(0x29FFFFFF),
+    val pressWash: Color = Color.Transparent,
     val glyph: Color = Color.Unspecified,
 ) {
     public companion object {

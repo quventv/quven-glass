@@ -188,8 +188,9 @@ public fun QuvenGlassConfirmationDialog(
     message: String? = null,
     textStyle: TextStyle = TextStyle.Default,
 ) {
-    QuvenGlassPopover(state, expanded, onDismissRequest, modifier.width(ConfirmationWidth).semantics { paneTitle = title }) {
-        AlertContent(title, message, actions, rememberAlertPresses(actions.size), textStyle, sideBySide = false)
+    val width = if (standsInTabletWindow()) TabletConfirmationWidth else ConfirmationWidth
+    QuvenGlassPopover(state, expanded, onDismissRequest, modifier.width(width).semantics { paneTitle = title }) {
+        AlertContent(title, message, actions, rememberAlertPresses(actions.size), textStyle, sideBySide = false, titleStyle = if (message == null) LoneTitleStyle else TitleStyle)
     }
 }
 
@@ -394,7 +395,7 @@ private fun AlertPanel(
             }
             .focusGroup(),
     ) {
-        AlertContent(request.title, request.message, request.actions, presses, textStyle, sideBySide = request.actions.size == 2, request.content)
+        AlertContent(request.title, request.message, request.actions, presses, textStyle, sideBySide = request.actions.size == 2, content = request.content)
     }
 }
 
@@ -433,6 +434,7 @@ private fun rememberAlertPresses(count: Int): List<AlertPress> = List(count) {
  * @param presses The press of each action.
  * @param textStyle The style its words start from.
  * @param sideBySide Whether the actions share a row; otherwise, they stand one above another.
+ * @param titleStyle The style of the title.
  * @param content Draws what the caller adds under the message, or `null` for nothing.
  */
 @Composable
@@ -443,6 +445,7 @@ private fun ColumnScope.AlertContent(
     presses: List<AlertPress>,
     textStyle: TextStyle,
     sideBySide: Boolean,
+    titleStyle: TextStyle = TitleStyle,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Column(
@@ -451,7 +454,7 @@ private fun ColumnScope.AlertContent(
             .verticalScroll(rememberScrollState())
             .padding(start = TextInset, end = TextInset, top = TopInset),
     ) {
-        GlassWords(title, style = textStyle.merge(TitleStyle))
+        GlassWords(title, style = textStyle.merge(titleStyle))
         message?.let {
             Spacer(Modifier.height(MessageGap))
             // The last word never stands alone on its line; what is read out and looked for stays as the caller wrote it.
@@ -475,8 +478,7 @@ private fun ColumnScope.AlertContent(
 }
 
 /**
- * Draws one action of an alert: a capsule that takes most of the glass's colour out of what it covers and lays a little
- * white over it, a little more while it is pressed, holding the action's name.
+ * Draws one action of an alert: a capsule that adds a little white to what it covers, less of it while it is pressed, holding the action's name.
  *
  * @param action The action.
  * @param press Its press.
@@ -513,6 +515,9 @@ private fun AlertButton(
 // Measured on the system's alert on an iPad.
 private val AlertWidth = 319.dp
 private val ConfirmationWidth = 240.dp
+
+// Read on an iPad with iPadOS 27, whatever a confirmation says.
+private val TabletConfirmationWidth = 288.5.dp
 private val AlertEdge = 24.dp
 private val AlertShape = RoundedCornerShape(33.dp)
 private val TextInset = 29.5.dp
@@ -530,8 +535,11 @@ private val PresenceSpring = spring<Float>(dampingRatio = 1f, stiffness = 511f, 
 private const val LightUpMillis = 70
 private const val LightDownMillis = 250
 private const val ActionLight = 0.11f
-private const val PressedActionLight = 0.16f
+private const val PressedActionLight = 0.047f
 private val DestructiveInk = Color(0xFFFF4245)
 private val TitleStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 20.3.sp, fontWeight = FontWeight.SemiBold)
+
+// Read on an iPhone and an iPad: a confirmation that says no more than its title sets it as plain words.
+private val LoneTitleStyle = TitleStyle.copy(fontWeight = FontWeight.Normal)
 private val MessageStyle = TextStyle(color = Color(0x99EBEBF5), fontSize = 15.sp, lineHeight = 18.sp)
 private val ActionStyle = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
