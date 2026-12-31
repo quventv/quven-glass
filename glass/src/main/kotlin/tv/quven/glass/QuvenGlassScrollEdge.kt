@@ -112,7 +112,7 @@ private class EdgeLayers(private val graphics: GraphicsContext) {
     private val bottom = graphics.createGraphicsLayer()
 
     /** The content's blurs, which both bands share. */
-    val blurs: BackdropAura = BackdropAura(graphics, content)
+    val blurs: LayerBlurs = LayerBlurs(graphics, content)
 
     /**
      * Returns the layer of an edge's band.
@@ -167,7 +167,7 @@ private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, priva
     }
 
     // Each blur is made of the content, or of the one before it where it is far wider.
-    private fun DrawScope.blursOf(aura: BackdropAura, shades: EdgeShades): List<SharedBlur> = with(aura) {
+    private fun DrawScope.blursOf(shared: LayerBlurs, shades: EdgeShades): List<SharedBlur> = with(shared) {
         val made = mutableListOf<SharedBlur>()
         look.blurs.forEachIndexed { index, blur ->
             val last = made.lastOrNull()
@@ -175,7 +175,7 @@ private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, priva
             val sigma = blur.sigma * density
             val isFarWider = last != null && finer != null && blur.sigma > finer * FarWider
             val layer = if (isFarWider) widened(last.layer, finer * density, sigma) else blurredBy(sigma)
-            if (layer != null) made += SharedBlur(layer, if (isFarWider) last.scale * BackdropAura.Scale else BackdropAura.Scale, shades.blurs[index])
+            if (layer != null) made += SharedBlur(layer, if (isFarWider) last.scale * LayerBlurs.Scale else LayerBlurs.Scale, shades.blurs[index])
         }
         made
     }

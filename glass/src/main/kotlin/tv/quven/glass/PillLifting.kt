@@ -132,12 +132,13 @@ internal sealed interface PillLifting {
             if (!shown) return
             // The lens stands over the track, apart from any container its glass would otherwise join.
             CompositionLocalProvider(LocalGlassContainer provides null) {
+                val frame: Density.() -> Rect = { growth.carried(body(motion, optionSize, this), this) }
                 Box(
                     Modifier
                         .matchParentSize()
-                        .standingAt { growth.carried(body(motion, optionSize, this), this) }
+                        .standingAt(frame)
                         .graphicsLayer { alpha = smoothstep(0f, LensShown, lens.value) }
-                        .lensGlass(together, TabLensMaterial),
+                        .lensGlass(together, TabLensMaterial, frame),
                 )
             }
         }
@@ -170,7 +171,7 @@ internal fun lensAbout(centre: Offset, rest: Size, growth: Size, lift: Float): R
 internal fun platterUnder(lift: Float): Float = 1f - lift.coerceIn(0f, 1f).pow(5)
 
 /** How much larger the lens is than the pill it lifts from, before the track grows it, as read on an iPhone with iOS 27. */
-private val LensGrowth = DpSize(16.4.dp, 16.dp)
+private val LensGrowth = DpSize(16.9.dp, 15.95.dp)
 
 /** How much larger the option a lens holds stands once lifted, as a share of its size: 1.2 times in all, with the track's own growth. */
 private const val LensMagnifies = 0.158f
@@ -180,8 +181,8 @@ private const val LensShown = 0.3f
 
 /** The glass of a tab bar's lens: it gathers what lies about it, parted into colours. */
 private val TabLensMaterial: QuvenGlassStyle = GlassLensThumb.LensMaterial.copy(
-    rim = GlassLensThumb.LensMaterial.rim.copy(shines = 0.65f),
-    lens = GlassLensThumb.heldEdge(fold = 14.7.dp, gathers = true).copy(bevel = 7.25.dp, parting = 6.33.dp, partingWidth = 14.dp, outset = 0.12.dp),
+    rim = GlassLensThumb.LensMaterial.rim.copy(shines = 0.57f, rings = 0.32f),
+    lens = GlassLensThumb.heldEdge(fold = 15.4.dp, gathers = true).copy(bevel = 7.37.dp, parting = 6.34.dp, partingWidth = 14.2.dp, outset = 0.09.dp),
 )
 
 private fun DpSize.inPixels(density: Float): Size = Size(width.value * density, height.value * density)

@@ -191,7 +191,8 @@ public data class QuvenGlassStyle(
 
     /**
      * Returns the blur under a surface whose shorter side is [shorterSide]: [thinFrost] up to [thinSize], [thickFrost]
-     * at [thickFrostSize], [largeFrost] from [largeFrostSize], in proportion between.
+     * at [thickFrostSize], [largeFrost] from [largeFrostSize], in proportion between. The haze alone goes on growing: a panel takes the more
+     * of the light of the whole screen the taller it stands.
      *
      * @param shorterSide The surface's shorter side, in pixels.
      * @param density The density the sizes are read at.
@@ -201,12 +202,14 @@ public data class QuvenGlassStyle(
         val thin = thinSize.toPx()
         val thick = thickFrostSize.toPx().coerceAtLeast(thin)
         val large = largeFrostSize.toPx().coerceAtLeast(thick)
-        when {
+        val frost = when {
             shorterSide <= thin -> thinFrost
             shorterSide < thick -> lerpFrost(thinFrost, thickFrost, (shorterSide - thin) / (thick - thin))
             shorterSide < large -> lerpFrost(thickFrost, largeFrost, (shorterSide - thick) / (large - thick))
             else -> largeFrost
         }
+        val hazed = ((shorterSide - HazeStarts.toPx()) / (HazeWhole - HazeStarts).toPx()).coerceIn(0f, 1f)
+        frost.copy(haze = largeFrost.haze * hazed)
     }
 
     /**
@@ -460,3 +463,10 @@ internal const val ScreenDim = 0.48f
 
 /** How much brighter the rim of glass over a dimmed screen shows the screen beyond it, as measured on the system's. */
 private const val DimmedRimGlow = 1.2f
+
+/**
+ * The shorter side past which glass takes in some haze, that of a bar, and the one from which it takes all of it: read on eight open panels and
+ * on a page scrolled under every size of glass.
+ */
+private val HazeStarts = 62.dp
+private val HazeWhole = 200.dp

@@ -118,7 +118,7 @@ private fun BenchTabFace(tab: BenchTab, chosen: Boolean, modifier: Modifier = Mo
     val ink = if (chosen) SystemBlue else Color.White
     Column(Modifier.fillMaxSize().then(modifier), Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         QuvenGlassBadgedBox(badge, textStyle = BenchText) { BenchTabGlyph(tab, ink, glyph) }
-        BasicText(tab.name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = FontWeight.Medium).quvenEvenInk())
+        BasicText(tab.name, style = BenchText.copy(color = ink, fontSize = 10.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium, letterSpacing = (-0.07).sp).quvenEvenInk())
     }
 }
 

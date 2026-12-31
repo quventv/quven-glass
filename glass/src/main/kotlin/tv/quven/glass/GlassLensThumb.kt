@@ -175,14 +175,16 @@ internal fun Modifier.lensSource(
 ): Modifier = capsuleHole(opacity, frame).quvenGlassSource(backdrop, grounds)
 
 /**
- * Draws a lens of [material] over [backdrop], which the content it bends records into through [lensSource].
+ * Draws a lens of [material] over [backdrop], which the content it bends records into through [lensSource]. A lens magnifies what it
+ * bends, so a third of a pixel out of place would show in every colour of its rim: it stands at [frame] exactly.
  *
  * @param backdrop The backdrop the content records into.
  * @param material The lens's glass.
+ * @param frame Reads the rectangle this node is [standingAt].
  * @return The decorated modifier.
  */
-internal fun Modifier.lensGlass(backdrop: QuvenGlassBackdrop, material: QuvenGlassStyle): Modifier =
-    liquidGlass(backdrop, material, CircleShape, adapts = false)
+internal fun Modifier.lensGlass(backdrop: QuvenGlassBackdrop, material: QuvenGlassStyle, frame: Density.() -> Rect): Modifier =
+    liquidGlass(backdrop, material, StandingCapsule(frame), adapts = false)
 
 /**
  * Draws a control's track with a [GlassLensThumb] over it: the track records into a backdrop of its own, together with the page it stands on
@@ -239,7 +241,7 @@ private fun BoxScope.LensThumb(
     liquid: Boolean,
 ) {
     val shown = lift()
-    val glass = if (liquid && shown > 0f) Modifier.lensGlass(backdrop, remember(shown) { thumb.material(shown) }) else Modifier
+    val glass = if (liquid && shown > 0f) Modifier.lensGlass(backdrop, remember(shown) { thumb.material(shown) }) { frame() } else Modifier
     Box(
         Modifier
             .matchParentSize()

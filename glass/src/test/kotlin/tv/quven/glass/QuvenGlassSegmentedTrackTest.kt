@@ -5,12 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -199,32 +202,41 @@ class QuvenGlassSegmentedTrackTest {
 
     @Test
     @Config(qualifiers = "xxhdpi")
-    fun anOption_standsOnThePixelNearestItsPlace_whereTheGapIsAFractionOfOne() {
-        render(options = 4, gap = (-12.8).dp)
+    fun anOption_standsAtItsExactPlace_whereTheGapIsAFractionOfAPixel() {
+        render(options = 4, gap = FractionalGap.dp)
 
-        val places = (0 until 4).map { compose.onNodeWithTag(option(it)).getUnclippedBoundsInRoot().left.value }
-
-        places.forEachIndexed { index, left -> assertEquals(Inset + index * (OptionWidth - 12.8f), left, HalfAPixel) }
+        (0 until 4).forEach { assertEquals(Inset + it * (OptionWidth + FractionalGap), optionBounds(it).left.value, HundredthOfAPixel) }
     }
 
-    private fun render(followsDrags: Boolean = false, options: Int = 3, gap: Dp = Gap.dp) {
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    fun anOption_standsAtItsExactPlace_rightToLeft() {
+        render(options = 4, gap = FractionalGap.dp, direction = LayoutDirection.Rtl)
+
+        val first = optionBounds(0).right.value
+        (1 until 4).forEach { assertEquals(first - it * (OptionWidth + FractionalGap), optionBounds(it).right.value, HundredthOfAPixel) }
+    }
+
+    private fun render(followsDrags: Boolean = false, options: Int = 3, gap: Dp = Gap.dp, direction: LayoutDirection = LayoutDirection.Ltr) {
         compose.setContent {
-            Box(Modifier.size(400.dp)) {
-                val current = backdrop
-                if (current != null) Box(Modifier.fillMaxSize().quvenGlassSource(current))
-                QuvenGlassSegmentedTrack(
-                    options = List(options) { it },
-                    held = held,
-                    optionSize = DpSize(OptionWidth.dp, OptionHeight.dp),
-                    modifier = Modifier.testTag(TrackTag),
-                    gap = gap,
-                    inset = Inset.dp,
-                    pillTag = PillTag,
-                    backdrop = current,
-                    reduceMotion = reduceMotion,
-                    onDraggedTo = if (followsDrags) { option -> draggedTo += option; held = option } else null,
-                ) { index, _ ->
-                    Box(Modifier.fillMaxSize().testTag(option(index)).clickable { held = index })
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                Box(Modifier.size(400.dp)) {
+                    val current = backdrop
+                    if (current != null) Box(Modifier.fillMaxSize().quvenGlassSource(current))
+                    QuvenGlassSegmentedTrack(
+                        options = List(options) { it },
+                        held = held,
+                        optionSize = DpSize(OptionWidth.dp, OptionHeight.dp),
+                        modifier = Modifier.testTag(TrackTag),
+                        gap = gap,
+                        inset = Inset.dp,
+                        pillTag = PillTag,
+                        backdrop = current,
+                        reduceMotion = reduceMotion,
+                        onDraggedTo = if (followsDrags) { option -> draggedTo += option; held = option } else null,
+                    ) { index, _ ->
+                        Box(Modifier.fillMaxSize().testTag(option(index)).clickable { held = index })
+                    }
                 }
             }
         }
@@ -233,13 +245,16 @@ class QuvenGlassSegmentedTrackTest {
 
     private fun pill(): DpRect = compose.onNodeWithTag(PillTag).getUnclippedBoundsInRoot()
 
+    private fun optionBounds(index: Int): DpRect = compose.onNodeWithTag(option(index)).getUnclippedBoundsInRoot()
+
     private fun centreOf(index: Int) = Inset + index * Step + OptionWidth / 2f
 
     private fun option(index: Int) = "option-$index"
 
     private companion object {
         // On a screen of three pixels to the dp.
-        const val HalfAPixel = 0.17f
+        const val HundredthOfAPixel = 0.0034f
+        const val FractionalGap = -12.8f
         const val PillTag = "pill"
         const val TrackTag = "track"
         const val OptionWidth = 60f

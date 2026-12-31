@@ -13,7 +13,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -49,10 +48,6 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
     internal var layer: GraphicsLayer? = null
         private set
 
-    /** Gets the wide blur of the source, which every glass over the backdrop shares, or `null` while no source is attached. */
-    internal var aura: BackdropAura? = null
-        private set
-
     /** Gets the position of the source in the root, or [Offset.Unspecified] before it is placed. */
     internal var origin: Offset = Offset.Unspecified
         private set
@@ -77,11 +72,9 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
      * Attaches a source, which records its content into [layer].
      *
      * @param layer The layer the source records into.
-     * @param aura The wide blur of what the source records.
      */
-    internal fun attach(layer: GraphicsLayer, aura: BackdropAura) {
+    internal fun attach(layer: GraphicsLayer) {
         this.layer = layer
-        this.aura = aura
         notifyReaders()
     }
 
@@ -93,7 +86,6 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
     internal fun detach(layer: GraphicsLayer) {
         if (this.layer !== layer) return
         this.layer = null
-        aura = null
         origin = Offset.Unspecified
         notifyReaders()
     }
@@ -258,7 +250,6 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
     fun records(backdrop: QuvenGlassBackdrop): Boolean = this.backdrop === backdrop
 
     private var layer: GraphicsLayer? = null
-    private var aura: BackdropAura? = null
     private var under: List<GlassGround> = emptyList()
 
     fun update(backdrop: QuvenGlassBackdrop, beneath: List<GlassGround>) {
@@ -267,7 +258,7 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
         if (this.backdrop === backdrop) return
         layer?.let(this.backdrop::detach)
         this.backdrop = backdrop
-        layer?.let { own -> aura?.let { backdrop.attach(own, it) } }
+        layer?.let(backdrop::attach)
     }
 
     // What holds this node would draw it again into itself, so it is left out.
@@ -277,12 +268,9 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
 
     override fun onAttach() {
         findUnder()
-        val graphics = requireGraphicsContext()
-        val created = graphics.createGraphicsLayer()
-        val glowing = BackdropAura(graphics, created)
+        val created = requireGraphicsContext().createGraphicsLayer()
         layer = created
-        aura = glowing
-        backdrop.attach(created, glowing)
+        backdrop.attach(created)
     }
 
     override fun onDetach() {
@@ -291,8 +279,6 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
             backdrop.detach(it)
             requireGraphicsContext().releaseGraphicsLayer(it)
         }
-        aura?.release()
-        aura = null
         layer = null
     }
 

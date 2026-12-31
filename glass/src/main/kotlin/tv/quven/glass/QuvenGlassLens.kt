@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.dp
 @Immutable
 public data class QuvenGlassLens(
     val bevel: Dp = 20.dp,
-    val bevelShare: Float = 0.24f,
+    val bevelShare: Float = 0.25f,
     val reach: Dp = 60.dp,
-    val reachShare: Float = 0.54f,
+    val reachShare: Float = 0.5f,
     val spread: Dp = 0.dp,
     val spreadWidth: Dp = 0.dp,
     val parting: Dp = 0.dp,

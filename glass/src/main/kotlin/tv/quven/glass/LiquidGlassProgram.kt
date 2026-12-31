@@ -161,16 +161,19 @@ const float PILL_CURVE = 2.5;
 const float MIN_SPREAD_PX = 0.5;
 // The way red goes from green, read all round two lenses on an iPhone with iOS 27: along the long edges, a little against the normal at the short
 // ones, and along those as far in either lens.
-const float PARTING_AGAINST = -0.22;
-const float PARTING_SIDES_DP = 2.0;
+const float PARTING_AGAINST = -0.38;
+const float PARTING_SIDES_DP = 2.4;
 // How much further a lens gathers for its shorter side, read on three from 38 to 73 pt tall.
 const float SPREAD_BY_SIDE = 0.0152;
 // How much more a lens bends the furthest red of its spectrum, and less the furthest blue.
-const float DISPERSION = 0.16;
-// How many times as far the fold is parted as the spread.
-const float FOLD_DISPERSION = 1.85;
+const float DISPERSION = 0.145;
+// How much smaller all round the lens of a colour is than green's, as a share of its spectrum's reach, for each whole of the share by which it
+// gathers further out: a tab bar's furthest red has a lens 0.69 dp smaller, and its furthest blue one as much larger.
+const float LENS_OF_ITS_OWN = 0.75;
+// How far apart the three places a pixel of a lens is the mean of stand on the screen: together they cover two pixels.
+const float FOOTPRINT_PX = 0.667;
 // How far what a lens gathers leans outward from its middle, as a tangent, half its width away.
-const float LEAN = 0.6;
+const float LEAN = 0.58;
 // The shade of a lens's rim: its outline drawn in by the first, dropped by the second and blurred by the third.
 const float SHADE_INSET_DP = 2.75;
 const float SHADE_DROP_DP = 7.95;
@@ -552,10 +555,13 @@ half3 answering(Ground g, half3 rgb, half3 seen, float2 at) {
 // How far from a point at a depth inside the edge the light it shows comes from. The rim folds inward along the edge's normal; a lens also gathers
 // what lies about its middle from `lensLook.y` further out, gone as a parabola at the depth `lensLook.x`, but nothing past its own edge. Read on
 // an iPhone with iOS 27, within 0.1 of a point all round four lenses. `shown` is the depth inside the edge that
-// shows, `detail.z` less than the lens's own; `share` how much the glass bends the colour asked, 1 for green.
+// shows, `detail.z` less than the lens's own; `share` how far out the glass gathers the colour asked, 1 for green, and how small its lens is.
 float2 bentFrom(float2 coord, float shown, float2 n, Ground g, float share) {
-    float depth = shown + detail.z;
-    float2 bent = depth < g.bevel.x ? -n * (foldAt(depth, g.bevel) * (1.0 + FOLD_DISPERSION * (share - 1.0)) * (1.0 + PILL_REACH_GAIN * g.swelling)) : float2(0.0);
+    float depth = shown + detail.z - LENS_OF_ITS_OWN * lensLook.w * (share - 1.0);
+    if (depth < 0.0) {
+        return float2(0.0);
+    }
+    float2 bent = depth < g.bevel.x ? -n * (foldAt(depth, g.bevel) * (1.0 + PILL_REACH_GAIN * g.swelling)) : float2(0.0);
     if (lensLook.y > 0.0 && depth < lensLook.x) {
         float left = 1.0 - depth / lensLook.x;
         float side = min(g.rect.z - g.rect.x, g.rect.w - g.rect.y);
@@ -580,11 +586,19 @@ void landing(Ground g, float2 coord, float2 bent, out float2 at, out float2 arou
     }
 }
 
-// The backdrop as a lens shows it at a point, bent by `share` of its bend, or as it is outside the lens.
+// The backdrop as a lens shows it at a point in the colour that gathers by `share`, or as it is outside the lens of that colour.
+// Near its edge a lens shrinks what it shows, so a pixel there is the mean of three places across the edge, as a GPU with smaller copies of the
+// picture would take it: read at one alone, the rim would be all sharp grains.
 half3 throughLens(float2 coord, float share) {
     Ground g = groundAt(coord);
-    float depth = -g.edge.z;
-    return pictureAt(depth > -detail.z ? coord + bentFrom(coord, depth, g.edge.xy / max(length(g.edge.xy), EPSILON), g, share) : coord);
+    float2 n = g.edge.xy / max(length(g.edge.xy), EPSILON);
+    half3 sum = half3(0.0);
+    for (int i = -1; i <= 1; i++) {
+        float outward = float(i) * FOOTPRINT_PX;
+        float2 place = coord + n * outward;
+        sum += pictureAt(place + bentFrom(place, -g.edge.z - outward, n, g, share));
+    }
+    return sum / 3.0;
 }
 
 // The spectrum a lens gathers from seven places in a row of what it shows, three either side of `coord`, the furthest `reach` away: red more from
@@ -605,12 +619,16 @@ half3 spectrumAt(float2 coord, half3 middle, float2 reach) {
 // The colour the ray brings back from where it lands: its red and blue parted across the edge by a share of the bend, and in a lens a spectrum
 // along the edge, `lensLook.w` wide, mixed in less the deeper the point, down to nothing at the depth `lensLook.z`.
 half3 broughtBack(float2 coord, float2 at, float2 n, float depth, float2 bent) {
+    if (lensLook.w > 0.0 && depth < lensLook.z) {
+        half3 seen = throughLens(coord, 1.0);
+        return mix(spectrumAt(coord, seen, spectrumReach(n)), seen, half(depth / lensLook.z));
+    }
     half3 x = pictureAt(at);
     float across = detail.x * length(bent);
     if (across > MIN_SPREAD_PX) {
         x = half3(pictureAt(at + n * across).r, x.g, pictureAt(at - n * across).b);
     }
-    return lensLook.w > 0.0 && depth < lensLook.z ? mix(spectrumAt(coord, x, spectrumReach(n)), x, half(depth / lensLook.z)) : x;
+    return x;
 }
 
 // The tint over what lies about it, the ground: it gains `tintLift.rgb` of light as the ground brightens, and takes `tintLift.a` of the hue under it,

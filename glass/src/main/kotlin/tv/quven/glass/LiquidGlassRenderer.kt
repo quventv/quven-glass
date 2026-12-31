@@ -7,9 +7,9 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.GraphicsContext
-import androidx.compose.ui.graphics.Paint as LayerPaint
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -24,15 +24,13 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.sqrt
 
 /** Tells whether this device draws Liquid Glass. */
 public object QuvenGlass {
@@ -65,7 +63,7 @@ private object LiquidGlassProbe {
 
 /**
  * Draws a set of glass surfaces over a backdrop: records the backdrop under them into a layer, blurred a little at
- * [QuvenGlassStyle.backdropScale] where the material's frost asks for it, lays their part of the backdrop's aura beside it, and
+ * [QuvenGlassStyle.backdropScale] where the material's frost asks for it, lays the glow of what lies about them beside it, and
  * draws them together at full size through the Liquid Glass program, over a soft shadow; the outline, the bent edge and the rim
  * keep the screen's full resolution.
  *
@@ -75,10 +73,11 @@ private object LiquidGlassProbe {
 internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
 
     private val softened: GraphicsLayer = graphics.createGraphicsLayer()
+    private val glow: GraphicsLayer = graphics.createGraphicsLayer()
+    private val haze: GraphicsLayer = graphics.createGraphicsLayer()
     private val layer: GraphicsLayer = graphics.createGraphicsLayer()
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShadowFill }
     private val shadowPath = Path()
-    private val fade = LayerPaint()
     private val corners = FloatArray(8)
 
     /**
@@ -88,7 +87,6 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
      * @param style The material.
      * @param blend The distance over which two surfaces join, in pixels.
      * @param source The layer the backdrop's source records into.
-     * @param aura The wide blur of the source, or `null` for none.
      * @param sourceOffset The position of this scope's origin in the source.
      * @param seeThrough Whether the source's own alpha holds, letting what lies under the glass show where it is empty.
      */
@@ -97,7 +95,6 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         style: QuvenGlassStyle,
         blend: Float,
         source: GraphicsLayer,
-        aura: BackdropAura?,
         sourceOffset: Offset,
         seeThrough: Boolean = false,
     ) {
@@ -114,9 +111,8 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         val blurs = blurRadius(sigma) >= MinBlur
         // A blur of a pixel or two is lost at half the size, so nearly clear glass is blurred at the screen's own.
         val share = if (sigma * style.backdropScale < FineSigma) 1f else style.backdropScale.coerceIn(MinBackdropScale, 1f)
-        if (blurs) recordSoftened(source, origin, region.size, share, sigma, if (style.blursWithin) TileMode.Mirror else TileMode.Clamp)
-        val glow = aura.takeIf { frost.glows && !style.blursWithin }?.let { auraOf(it, frost, origin, region.size) }
-        val beside = record(region.size, glow) {
+        if (blurs) softened.recordBlurred(this, source, Rect(origin, region.size.toSize()), share, sigma, if (style.blursWithin) TileMode.Mirror else TileMode.Clamp)
+        val beside = record(region.size, if (frost.glows && !style.blursWithin) auraOf(source, forms, frost, sourceOffset, regionOrigin) else null) {
             if (blurs) scale(1f / share, 1f / share, pivot = Offset.Zero) { drawLayer(softened) } else translate(-origin.x, -origin.y) { drawLayer(source) }
         }
         val local = surfaces.map { surface ->
@@ -142,28 +138,37 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
     fun release() {
         graphics.releaseGraphicsLayer(layer)
         graphics.releaseGraphicsLayer(softened)
+        graphics.releaseGraphicsLayer(glow)
+        graphics.releaseGraphicsLayer(haze)
     }
 
-    // The part of the backdrop's shared blurs that lies under a region of [size] pixels at [origin].
-    private fun DrawScope.auraOf(aura: BackdropAura, frost: QuvenGlassFrost, origin: Offset, size: IntSize): AuraPart? = with(aura) {
-        val glowing = blurredBy(frost.wide.toPx()) ?: return null
-        val hazy = if (frost.haze > 0f) widened(glowing, frost.wide.toPx(), HazeSigma.toPx()) else null
-        val under = auraUnder(origin, size, glowing.size) ?: return null
-        AuraPart(glowing, hazy, under, origin * BackdropAura.Scale - under.topLeft.toOffset(), frost)
+    // The glow of the page under the glass and a margin about it. What lies past the margin has no part in it: the page stands mirrored there.
+    private fun DrawScope.auraOf(source: GraphicsLayer, forms: List<GlassForm>, frost: QuvenGlassFrost, sourceOffset: Offset, regionOrigin: Offset): AuraPart? {
+        val page = pageAbout(forms, frost.around.toPx(), sourceOffset, source.size.toSize()).inWholePixelsAt(AuraScale)
+        if (page.isEmpty) return null
+        glow.recordBlurred(this, source, page, AuraScale, frost.wide.toPx(), TileMode.Mirror)
+        if (frost.haze > 0f) recordHaze(frost)
+        return AuraPart((sourceOffset + regionOrigin - page.topLeft) * AuraScale, page.size * AuraScale, frost)
+    }
+
+    // The far wider part of large glass's glow, made of the glow itself, which holds nothing finer than its own pixels.
+    private fun DrawScope.recordHaze(frost: QuvenGlassFrost) {
+        val held = frost.wide.toPx() * AuraScale
+        val wanted = HazeSigma.toPx() * AuraScale
+        haze.recordBlurred(this, glow, Rect(Offset.Zero, glow.size.toSize()).inWholePixelsAt(AuraScale), AuraScale, sqrt(wanted * wanted - held * held), TileMode.Mirror)
+        haze.alpha = frost.haze
     }
 
     // Records the picture under a region and, to its right with a gap between them, its aura: the program reads one layer.
     private fun DrawScope.record(size: IntSize, aura: AuraPart?, picture: DrawScope.() -> Unit): GlassAura {
         val shelf = Offset(size.width + AuraGap, 0f)
-        val beside = if (aura == null) GlassAura.None else GlassAura(shelf + aura.start, Rect(shelf, aura.under.size.toSize()), BackdropAura.Scale, aura.frost.share)
+        val beside = if (aura == null) GlassAura.None else GlassAura(shelf + aura.start, Rect(shelf, aura.size), AuraScale, aura.frost.share)
         layer.record(IntSize(max(size.width, beside.bounds.right.toInt()), max(size.height, beside.bounds.bottom.toInt()))) {
             clipRect(right = size.width.toFloat(), bottom = size.height.toFloat(), block = picture)
             if (aura != null) {
-                clipRect(beside.bounds.left, 0f, beside.bounds.right, beside.bounds.bottom) {
-                    translate(shelf.x - aura.under.left, -aura.under.top.toFloat()) {
-                        drawLayer(aura.glow)
-                        aura.haze?.let { scale(1f / BackdropAura.Scale, 1f / BackdropAura.Scale, pivot = Offset.Zero) { drawFaded(it, aura.frost.haze) } }
-                    }
+                translate(shelf.x, shelf.y) {
+                    drawLayer(glow)
+                    if (aura.frost.haze > 0f) scale(1f / AuraScale, 1f / AuraScale, pivot = Offset.Zero) { drawLayer(haze) }
                 }
             }
         }
@@ -171,41 +176,25 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
     }
 
     /**
-     * The part of a backdrop's shared blurs a glass stands over.
+     * The glow recorded for a glass.
      *
-     * @property glow The blur every glass shares.
-     * @property haze The far wider one large glass mixes in, or `null` for none.
-     * @property under The part, in the blurs' own whole pixels.
-     * @property start Where the picture's origin falls in the part.
+     * @property start Where in it the picture recorded beside it begins, in its own pixels.
+     * @property size Its size, in its own pixels.
      * @property frost How the glass blurs.
      */
-    private class AuraPart(val glow: GraphicsLayer, val haze: GraphicsLayer?, val under: IntRect, val start: Offset, val frost: QuvenGlassFrost)
+    private class AuraPart(val start: Offset, val size: Size, val frost: QuvenGlassFrost)
 
-    // Draws a layer every glass shares at an opacity of this glass alone.
-    private fun DrawScope.drawFaded(shared: GraphicsLayer, alpha: Float) = drawIntoCanvas { canvas ->
-        fade.alpha = alpha
-        canvas.saveLayer(Rect(Offset.Zero, shared.size.toSize()), fade)
-        drawLayer(shared)
-        canvas.restore()
-    }
-
-    // Records what the source shows from [origin], at [share] of its size, blurred by [sigma] pixels of the screen, and continued
-    // past its bounds as [edge] says.
-    private fun DrawScope.recordSoftened(source: GraphicsLayer, origin: Offset, size: IntSize, share: Float, sigma: Float, edge: TileMode) {
-        softened.record(IntSize(ceil(size.width * share).toInt(), ceil(size.height * share).toInt())) {
-            scale(share, share, pivot = Offset.Zero) { translate(-origin.x, -origin.y) { drawLayer(source) } }
+    // Records what [source] shows in [part], at [share] of its size, blurred by [sigma] pixels of the screen, and continued past its bounds
+    // as [edge] says.
+    private fun GraphicsLayer.recordBlurred(scope: DrawScope, source: GraphicsLayer, part: Rect, share: Float, sigma: Float, edge: TileMode) {
+        with(scope) {
+            record(IntSize(ceil(part.width * share).toInt(), ceil(part.height * share).toInt())) {
+                scale(share, share, pivot = Offset.Zero) { translate(-part.left, -part.top) { drawLayer(source) } }
+            }
         }
         val radius = blurRadius(sigma * share)
-        softened.renderEffect = if (radius < MinBlur) null else BlurEffect(radius, radius, edge)
-        softened.clip = true
-    }
-
-    // The part of the aura under the region of [size] pixels at [origin], in the aura's own whole pixels.
-    private fun auraUnder(origin: Offset, size: IntSize, aura: IntSize): IntRect? {
-        val from = origin * BackdropAura.Scale
-        val to = from + Offset(size.width.toFloat(), size.height.toFloat()) * BackdropAura.Scale
-        val part = IntRect(floor(from.x).toInt() - 1, floor(from.y).toInt() - 1, ceil(to.x).toInt() + 1, ceil(to.y).toInt() + 1)
-        return part.intersect(IntRect(IntOffset.Zero, aura)).takeIf { it.width > 0 && it.height > 0 }
+        renderEffect = if (radius < MinBlur) null else BlurEffect(radius, radius, edge)
+        clip = true
     }
 
     // Glass that lets the page show through it casts its shadow only outside itself, or the page would darken under it.
@@ -252,6 +241,9 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         const val ShadowFill = 0x01000000
         const val ShadowDrop = 0.33f
         const val AuraGap = 4f
+
+        // The glow holds nothing finer than its own pixels at a quarter of the size.
+        const val AuraScale = 0.25f
 
         // The shadow of thin glass, as shares of the depth and the radius of large glass's.
         const val ThinShadow = 0.12f

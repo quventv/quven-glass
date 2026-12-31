@@ -1,34 +1,51 @@
 package tv.quven.glass
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.isSupported
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.ceil
 
 /**
  * Draws this node's glyph or words, in a colour of their own, as ink on glass: the colour is added to three fifths of the light of what lies under it,
  * so it brightens with the glass, keeps its hue and stays legible over any of it, as Apple draws a chosen tab and a destructive action.
  *
+ * The glyph or the words are drawn once and that picture laid down, wherever the node stands and however it is scaled: a held lens magnifies
+ * the letters of a tab as they stand, softly, as the system does, where letters drawn anew would come out sharper.
+ *
  * White ink needs none of it.
  *
  * @return The decorated modifier.
  */
-public fun Modifier.quvenGlassInk(): Modifier = drawWithContent {
-    // Before Android 10 the ground keeps its colours, as no blend takes them away.
-    if (BlendMode.Color.isSupported()) drawInked(Greyed)
-    drawInked(Dimmed)
-    drawInked(Added)
+public fun Modifier.quvenGlassInk(): Modifier = drawWithCache {
+    val picture = obtainGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
+    val room = size.toRect().inflate(Overhang)
+    onDrawWithContent {
+        picture.record(IntSize(ceil(room.width).toInt(), ceil(room.height).toInt())) {
+            translate(Overhang, Overhang) { this@onDrawWithContent.drawContent() }
+        }
+        // Before Android 10 the ground keeps its colours, as no blend takes them away.
+        if (BlendMode.Color.isSupported()) drawInked(picture, room, Greyed)
+        drawInked(picture, room, Dimmed)
+        drawInked(picture, room, Added)
+    }
 }
 
-private fun ContentDrawScope.drawInked(paint: Paint) = drawIntoCanvas { canvas ->
-    canvas.saveLayer(size.toRect().inflate(Overhang), paint)
-    drawContent()
+private fun DrawScope.drawInked(picture: GraphicsLayer, room: Rect, paint: Paint) = drawIntoCanvas { canvas ->
+    canvas.saveLayer(room, paint)
+    translate(room.left, room.top) { drawLayer(picture) }
     canvas.restore()
 }
 

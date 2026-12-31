@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -110,4 +111,20 @@ class GlassGeometryTest {
     }
 
     private fun GlassForm.radii() = listOf(topLeft, topRight, bottomRight, bottomLeft)
+
+    @Test
+    fun theGlow_isMadeOfThePageUnderTheGlassAndItsMargin_asFarAsThePageGoes() {
+        val bar = listOf(GlassForm(Rect(16f, 0f, 404f, 62f), 31f, 31f, 31f, 31f))
+
+        assertEquals(Rect(0f, 784f, 420f, 878f), pageAbout(bar, 16f, Offset(0f, 800f), Size(420f, 912f)))
+        assertEquals("the page ends 8 under the bar", Rect(0f, 826f, 420f, 912f), pageAbout(bar, 16f, Offset(0f, 842f), Size(420f, 912f)))
+        assertTrue("glass off the page has none", pageAbout(bar, 16f, Offset(0f, 2000f), Size(420f, 912f)).isEmpty)
+    }
+
+    @Test
+    fun aMirroredBlur_isGivenWholePixelsAlone() {
+        assertEquals(Rect(3f, 5f, 103f, 45f), Rect(3f, 5f, 106f, 48f).inWholePixelsAt(0.25f))
+        assertTrue(Rect(3f, 5f, 6f, 48f).inWholePixelsAt(0.25f).isEmpty)
+        assertTrue("nothing of the page is under the glass", Rect(10f, 10f, 4f, 48f).inWholePixelsAt(0.25f).isEmpty)
+    }
 }

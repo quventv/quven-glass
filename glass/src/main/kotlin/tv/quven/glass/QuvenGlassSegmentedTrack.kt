@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -35,10 +36,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.filter
 
@@ -156,14 +159,21 @@ private fun <T> OptionRow(
         },
         modifier = modifier,
     ) { measurables, constraints ->
-        // An option takes the pixel nearest its own place: gaps rounded one by one add up along the row, and the pill stands on exact ones.
+        // An option stands at its own place, between two pixels where that is where it falls, as the pill does: gaps rounded one by one add up.
         val step = (optionSize.width + gap).toPx()
         val placed = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
         val width = (step * (placed.size - 1)).roundToInt() + optionSize.width.roundToPx()
         layout(constraints.constrainWidth(width), constraints.constrainHeight(optionSize.height.roundToPx())) {
-            placed.forEachIndexed { index, piece -> piece.placeRelative((step * index).roundToInt(), 0) }
+            placed.forEachIndexed { index, piece -> placeAt(step * index, piece, layoutDirection) }
         }
     }
+}
+
+// Places a piece at a distance from the start edge, the part of a pixel left to its layer.
+private fun Placeable.PlacementScope.placeAt(start: Float, piece: Placeable, direction: LayoutDirection) {
+    val pixel = floor(start)
+    val past = if (direction == LayoutDirection.Ltr) start - pixel else pixel - start
+    if (abs(past) < WholePixel) piece.placeRelative(pixel.toInt(), 0) else piece.placeRelativeWithLayer(pixel.toInt(), 0) { translationX = past }
 }
 
 /**
@@ -392,6 +402,9 @@ internal fun GlassTrackPill(motion: GlassPillMotion, optionSize: DpSize, tag: St
             .then(if (drawsStaticPill) Modifier.graphicsLayer { alpha = motion.alpha.value }.quvenGlassPill(style, shape) else Modifier),
     )
 }
+
+/** How near a whole pixel a place counts as one: a sum of fractions rarely comes out even. */
+private const val WholePixel = 0.01f
 
 /** The share of the material's press growth a pressed pill swells by, past the track it lies in. */
 private const val PillPressShare = 2.5f

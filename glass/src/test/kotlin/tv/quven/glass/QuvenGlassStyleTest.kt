@@ -43,9 +43,12 @@ class QuvenGlassStyleTest {
         val standard = QuvenGlassStyle.Standard
 
         assertEquals(0f, standard.frostFor(62f, Density(1f)).haze, 0f)
-        assertEquals(0f, standard.frostFor(100f, Density(1f)).haze, 0f)
-        assertEquals(standard.largeFrost.haze * 4f / 7f, standard.frostFor(140f, Density(1f)).haze, 0.001f)
+        assertEquals("half way between a bar and a tall panel", standard.largeFrost.haze / 2f, standard.frostFor(131f, Density(1f)).haze, 0.001f)
+        assertEquals(standard.largeFrost.haze, standard.frostFor(200f, Density(1f)).haze, 0f)
         assertEquals(standard.largeFrost.haze, standard.frostFor(400f, Density(1f)).haze, 0f)
+        assertEquals("a bar takes no colour from further than this", 16.dp, standard.frostFor(62f, Density(1f)).around)
+        assertEquals(36.dp, standard.frostFor(100f, Density(1f)).around)
+        assertEquals(90.dp, standard.frostFor(400f, Density(1f)).around)
     }
 
     @Test

@@ -18,6 +18,8 @@ import androidx.compose.ui.util.lerp
  * @property contrast How far a detail that stands out from its glow, brighter or darker, is held down.
  * @property haze How much of the glow comes from much farther around, [HazeSigma] in place of [wide], as large glass takes in the
  * light of the whole screen about it.
+ * @property around How far about the glass the page has a part in the glow. Past it the page counts as if it stood mirrored there, so a
+ * bright poster further off throws no colour on the glass.
  */
 @Immutable
 public data class QuvenGlassFrost(
@@ -28,6 +30,7 @@ public data class QuvenGlassFrost(
     val shade: Float = share,
     val contrast: Float = 0f,
     val haze: Float = 0f,
+    val around: Dp = 16.dp,
 ) {
 
     /** Gets a value indicating whether the glass shows any of the glow. */
@@ -68,6 +71,7 @@ internal fun lerpFrost(start: QuvenGlassFrost, stop: QuvenGlassFrost, fraction: 
     shade = lerp(start.shade, stop.shade, fraction),
     contrast = lerp(start.contrast, stop.contrast, fraction),
     haze = lerp(start.haze, stop.haze, fraction),
+    around = lerp(start.around, stop.around, fraction),
 )
 
 /** How far the haze of large glass reaches, as a Gaussian's standard deviation. */

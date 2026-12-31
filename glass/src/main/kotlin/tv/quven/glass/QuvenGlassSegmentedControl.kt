@@ -137,7 +137,10 @@ internal fun segmentThumb(optionSize: DpSize, colour: Color = PillColour): Glass
     thumb = optionSize,
     lens = DpSize(optionSize.width + LensGrowth.width, optionSize.height + LensGrowth.height),
     colour = colour,
-    glass = GlassLensThumb.LensMaterial.copy(lens = GlassLensThumb.heldEdge(fold = 0.dp, gathers = true).copy(parting = 2.5.dp, partingWidth = 9.dp)),
+    glass = GlassLensThumb.LensMaterial.copy(
+        rim = GlassLensThumb.LensMaterial.rim.copy(shines = 0.83f),
+        lens = GlassLensThumb.heldEdge(fold = 0.dp, gathers = true).copy(parting = 2.4.dp, partingWidth = 9.dp),
+    ),
     // The words under the pill stay sharp as it turns into its lens.
     frost = 0.dp,
 )

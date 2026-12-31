@@ -83,7 +83,7 @@ internal class GlassPainter(private val node: DelegatableNode) {
             return
         }
         val drawer = renderer ?: LiquidGlassRenderer(node.requireGraphicsContext()).also { renderer = it }
-        with(drawer) { drawGlass(surfaces, style, blend, source, backdrop.aura, origin - sourceOrigin, backdrop.seeThrough) }
+        with(drawer) { drawGlass(surfaces, style, blend, source, origin - sourceOrigin, backdrop.seeThrough) }
     }
 
     /**

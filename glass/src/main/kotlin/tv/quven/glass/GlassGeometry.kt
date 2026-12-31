@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toRect
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -208,3 +209,25 @@ internal fun smoothstep(from: Float, to: Float, value: Float): Float {
  */
 internal fun pressScale(lift: Float, expansion: Float, longerSide: Float): Float =
     if (longerSide <= 0f) 1f else 1f + lift * expansion / longerSide
+
+/**
+ * Returns the part of a page the glow of glass is made of: what lies under [forms] and [around] them, as far as the page goes.
+ *
+ * @param forms The surfaces, in the coordinates of what draws them; at least one.
+ * @param around How far about them the page counts, in pixels.
+ * @param offset Where those coordinates begin in the page.
+ * @param page The page's size.
+ * @return The part, in the page's coordinates; empty for glass that stands off the page.
+ */
+internal fun pageAbout(forms: List<GlassForm>, around: Float, offset: Offset, page: Size): Rect =
+    glassRegion(forms, around).toRect().translate(offset).intersect(Rect(Offset.Zero, page))
+
+/**
+ * Returns this rectangle less what would fill a pixel in part once drawn at [share] of its size: under a mirrored blur such a pixel stands as
+ * a dark line.
+ *
+ * @param share The size it is drawn at, as a share of its own.
+ * @return The rectangle, its corner in place; empty where not one pixel is whole.
+ */
+internal fun Rect.inWholePixelsAt(share: Float): Rect =
+    Rect(topLeft, Size(floor(width * share).coerceAtLeast(0f), floor(height * share).coerceAtLeast(0f)) / share)

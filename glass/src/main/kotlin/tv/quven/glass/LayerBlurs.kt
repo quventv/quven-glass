@@ -13,15 +13,15 @@ import kotlin.math.ceil
 import kotlin.math.sqrt
 
 /**
- * The blurs of a backdrop its glass shares, each a quarter of its size: the GPU blurs the source once for each frame in which it
- * changes, and every glass over it draws its own part, where each would otherwise blur a wide margin about itself again.
+ * The blurs of a layer that several parts of a screen share, each a quarter of its size: the GPU blurs the source once for each frame in
+ * which it changes, and every part draws its own.
  *
  * @param graphics The graphics context the layer is created in and released to.
- * @param source The layer the backdrop's source records into.
+ * @param source The layer they blur.
  */
-internal class BackdropAura(private val graphics: GraphicsContext, private val source: GraphicsLayer) {
+internal class LayerBlurs(private val graphics: GraphicsContext, private val source: GraphicsLayer) {
 
-    // By their standard deviations: every material of the library asks for the same one.
+    // By their standard deviations.
     private val blurs = mutableMapOf<Float, Blur>()
 
     private class Blur(val layer: GraphicsLayer, var size: IntSize = IntSize.Zero)
@@ -76,7 +76,7 @@ internal class BackdropAura(private val graphics: GraphicsContext, private val s
         /** The size of a blur as a share of what it is made of. */
         const val Scale: Float = 0.25f
 
-        // The glow, its haze, and what a material whose blur is its own asks for.
+        // More than any look of a scroll edge asks for.
         private const val MostBlurs = 4
     }
 }

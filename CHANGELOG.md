@@ -2,6 +2,23 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.11] - 2026-12-31
+
+### Added
+- `around` of a frost sets how far about the glass the page has a part in its glow.
+
+### Changed
+- Glass takes its glow from the page under it and a margin about it, 16 dp up to 62 dp tall, 36 at 100 and 90 from 170. What lies further off throws no colour on it.
+- Glass taller than a bar takes in the light of the whole screen the more the taller it is, all of it from 200 dp. It took none up to 100 dp and all of it from 170 before.
+- The edge of regular glass bends over a quarter of its shorter side, 0.24 of it before, and shows what lies up to half of it further in, 0.54 before.
+- Each colour goes through a held lens of its own, the red's smaller and the blue's larger, as in an iPhone's, in place of a bend stronger for one than for the other.
+- Coloured ink on glass is drawn once and laid down as a picture, in place of three times. A held lens magnifies the letters of a tab as softly as the system does.
+
+### Fixed
+- Near the edge of a held lens a pixel is the mean of what falls under it. Read at one place, a rim that shrinks the page was all sharp grains.
+- The options of a track, such as the tabs of a bar, each stand at their exact place too. Two of four tabs were half a pixel off.
+- A held lens stands at its exact place, between two pixels where that is where it falls. Rounded to the nearest one, it showed other colours along its whole rim.
+
 ## [4.1.10] - 2026-12-31
 
 ### Added
