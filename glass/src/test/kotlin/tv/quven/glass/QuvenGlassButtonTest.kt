@@ -149,7 +149,7 @@ class QuvenGlassButtonTest {
         assertEquals(Color.Blue, prominent.tint)
         assertEquals(1.588f, prominent.touchGlow, 0f)
         assertEquals(0.789f, prominent.touchSpares, 0f)
-        assertEquals("a long one turns deeper in its own colour, and plain glass does not", listOf(4f, 0f), listOf(prominent, QuvenGlassStyle.Standard.forButtons()).map { it.touchDeepens })
+        assertEquals("a long one turns deeper in its own colour, plain or tinted", listOf(4f, 4f), listOf(prominent, buttons).map { it.touchDeepens })
         assertEquals(0f, prominent.pressGlow, 0f)
         assertEquals(0f, prominent.rimLight, 0f)
         assertEquals(3.6f, menus.pressGlow, 0f)

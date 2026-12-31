@@ -107,7 +107,7 @@ public fun <T> QuvenGlassSegmentedTrack(
     val lifting = feel.lifting(intoLens, liquid, reduceMotion, options.size)
     val pillSource = rememberGlassPillSource(motion, rooms.height, inset, shape, track, lifting)
     val trackLift = remember(motion, lifting) { GlassLiftSource { lifting.trackLift(motion) } }
-    val growth = rememberTrackGrowth(DpSize(rooms.span, rooms.height), inset, track.pressExpansion, trackLift)
+    val growth = rememberTrackGrowth(DpSize(rooms.span, rooms.height), inset, track, trackLift)
     val grounds = rememberGrounds(backdrop)
     // The held look stays inside the pill, or the lens it lifts into, and travels with it: while either is away from the held
     // option every option outside stands as it is, as in Apple's tab bar on a phone. At the top of a tablet's window it goes to the option asked for.

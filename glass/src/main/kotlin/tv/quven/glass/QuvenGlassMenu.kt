@@ -236,7 +236,7 @@ public fun QuvenGlassSubmenu(
         icon = icon,
         enabled = enabled,
         ink = menu.inkOf(enabled, menu.colors.label),
-        closes = false,
+        kind = RowKind.SubmenuEntry,
         held = slot.expanded && slot.shown === request && !menu.metrics.submenuForm.covers,
         trailing = { tint -> MenuChevron(tint, turn = { 0f }) },
     )
@@ -259,10 +259,26 @@ internal fun SubmenuHead(request: SubmenuRequest, onClose: () -> Unit) {
         icon = request.icon,
         enabled = true,
         ink = menu.colors.label,
-        closes = false,
-        bold = true,
+        kind = RowKind.SubmenuHead,
         trailing = { tint -> MenuChevron(tint, turn = { request.morph.progress.value }) },
     )
+}
+
+/**
+ * What a row of a menu is.
+ *
+ * @property closes Whether choosing it closes the menu.
+ * @property bold Whether its name is drawn in bold.
+ */
+private enum class RowKind(val closes: Boolean, val bold: Boolean) {
+    /** An action of the menu. */
+    Action(closes = true, bold = false),
+
+    /** An entry that opens a second menu. */
+    SubmenuEntry(closes = false, bold = false),
+
+    /** The entry's name at the head of its menu, which goes back to the first one. */
+    SubmenuHead(closes = false, bold = true),
 }
 
 /**
@@ -275,8 +291,7 @@ internal fun SubmenuHead(request: SubmenuRequest, onClose: () -> Unit) {
  * @param enabled Whether the row can be chosen.
  * @param ink The colour of the row's name and glyphs.
  * @param glyph The colour of its glyph.
- * @param closes Whether choosing the row closes the menu.
- * @param bold Whether the name is drawn in bold, as a submenu's head is.
+ * @param kind What the row is.
  * @param held Whether the row stays lit, as the one a second menu stands beside does.
  * @param trailing Draws the mark at the row's end in the given colour, or `null` for none.
  */
@@ -289,18 +304,17 @@ private fun MenuItemRow(
     enabled: Boolean,
     ink: Color,
     glyph: Color = ink,
-    closes: Boolean = true,
-    bold: Boolean = false,
+    kind: RowKind = RowKind.Action,
     held: Boolean = false,
     trailing: (@Composable (Color) -> Unit)? = null,
 ) {
     val menu = LocalOpenMenu.current
     val metrics = menu.metrics
     if (icon != null) menu.counts(menu.contents::glyphs)
-    MenuRowBody(onClick, enabled, Role.Button, modifier, closes, held) {
+    MenuRowBody(onClick, enabled, Role.Button, modifier, kind.closes, held) {
         if (icon != null) MenuGlyph(icon, glyph, Modifier.padding(start = metrics.iconCentre + menu.choiceShift - metrics.iconSize / 2))
         val trailingRoom = if (trailing != null) metrics.iconSize + TrailingGap else 0.dp
-        MenuLabel(label, ink, start = menu.labelStart, end = metrics.sideInset + trailingRoom, bold = bold)
+        MenuLabel(label, ink, start = menu.labelStart, end = metrics.sideInset + trailingRoom, bold = kind.bold)
         if (trailing != null) {
             Box(Modifier.align(Alignment.CenterEnd).padding(end = metrics.trailingCentre - metrics.iconSize / 2).size(metrics.iconSize), contentAlignment = Alignment.Center) {
                 trailing(ink)

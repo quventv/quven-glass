@@ -437,6 +437,7 @@ struct BenchScene: View {
                     case "presses": BenchPresses()
                     case "interactive": BenchInteractive()
                     case "wide": BenchWideButtons()
+                    case "heights": BenchHeights()
                     case "tints": BenchTints()
                     case "widths": BenchButtonWidths()
                     case "joins": BenchJoins()
@@ -928,6 +929,18 @@ struct BenchWideButtons: View {
             Button {} label: { Text("Continue").inter(17).frame(width: width) }.buttonStyle(.glass).controlSize(.large).at(20, 90 + CGFloat(row) * 80)
             Button {} label: { Text("Continue").inter(17).frame(width: width) }.buttonStyle(.glassProminent).controlSize(.large)
                 .tint(Color(argb: 0xFFE8_540E)).at(20, 430 + CGFloat(row) * 80)
+        }
+    }
+}
+
+/// Long pieces of glass of seven heights, five that take a press anywhere and two buttons: how far the light about a finger reaches on each.
+struct BenchHeights: View {
+    var body: some View {
+        ForEach(Array([30.0, 40, 50, 62, 80].enumerated()), id: \.offset) { row, height in
+            BenchInteractivePiece(width: 380, height: height, action: {}).at(20, 80 + CGFloat(row) * 90)
+        }
+        ForEach(Array([ControlSize.regular, .large].enumerated()), id: \.offset) { row, size in
+            Button {} label: { Text("Go").inter(17).frame(width: 340, alignment: .trailing) }.buttonStyle(.glass).controlSize(size).at(20, 540 + CGFloat(row) * 80)
         }
     }
 }

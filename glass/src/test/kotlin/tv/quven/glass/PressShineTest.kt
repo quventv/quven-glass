@@ -18,11 +18,17 @@ class PressShineTest {
     }
 
     @Test
-    fun aLongerPiece_shinesAsATabBar_andALittleEverywhere() {
-        listOf(DpSize(125.dp, 51.dp), DpSize(379.dp, 62.dp)).forEach { size ->
-            assertShine(PressShine(saturation = 0.527f, gain = 0.312f, light = 0f, everywhere = 0.05f), glass.shineOn(size))
-            assertEquals(53f, glass.shineReachOn(size).value, 0.5f)
+    fun aLongerPiece_shinesByItsThickness_andALittleEverywhere() {
+        // As read on an iPhone over glass of 91 levels of 255: how thick, the levels gained everywhere and at the finger, how far the light reaches.
+        listOf(listOf(30f, 14f, 32f, 22.9f), listOf(40f, 13f, 34f, 31.8f), listOf(50f, 12.5f, 33f, 41.2f), listOf(62f, 11f, 31f, 52.3f), listOf(80f, 8.9f, 30f, 67.7f)).forEach { (thickness, everywhere, atFinger, reach) ->
+            val size = DpSize(380.dp, thickness.dp)
+            val shine = glass.shineOn(size)
+            assertEquals("$thickness thick, its colours", 0.527f, shine.saturation, 0.001f)
+            assertEquals("$thickness thick, at the finger", atFinger, shine.gain * 91f, 1f)
+            assertEquals("$thickness thick, everywhere", everywhere, shine.everywhere * 255f, 0.6f)
+            assertEquals("$thickness thick, how far", reach, glass.shineReachOn(size).value, 1f)
         }
+        assertEquals("a button only just longer than a control", 0.047f, glass.shineOn(DpSize(125.dp, 51.dp)).everywhere, 0.001f)
     }
 
     @Test
@@ -52,10 +58,11 @@ class PressShineTest {
 
     @Test
     fun glassGrowsAsFarAsAButton_andAPanelLess() {
-        val grown = listOf(DpSize(56.dp, 56.dp), DpSize(361.dp, 51.dp), DpSize(340.dp, 160.dp)).map { glass.pressExpansionOn(it) }
-
-        assertEquals(listOf(glass.pressExpansion, glass.pressExpansion), grown.dropLast(1))
-        assertEquals(5f, grown.last().value, 0.3f)
+        // As read on an iPhone: a piece 30 or 40 thick grows as a button does, a thicker one less.
+        listOf(56 to 56, 380 to 30, 380 to 40).forEach { (width, height) -> assertEquals(glass.pressExpansion, glass.pressExpansionOn(DpSize(width.dp, height.dp))) }
+        listOf(50 to 15.3f, 62 to 14f, 80 to 12f, 160 to 5f).forEach { (thickness, growth) ->
+            assertEquals("$thickness thick", growth, glass.pressExpansionOn(DpSize(380.dp, thickness.dp)).value, 0.3f)
+        }
     }
 
     @Test

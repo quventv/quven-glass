@@ -33,7 +33,7 @@ internal data class PressShine(val saturation: Float, val gain: Float, val light
 
 /**
  * Returns how glass of this material shines under a press, by its size. A piece no longer than a control takes the whole of the material's light;
- * a longer one takes less of it, by its thickness, and a bar gains a little everywhere.
+ * a longer one takes less of it, by its thickness, and gains a little everywhere.
  *
  * @param size The glass's size.
  * @return The shine.
@@ -55,18 +55,18 @@ internal fun QuvenGlassStyle.shineOn(size: DpSize): PressShine {
 internal fun QuvenGlassStyle.shineReachOn(size: DpSize): Dp = touchLightSpread * pressSharesOn(size).reach
 
 /**
- * Returns how far the longer side of glass of this material grows under a press, by its size: as far as the material asks up to the thickness of
- * a bar, and less on a thicker piece.
+ * Returns how far the longer side of glass of this material grows under a press, by its size: as far as the material asks for a control and for a
+ * long piece up to 44 dp thick, and less on a thicker one.
  *
  * @param size The glass's size.
  * @return The distance.
  */
-internal fun QuvenGlassStyle.pressExpansionOn(size: DpSize): Dp = pressExpansion * PressShares.ofLong(size.thickness).growth
+internal fun QuvenGlassStyle.pressExpansionOn(size: DpSize): Dp = pressExpansion * PressShares.of(size).growth
 
 private val DpSize.thickness: Dp get() = minOf(width, height)
 
 private fun QuvenGlassStyle.pressSharesOn(size: DpSize): PressShares {
-    val bySize = if (maxOf(size.width, size.height) > ControlLength) PressShares.ofLong(size.thickness) else PressShares.Control
+    val bySize = PressShares.of(size)
     return if (touchBySize == 1f) bySize else PressShares.Control.towards(bySize, touchBySize)
 }
 
@@ -117,12 +117,24 @@ private data class PressShares(
         /** Gets what a press makes of a control. */
         val Control: PressShares = PressShares(thickness = 0.dp)
 
-        // Read on an iPhone with iOS 27: thirteen buttons, a toolbar's group and a tab bar, then interactive glass 100, 130, 160 and 260 thick.
+        // Read with iOS 27: the first four on seven pieces from 30 to 80 thick, buttons and interactive glass alike, the same on an iPhone and on an
+        // iPad, among which their tab bars stand too; the others on interactive glass 100, 130, 160 and 260 thick of an iPhone.
         private val Readings = listOf(
-            PressShares(62.dp, saturation = 0.21f, gain = 0.281f, light = 0f, everywhere = 0.05f, reach = 0.9f),
+            PressShares(30.dp, saturation = 0.21f, gain = 0.317f, light = 0f, everywhere = 0.055f, reach = 0.388f),
+            PressShares(44.dp, saturation = 0.21f, gain = 0.335f, light = 0f, everywhere = 0.05f, reach = 0.6f),
+            PressShares(62.dp, saturation = 0.21f, gain = 0.307f, light = 0f, everywhere = 0.043f, reach = 0.886f, growth = 0.875f),
+            PressShares(80.dp, saturation = 0.21f, gain = 0.297f, light = 0f, everywhere = 0.035f, reach = 1.147f, growth = 0.75f),
             PressShares(100.dp, saturation = 0.255f, gain = 0.225f, light = 0.42f, reach = 1.8f, growth = 0.65f),
             PressShares(160.dp, saturation = 0.13f, gain = 0.225f, light = 0f, reach = 1.58f, growth = 0.3f),
         )
+
+        /**
+         * Returns what a press makes of a piece: a control's shares up to the length one has, and beyond it those of its thickness.
+         *
+         * @param size The piece's size.
+         * @return The shares.
+         */
+        fun of(size: DpSize): PressShares = if (maxOf(size.width, size.height) > ControlLength) ofLong(size.thickness) else Control
 
         /**
          * Returns what a press makes of a long piece, between the two readings nearest its thickness.
@@ -130,7 +142,7 @@ private data class PressShares(
          * @param thickness The shorter side of the piece.
          * @return The shares.
          */
-        fun ofLong(thickness: Dp): PressShares {
+        private fun ofLong(thickness: Dp): PressShares {
             val thicker = Readings.firstOrNull { it.thickness >= thickness } ?: return Readings.last()
             val thinner = Readings.lastOrNull { it.thickness < thickness } ?: return thicker
             val way = (thickness - thinner.thickness) / (thicker.thickness - thinner.thickness)

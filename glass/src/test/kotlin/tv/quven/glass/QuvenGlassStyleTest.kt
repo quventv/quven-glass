@@ -2,7 +2,9 @@ package tv.quven.glass
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -141,27 +143,28 @@ class QuvenGlassStyleTest {
 
     @Test
     fun aTrack_growsAlongItsLengthUnderTheFinger_lightsAroundIt_andDarkensItsChoice() {
-        val track = QuvenGlassStyle.Standard.forTracks(14.dp)
+        val track = QuvenGlassStyle.Standard.forTracks()
 
         assertEquals(0f, track.pressGrowth, 0f)
-        assertEquals(14.dp, track.pressExpansion)
+        val bars = listOf(DpSize(379.dp, 60.dp), DpSize(361.dp, 44.dp))
+        assertEquals("a bar 60 dp tall grows by 14 as an iPhone's, one of 44 by 16 as an iPad's", listOf(14.2f, 16f), bars.map { (track.pressExpansionOn(it).value * 10).roundToInt() / 10f })
         assertEquals(QuvenGlassStyle.Standard.forButtons().touchGlow, track.touchGlow, 0f)
         assertEquals(QuvenGlassStyle.Standard.tabTone, track.platterTone)
         assertTrue(track.platterTone.gain < 1f && track.platterTone.saturation > 1f)
         assertEquals(0f, track.platter.red, 0f)
-        assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTracks(14.dp).platter)
+        assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTracks().platter)
         assertEquals(Color.Red, QuvenGlassStyle.Standard.copy(tabPlatter = Color.Red).forTabBarContainers().platter)
     }
 
     @Test
     fun glassThatLightsAboutTheFinger_hasNoOtherLightUnderAPress() {
         assertEquals(0.05f, QuvenGlassStyle.Standard.pressLight, 0f)
-        with(QuvenGlassStyle.Standard) { listOf(forButtons(), forTracks(14.dp), forToolbarItems(), interactive()) }.forEach { assertEquals(0f, it.pressLight, 0f) }
+        with(QuvenGlassStyle.Standard) { listOf(forButtons(), forTracks(), forToolbarItems(), interactive()) }.forEach { assertEquals(0f, it.pressLight, 0f) }
     }
 
     @Test
     fun whereMotionIsReduced_aMaterialNoLongerGrows_andOtherwiseStaysAsItIs() {
-        val track = QuvenGlassStyle.Standard.forTracks(14.dp)
+        val track = QuvenGlassStyle.Standard.forTracks()
 
         val still = track.growingUnless(reduceMotion = true)
 

@@ -82,6 +82,7 @@ private val RowHeight = 28.dp
 private val ChevronInset = 1.61.dp
 private val ContentDrop = 0.67.dp
 
-// The system turns its chevron about a point off its middle, so an open one stands a little to the side and lower.
-private fun Density.chevronDrift(turned: Float) = IntOffset((-1 * turned).dp.roundToPx(), (0.33f + 0.67f * turned).dp.roundToPx())
+// The system turns its chevron about a point off its middle, so an open one stands a little to the side and lower: on whole pixels, two lower than
+// a closed one on an iPhone and one on an iPad.
+private fun Density.chevronDrift(turned: Float) = IntOffset((-1 * turned).dp.roundToPx(), (0.33f + 0.87f * turned).dp.roundToPx())
 private const val TurnMillis = 250

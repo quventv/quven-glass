@@ -129,6 +129,7 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "presses" to { BenchPresses() },
     "interactive" to { BenchInteractive() },
     "tints" to { BenchTints() },
+    "heights" to { BenchHeights() },
     "tabs" to { BenchTabBar() },
     "tabs-top" to { BenchTopTabs() },
     "bars" to { BenchBars(PhoneBar) },
@@ -491,6 +492,17 @@ private fun BenchInteractive() = listOf(
     DpRect(40.dp, 390.dp, 380.dp, 550.dp),
     DpRect(20.dp, 580.dp, 400.dp, 840.dp),
 ).forEach { piece -> Glass(QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(28.dp), piece.size, piece.left.value.toInt(), piece.top.value.toInt()) }
+
+// Long pieces of glass of seven heights, five interactive and two buttons, for how far the light about a finger reaches on each.
+@Composable
+private fun BenchHeights() {
+    listOf(30, 40, 50, 62, 80).forEachIndexed { row, height ->
+        Glass(QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(28.dp), DpSize(380.dp, height.dp), 20, 80 + row * 90)
+    }
+    listOf(QuvenGlassButtonSize.Regular, QuvenGlassButtonSize.Large).forEachIndexed { row, size ->
+        QuvenGlassButton({}, "", Modifier.at(20, 540 + row * 80).width(364.dp), size = size, textStyle = BenchText)
+    }
+}
 
 // Prominent buttons of six tints, short and long.
 @Composable

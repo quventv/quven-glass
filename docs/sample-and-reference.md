@@ -56,6 +56,10 @@ On a tablet the canvas is an iPad's on its side, 1180 by 820 points: `wm size 23
 held upright. The scenes that lay controls where an iPad does are `tabs-top`, `bars-top`, `edges-soft-top` and `edges-hard-top`; the iPad
 shows them in `tabs`, `bars`, `edges-soft` and `edges-hard`.
 
+A law of colours cannot be seen over grey, so every control is compared over a page of one colour and over the picture of many as well:
+`flat_C84040` as the backdrop is a red page, `photo` the picture. `heights` lays long pieces of glass from 30 to 80 points tall, for how far
+the light about a finger reaches on each.
+
 Two scenes of the reference ask the system for a choice instead of showing a control, at the places `GLASS_PLACES` lists:
 `askplaces` stands buttons that far from the window's side, each opening a confirmation, and `selections` fields at those heights,
 whose selected words open a menu. `readings` does the same with words that cannot be written.

@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -66,19 +68,34 @@ class GlassOverlaysTest {
     }
 
     @Test
-    fun ink_isAddedToHalfTheLightOfWhatLiesUnderIt_whateverItsHue() {
+    fun ink_isAddedToThreeFifthsOfTheLightUnderIt_weighedByItsOwnColour() {
+        val blue = Color(0xFF0091FF)
         compose.setGlassContent {
-            Box(Modifier.testTag(Screen).size(40.dp).background(Color(0f, 0.8f, 0f))) {
-                Box(Modifier.size(20.dp).quvenGlassInk().background(Color(0.6f, 0f, 0f)))
+            Row(Modifier.testTag(Screen)) {
+                GlassColours.forEach { ground -> Box(Modifier.size(20.dp).background(ground)) { Box(Modifier.fillMaxSize().quvenGlassInk().background(blue)) } }
             }
         }
 
-        val (inked, bare) = cornersOf(Screen)
-        val light = inked.blue
-        assertEquals(0.24f, light, 0.05f)
-        assertEquals(light, inked.green, 0.02f)
-        assertEquals(0.6f + light, inked.red, 0.02f)
-        assertEquals(0.8f, bare.green, 0.02f)
+        // What an iPhone's chosen tab takes from the same glass, in levels of 255.
+        listOf(79f, 61f, 67f, 55f).forEachIndexed { index, light ->
+            val inked = compose.colourAt(Screen, index * 20 + 10, 10)
+            assertEquals("over ${GlassColours[index]}", light, inked.red * 255f, 4f)
+            assertEquals("the ink keeps its hue", 145f + light, inked.green * 255f, 4f)
+        }
+    }
+
+    @Test
+    fun ink_whereItCoversHalfAPixel_mixesTheGlassAndItsOwnValueByHalves() {
+        val glass = 132f
+        compose.setGlassContent {
+            Box(Modifier.testTag(Screen).size(20.dp).background(GlassColours.first())) {
+                Box(Modifier.fillMaxSize().quvenGlassInk().background(Color(0xFF0091FF).copy(alpha = 0.5f)))
+            }
+        }
+
+        val edge = compose.colourAt(Screen, 10, 10)
+        assertEquals("no line lighter than both", (glass + 0.6f * glass) / 2f, edge.red * 255f, 3f)
+        assertEquals("the hue comes in by half", (glass + 145f + 0.6f * glass) / 2f, edge.green * 255f, 3f)
     }
 
     @Test
@@ -104,5 +121,8 @@ class GlassOverlaysTest {
     private companion object {
         const val Screen = "screen"
         const val Recorded = "recorded"
+
+        // Grey, red, green and yellow glass, as an iPhone lights it under a held lens.
+        val GlassColours = listOf(Color(132, 132, 132), Color(255, 102, 102), Color(33, 254, 33), Color(252, 252, 0))
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import kotlin.math.max
 
 /**
  * Scales what this node draws about a point.
@@ -59,12 +58,14 @@ internal class TrackGrowth(private val span: DpSize, private val scale: () -> Fl
  *
  * @param span The room its options take together.
  * @param inset The room between the options and the track's edge.
- * @param expansion How far its longer side grows once fully pressed.
+ * @param material The track's glass, which tells how far its longer side grows once fully pressed.
  * @param lift Reads how far it is pressed.
  * @return The growth.
  */
 @Composable
-internal fun rememberTrackGrowth(span: DpSize, inset: Dp, expansion: Dp, lift: GlassLiftSource): TrackGrowth =
-    remember(span, inset, expansion, lift) {
-        TrackGrowth(span) { pressScale(lift.lift(), expansion.value, max(span.width.value, span.height.value) + inset.value * 2f) }
+internal fun rememberTrackGrowth(span: DpSize, inset: Dp, material: QuvenGlassStyle, lift: GlassLiftSource): TrackGrowth =
+    remember(span, inset, material, lift) {
+        val track = DpSize(span.width + inset * 2, span.height + inset * 2)
+        val expansion = material.pressExpansionOn(track)
+        TrackGrowth(span) { pressScale(lift.lift(), expansion.value, maxOf(track.width, track.height).value) }
     }

@@ -309,7 +309,7 @@ public data class QuvenGlassStyle(
                 touchLight = TintTouchLight,
                 touchLightSpread = TintTouchSpread,
                 touchSpares = TintTouchSpares,
-                touchDeepens = TintTouchDeepens,
+                touchDeepens = TouchDeepens,
             )
         } else {
             litByTouch().copy(pressGrowth = 0f, pressExpansion = ButtonPressExpansion)
@@ -405,7 +405,14 @@ public data class QuvenGlassStyle(
     public fun interactive(): QuvenGlassStyle = forButtons().copy(touchPassesThrough = true)
 
     private fun litByTouch(): QuvenGlassStyle =
-        copy(touchGlow = TouchGlow, touchSaturation = TouchSaturation, touchLight = TouchLightAdded, touchLightSpread = TouchSpread, pressLight = 0f)
+        copy(
+            touchGlow = TouchGlow,
+            touchSaturation = TouchSaturation,
+            touchLight = TouchLightAdded,
+            touchLightSpread = TouchSpread,
+            touchDeepens = TouchDeepens,
+            pressLight = 0f,
+        )
 
     /**
      * Returns this material as a group of toolbar buttons draws it: it grows under the finger as a glass button does and
@@ -427,10 +434,9 @@ public data class QuvenGlassStyle(
      * Returns this material as a tab bar's track of options draws it: the whole track grows under the finger and lights
      * around it, and the chosen option stands on [tabPlatter], as Apple's tab bar does.
      *
-     * @param expansion How far the track's longer side grows.
      * @return The track's material.
      */
-    internal fun forTracks(expansion: Dp): QuvenGlassStyle = forTabBarContainers().litByTouch().copy(pressGrowth = 0f, pressExpansion = expansion)
+    internal fun forTracks(): QuvenGlassStyle = forTabBarContainers().litByTouch().copy(pressGrowth = 0f, pressExpansion = ButtonPressExpansion)
 
     /**
      * Returns this material as a container holding a tab bar draws it. One program draws every surface of a container, so
@@ -491,7 +497,9 @@ public data class QuvenGlassStyle(
         private const val TintTouchLight = 0.148f
         private val TintTouchSpread = 55.dp
         private const val TintTouchSpares = 0.789f
-        private const val TintTouchDeepens = 4f
+
+        // One for tinted glass and for plain: read on long buttons, and on a tab bar held over green, red and blue pages.
+        private const val TouchDeepens = 4f
         private val ToolbarTouchSpread = 43.dp
         private val BarItemPressExpansion = 9.dp
         private const val MenuPressGlow = 3.6f
