@@ -3,12 +3,15 @@ package tv.quven.glass
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,6 +26,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,14 +49,14 @@ class QuvenGlassSheetTest {
     private var shown by mutableStateOf(true)
     private var dismissals = 0
     private var detents by mutableStateOf(listOf<QuvenGlassSheetDetent>())
+    private var window by mutableStateOf<Modifier>(Modifier.fillMaxSize())
 
     @Test
     fun aSheet_opensAtHalfTheWindow() {
         render()
 
-        val title = compose.onNodeWithText(Title).getUnclippedBoundsInRoot()
         val root = compose.onRoot().getUnclippedBoundsInRoot()
-        assertEquals(root.bottom.value * HalfWindowTop, title.top.value - ContentOffset, Tolerance)
+        assertEquals(root.bottom.value * HalfWindowTop, titleTop() - ContentOffset, Tolerance)
     }
 
     @Test
@@ -60,9 +66,35 @@ class QuvenGlassSheetTest {
         compose.onNodeWithText(Title).performTouchInput { swipeUp(startY = top, endY = top - 600f, durationMillis = 300) }
         compose.waitForIdle()
 
-        val title = compose.onNodeWithText(Title).getUnclippedBoundsInRoot()
-        assertEquals(ContentOffset, title.top.value, Tolerance)
+        assertEquals(ContentOffset, titleTop(), Tolerance)
         assertEquals(0, dismissals)
+    }
+
+    @Test
+    fun asTheWindowChanges_aSheetKeepsToItsRest() {
+        render()
+
+        window = Modifier.fillMaxWidth().height(ShorterWindow)
+        compose.waitForIdle()
+        assertEquals("at half height", ShorterWindow.value * HalfWindowTop + ContentOffset, titleTop(), Tolerance)
+
+        compose.onNodeWithText(Title).performTouchInput { swipeUp(startY = top, endY = top - 600f, durationMillis = 300) }
+        window = Modifier.fillMaxSize()
+        compose.waitForIdle()
+        assertEquals("drawn up", ContentOffset, titleTop(), Tolerance)
+    }
+
+    @Test
+    fun theOutlineOfASheet_followsItsTop() {
+        val detents = listOf(QuvenGlassSheetDetent.Medium, QuvenGlassSheetDetent.Large)
+        val geometry = SheetGeometry.of(width = 420f, height = 912f, topInset = 68f, screenCorner = 62f, detents, Density(1f))
+        var top = geometry.topOf(QuvenGlassSheetDetent.Medium)
+        val outline = SheetOutline(geometry) { top }
+        val foot = { GlassForm.of(outline, Size(404f, 469f), LayoutDirection.Ltr, Density(1f))?.bottomLeft }
+
+        assertEquals("8 pt off the edges of a screen round by 62", 54f, foot())
+        top = geometry.topOf(QuvenGlassSheetDetent.Large)
+        assertEquals("where it fills them", 0f, foot())
     }
 
     @Test
@@ -131,13 +163,16 @@ class QuvenGlassSheetTest {
                     }
                 }
             }
-            QuvenGlassSheetHost(host, backdrop = null)
+            Box(window) { QuvenGlassSheetHost(host, backdrop = null) }
         }
         compose.waitForIdle()
         assertTrue(dismissals == 0)
     }
 
+    private fun titleTop(): Float = compose.onNodeWithText(Title).getUnclippedBoundsInRoot().top.value
+
     private companion object {
+        val ShorterWindow = 400.dp
         const val Title = "Sheet"
         const val HalfWindowTop = 0.477f
         const val ContentOffset = 24f

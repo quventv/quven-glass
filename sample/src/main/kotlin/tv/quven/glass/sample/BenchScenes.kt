@@ -87,6 +87,7 @@ import tv.quven.glass.QuvenGlassPullToRefresh
 import tv.quven.glass.QuvenGlassScrollEdgeStyle
 import tv.quven.glass.QuvenGlassSegmentedControl
 import tv.quven.glass.QuvenGlassSheet
+import tv.quven.glass.QuvenGlassSheetDetent
 import tv.quven.glass.QuvenGlassSlider
 import tv.quven.glass.QuvenGlassStepper
 import tv.quven.glass.QuvenGlassStyle
@@ -124,7 +125,8 @@ private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
     "submenus-wide" to { BenchWideSubmenus() },
     "groupmenu" to { BenchGroupMenu() },
     "context" to { BenchContext() },
-    "dialogs" to { BenchDialogs() },
+    "dialogs" to { BenchDialogs(listOf(QuvenGlassSheetDetent.Medium, QuvenGlassSheetDetent.Large)) },
+    "tall" to { BenchDialogs(listOf(QuvenGlassSheetDetent.Large)) },
     "asks" to { BenchAsks() },
     "presses" to { BenchPresses() },
     "interactive" to { BenchInteractive() },
@@ -416,7 +418,7 @@ private fun BenchAsk(name: String, x: Int, title: String, vararg actions: String
 }
 
 @Composable
-private fun BenchDialogs() {
+private fun BenchDialogs(detents: List<QuvenGlassSheetDetent>) {
     var alert by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf(false) }
@@ -448,7 +450,7 @@ private fun BenchDialogs() {
         textStyle = BenchText,
     )
     if (sheet) {
-        QuvenGlassSheet(onDismissRequest = { sheet = false }) {
+        QuvenGlassSheet(onDismissRequest = { sheet = false }, detents = detents) {
             Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BasicText("Sheet", style = BenchText.copy(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold).quvenEvenInk())
                 BasicText("Drag it up to full height.", style = BenchText.copy(color = Secondary, fontSize = 17.sp).quvenEvenInk())

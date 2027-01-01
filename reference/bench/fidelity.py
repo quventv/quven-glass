@@ -35,7 +35,7 @@ PHONE = Canvas(420, 912, 3)
 TABLET = Canvas(1180, 820, 2)
 PHONE_ON_ITS_SIDE = Canvas(912, 420, 3)
 # The scenes read on a tablet held on its side; every other is read on a phone.
-ON_TABLET = {'sidebar', 'tablet-ask', 'tablet-submenu', 'tablet-sheet', 'tablet-bars'}
+ON_TABLET = {'sidebar', 'tablet-ask', 'tablet-submenu', 'tablet-sheet', 'tablet-sheet-full', 'tablet-sheet-tall', 'tablet-bars'}
 # The scenes read on a phone held on its side.
 ON_ITS_SIDE = {'tabs-side', 'tab-side-first', 'tab-side-second', 'tab-side-last'}
 NEAR = 5
@@ -80,6 +80,7 @@ SCENES = {
     'wheel': {'wheel': (56, 96, 308, 224)},
     'sidebar': {'docked sidebar': (0, 14, 320, 792)}, 'tablet-ask': {'confirmation beside its control, on a tablet': (118, 53, 290, 126)},
     'tablet-submenu': {'menu and submenu beside it, on a tablet': (24, 538, 446, 228)}, 'tablet-sheet': {'sheet on a tablet': (300, 373, 580, 422)},
+    'tablet-sheet-full': {'sheet drawn up on a tablet': (300, 32, 580, 762)}, 'tablet-sheet-tall': {'sheet of full height alone on a tablet': (300, 80, 580, 660)},
     'tablet-bars': {'back on a tablet': (10, 10, 44, 44), 'group on a tablet': (1014, 10, 100, 44), 'more on a tablet': (1126, 10, 44, 44)},
     'calendar': {'calendar': (36, 96, 348, 380)},
     'tabs': {'tab bar': (16, 824, 388, 60)}, 'tabs-side': {'tab bar on its side': (276, 352, 361, 52)},
@@ -111,6 +112,7 @@ SCENES = {
     'press-alert': {'alert, a button held': (44, 394, 332, 162)}, 'press-confirm': {'confirmation, its button held': (74, 154, 272, 192)},
     'alert': {'alert': (44, 394, 332, 162)}, 'confirm': {'confirmation': (74, 154, 272, 192)}, 'popover': {'popover': (64, 314, 282, 162)},
     'context': {'context menu': (18, 184, 272, 412)}, 'context2': {'context menu above': (144, 374, 258, 452)}, 'sheet': {'sheet': (14, 434, 392, 452)},
+    'sheet-full': {'sheet drawn up': (0, 68, 420, 844)}, 'sheet-tall': {'sheet of full height alone': (0, 68, 420, 844)},
 }
 
 # The same pieces at either end of the opacity a viewer sets.

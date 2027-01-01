@@ -204,12 +204,12 @@ internal fun groupWidth(count: Int, place: QuvenGlassToolbarPlace = QuvenGlassTo
 // The room a capsule keeps before its first button and after its last; a circle is its one button.
 private fun endInset(count: Int): Dp = if (count == 1) 0.dp else SharedEndInset
 
-/** The room between two toolbar groups standing side by side. The toolbars of iOS 27 leave 10.6. */
-public val QuvenGlassToolbarGap: Dp = 13.dp
+/** The room between two toolbar groups standing side by side. */
+public val QuvenGlassToolbarGap: Dp = 10.6.dp
 
 /**
  * The spacing a container of toolbar groups joins them at, so that only a swollen group reaches its neighbour: a
- * container's surfaces flow into one another once less than half its spacing apart, which the 13 between two groups at
+ * container's surfaces flow into one another once less than half its spacing apart, which the 10.6 between two groups at
  * rest never are and a group swollen by a press is.
  */
 public val QuvenGlassToolbarJoin: Dp = 16.dp

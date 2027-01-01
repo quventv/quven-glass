@@ -1,7 +1,9 @@
 package tv.quven.glass
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -25,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +69,7 @@ public enum class QuvenGlassSheetDetent {
     /** About half the window, the sheet floating on glass inside the window's edges. */
     Medium,
 
-    /** The window's height below its top inset, the sheet opaque and edge to edge. */
+    /** The window's height below its top inset, the sheet opaque and edge to edge; on a tablet, a card in the middle where it is the sheet's only height. */
     Large,
 }
 
@@ -94,7 +97,7 @@ public val LocalQuvenGlassSheetHost: ProvidableCompositionLocal<QuvenGlassSheetH
 
 /**
  * Raises a sheet from the bottom edge of the window, as Apple's sheets rise: at about half the window it floats on
- * glass inside the window's edges over the dimmed screen, and drawn up to full height it turns opaque and reaches the
+ * glass inside the window's edges over the dimmed screen, and drawn up it turns opaque halfway to full height, where it reaches the
  * edges. It follows a drag, from its grabber or from content scrolled to its top, rests at the nearest of [detents],
  * and a drag or a fling below the lowest closes it, as do a press on the dimmed screen and Back, all by invoking
  * [onDismissRequest]. It stands while this is drawn and slides away once it is not.
@@ -144,13 +147,20 @@ public fun QuvenGlassSheetHost(
     val screenCorner = screenCornerRadius()
     BoxWithConstraints(modifier.fillMaxSize()) {
         val height = constraints.maxHeight.toFloat()
-        val geometry = SheetGeometry.of(constraints.maxWidth.toFloat(), height, topInset, screenCorner, density)
+        val detents = request.detents
+        val geometry = remember(constraints, topInset, screenCorner, detents, density) {
+            SheetGeometry.of(constraints.maxWidth.toFloat(), height, topInset, screenCorner, detents, density)
+        }
         val scope = rememberCoroutineScope()
         val motion = remember(request) { SheetMotion(height, scope) }
-        val rests = request.detents.map(geometry::topOf)
-        LaunchedEffect(request, request.standing) {
+        val rests = detents.map(geometry::topOf)
+        val outline = remember(geometry, motion) { SheetOutline(geometry) { motion.top } }
+        val isOpaque by remember(geometry, motion) { derivedStateOf { geometry.isOpaqueAt(motion.top) } }
+        val opacity = animateFloatAsState(if (isOpaque) 1f else 0f, sheetSpec(reduceMotion), label = "sheet ground")
+        // The window may change under a standing sheet, turned or given its insets late: the sheet keeps to its rest, wherever that is now.
+        LaunchedEffect(request, request.standing, geometry) {
             if (request.standing) {
-                motion.moveTo(rests.first(), 0f, reduceMotion)
+                motion.settleOn(motion.rest.coerceAtMost(rests.lastIndex), rests, 0f, reduceMotion)
             } else {
                 motion.moveTo(height, 0f, reduceMotion).join()
                 state.slot.release(request)
@@ -158,10 +168,10 @@ public fun QuvenGlassSheetHost(
         }
         if (request.standing) BackHandler(onBack = request.onDismissRequest)
         val release: (Float) -> Unit = { velocity ->
-            val target = motion.restFor(velocity, rests, height)
-            // A sheet flung closed asks its owner to close it, and returns to rest should the owner keep it.
-            if (target == null) request.onDismissRequest()
-            motion.moveTo(target ?: rests.first(), velocity, reduceMotion)
+            val rest = motion.restFor(velocity, rests, height)
+            // A sheet flung closed asks its owner to close it, and returns to its first rest should the owner keep it.
+            if (rest == null) request.onDismissRequest()
+            motion.settleOn(rest ?: 0, rests, velocity, reduceMotion)
         }
         Box(
             Modifier
@@ -175,8 +185,8 @@ public fun QuvenGlassSheetHost(
                 geometry.furniture,
                 scale = { geometry.scaleAt(motion.top) },
                 Modifier
-                    .liquidGlass(backdrop, remember(style) { style.forSheets() }, geometry.shape, reduceMotion = reduceMotion, adapts = false)
-                    .sheetGround(geometry.shape, geometry.ground) { geometry.opacityAt(motion.top) }
+                    .liquidGlass(backdrop, remember(style) { style.forSheets() }, outline, reduceMotion = reduceMotion, adapts = false)
+                    .sheetGround(outline, geometry.ground) { opacity.value }
                     .sheetDrag(motion, rests, release),
             )
         }
@@ -225,7 +235,7 @@ private fun Modifier.drawnAt(scale: () -> Float): Modifier = layout { measurable
     }
 }
 
-// The opaque ground a sheet takes on as it reaches full height, inside its own corners.
+// The opaque ground a sheet takes on beyond halfway to full height, inside its own corners.
 private fun Modifier.sheetGround(shape: Shape, ground: Color, opacity: () -> Float): Modifier = drawWithContent {
     drawOutline(shape.createOutline(size, layoutDirection, this), ground, alpha = opacity())
     drawContent()
@@ -295,6 +305,10 @@ internal class SheetMotion(height: Float, private val scope: CoroutineScope) {
     var top: Float by mutableFloatStateOf(height)
         private set
 
+    /** Gets which of its rests the sheet keeps to, by its place among them: the first, until a drag ends on another. */
+    var rest: Int = 0
+        private set
+
     /**
      * Moves the sheet's top by [delta], a third as far past [highest], its highest rest, as a sheet resists being drawn
      * further than it rests; a sheet still moving stops where it stands.
@@ -318,8 +332,20 @@ internal class SheetMotion(height: Float, private val scope: CoroutineScope) {
      */
     fun moveTo(target: Float, velocity: Float, reduceMotion: Boolean): Job {
         moving?.cancel()
-        val spec = if (reduceMotion) tween<Float>(ReducedMotionFadeMillis) else SettleSpring
-        return scope.launch { animate(top, target, velocity, spec) { value, _ -> top = value } }.also { moving = it }
+        return scope.launch { animate(top, target, velocity, sheetSpec(reduceMotion)) { value, _ -> top = value } }.also { moving = it }
+    }
+
+    /**
+     * Brings the sheet to one of its rests, which it keeps to from then on.
+     *
+     * @param rest The rest, by its place among [rests].
+     * @param rests The tops of the sheet's rests, in pixels.
+     * @param velocity The velocity it starts at, in pixels a second.
+     * @param reduceMotion Whether motion is reduced.
+     */
+    fun settleOn(rest: Int, rests: List<Float>, velocity: Float, reduceMotion: Boolean) {
+        this.rest = rest
+        moveTo(rests[rest], velocity, reduceMotion)
     }
 
     /**
@@ -329,13 +355,13 @@ internal class SheetMotion(height: Float, private val scope: CoroutineScope) {
      * @param velocity The velocity it is let go at, in pixels a second; positive downwards.
      * @param rests The tops of the sheet's rests, in pixels.
      * @param height The window's height, in pixels.
-     * @return The top to rest at, or `null` to close.
+     * @return The rest, by its place among [rests], or `null` to close.
      */
-    fun restFor(velocity: Float, rests: List<Float>, height: Float): Float? {
+    fun restFor(velocity: Float, rests: List<Float>, height: Float): Int? {
         val projected = top + velocity * FlingProjectionSeconds
         val lowest = rests.max()
         if (projected > lowest + (height - lowest) * CloseShare) return null
-        return rests.minBy { abs(it - projected) }
+        return rests.indices.minBy { abs(rests[it] - projected) }
     }
 }
 
@@ -403,5 +429,8 @@ private const val BeyondResistance = 0.3f
 private const val FlingProjectionSeconds = 0.15f
 private const val CloseShare = 0.5f
 private const val SettleStiffness = 372f
-// Read on an iPhone with iOS 27, whose sheet keeps to this curve within a hundredth of its way, the screen darkening with it.
+// Read on an iPhone with iOS 27, whose sheet keeps to this curve within a hundredth of its way, the screen darkening with it, and turns opaque on it.
 private val SettleSpring = spring<Float>(dampingRatio = 1f, stiffness = SettleStiffness)
+
+// How a sheet comes to rest, and how it turns opaque and back: on its spring, or, with motion reduced, on a short, even slide.
+private fun sheetSpec(reduceMotion: Boolean): AnimationSpec<Float> = if (reduceMotion) tween(ReducedMotionFadeMillis) else SettleSpring

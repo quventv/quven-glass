@@ -2,6 +2,21 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.20] - 2027-01-01
+
+### Changed
+- `QuvenGlassSheet` fades to its opaque colour after 48% of the way to full height, as on iOS 27. The opacity followed the finger from 45% to 85% of the way.
+- The screen behind a `QuvenGlassSheet` is dimmed by 0.48 at half height and at full height. It reached 0.85 at full height.
+- A `QuvenGlassSheet` with `Large` as its only detent is opaque and as wide as the window while it rises. It started as glass, 8 dp inside the edges.
+- On a tablet, a `QuvenGlassSheet` with `Large` as its only detent is a centred card of 580 by 660 dp, as on iPadOS 27. It filled the height of the window.
+- The opaque colour of a `QuvenGlassSheet` is `#1C1C1E` on a phone and `#141912` on a tablet. It was `#1B1A1D` on both.
+- Toolbar groups are 10.6 dp apart. They were 13 dp apart.
+
+### Fixed
+- The lower corners of a `QuvenGlassSheet` are square at full height. On phones with small screen corners the screen behind it showed there.
+- A `QuvenGlassSheet` stays at its detent when the window changes size or its insets arrive late. It stayed at the old position.
+- The lens of tab bars and segmented controls draws the coloured arcs iOS 27 has at both ends.
+
 ## [4.1.19] - 2026-12-31
 
 ### Added

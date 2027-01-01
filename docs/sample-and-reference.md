@@ -58,6 +58,9 @@ On a tablet the canvas is an iPad's on its side, 1180 by 820 points: `wm size 23
 held upright. The scenes that lay controls where an iPad does are `tabs-top`, `bars-top`, `edges-soft-top` and `edges-hard-top`; the iPad
 shows them in `tabs`, `bars`, `edges-soft` and `edges-hard`.
 
+`dialogs` raises a sheet with two heights and `tall` one with full height only. A sheet is also read on its way up: the finger draws it and
+stays down while the picture is taken, since it is at the finger's height, not at rest, that it changes from glass to its opaque colour.
+
 A phone on its side has a low window, in which an iPhone stands a scene higher: `--ef rise 228` does the same for `menus`, 180 for
 `context` and 45.3 for `dialogs`.
 

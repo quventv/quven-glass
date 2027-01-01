@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.util.lerp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -38,6 +39,26 @@ class SheetGeometryTest {
     }
 
     @Test
+    fun aTabletsSheetOfFullHeightAlone_isACardInTheMiddle_eitherWayUp() {
+        val beside = sheetIn(1180f, 820f, detents = FullHeight)
+        val upright = sheetIn(820f, 1180f, detents = FullHeight)
+
+        assertEquals(Rect(300f, 80f, 880f, 740f), beside.boundsAt(beside.topOf(QuvenGlassSheetDetent.Large)))
+        assertEquals(Rect(120f, 260f, 700f, 920f), upright.boundsAt(upright.topOf(QuvenGlassSheetDetent.Large)))
+        assertEquals("drawn down, it slides whole", Rect(120f, 439f, 700f, 1099f), upright.boundsAt(439f))
+        assertEquals("it keeps off the top of a low window", 32f, sheetIn(1000f, 700f, detents = FullHeight).topOf(QuvenGlassSheetDetent.Large), 0f)
+    }
+
+    @Test
+    fun aSheetOfFullHeightAlone_looksAsItDoesThere_whereverItStands() {
+        val geometry = sheetIn(420f, 912f, topInset = 68f, detents = FullHeight)
+
+        assertTrue(geometry.isOpaqueAt(600f))
+        assertEquals("it keeps to the edges", Rect(0f, 349f, 420f, 912f), geometry.boundsAt(349f))
+        assertEquals("the page behind it, read with the sheet drawn down by 281 pt", 0.32f, geometry.dimAt(349f), 0.005f)
+    }
+
+    @Test
     fun onAPhone_theSheetRisesFromTheBottomEdge() {
         val geometry = sheetIn(400f, 800f)
 
@@ -57,7 +78,27 @@ class SheetGeometryTest {
     @Test
     fun theFootOfAPhonesSheet_runsAlongTheScreensCorners() {
         assertEquals("an iPhone Air's, 62 pt", 54f, footCornerOn(screenCorner = 62f), 0.01f)
+        assertEquals("on its way up, 1 pt off the edges", 61f, footCornerOn(screenCorner = 62f, drawn = 0.875f), 0.01f)
         assertEquals("a screen less round than the sheet", 40f, footCornerOn(screenCorner = 38f), 0.01f)
+    }
+
+    @Test
+    fun atFullHeight_theFootOfAPhonesSheetIsSquare_soTheScreenShowsNowhereBelowIt() {
+        listOf(0f, 38f, 62f).forEach { corner -> assertEquals("on a screen round by $corner", 0f, footCornerOn(corner, drawn = 1f), 0f) }
+    }
+
+    @Test
+    fun aSheet_isGlassUpToHalfwayToFullHeight_andOpaqueBeyond() {
+        listOf(sheetIn(420f, 912f), sheetIn(1180f, 820f)).forEach { geometry ->
+            assertEquals("$geometry", listOf(false, false, true, true), listOf(0f, 0.46f, 0.5f, 1f).map { geometry.isOpaqueAt(geometry.topDrawn(it)) })
+        }
+    }
+
+    @Test
+    fun theScreenBehindASheet_isDimmedAlikeFromHalfHeightUp() {
+        val geometry = sheetIn(420f, 912f)
+
+        listOf(0f, 0.5f, 1f).forEach { drawn -> assertEquals("drawn up by $drawn", 0.48f, geometry.dimAt(geometry.topDrawn(drawn)), 0.001f) }
     }
 
     @Test
@@ -66,7 +107,7 @@ class SheetGeometryTest {
 
         assertEquals(0f, geometry.topOf(QuvenGlassSheetDetent.Medium), 0f)
         assertEquals(Rect(0f, 0f, 912f, 420f), geometry.boundsAt(0f))
-        assertEquals("it is opaque wherever it stands", 1f, geometry.opacityAt(200f), 0f)
+        assertTrue("it is opaque wherever it stands", geometry.isOpaqueAt(200f))
         assertEquals("the page behind it, read with the sheet 81 pt down", 0.39f, geometry.dimAt(81f), 0.005f)
         assertNull("it has one height, and nothing to draw it by", geometry.furniture.grabber)
     }
@@ -76,9 +117,24 @@ class SheetGeometryTest {
         assertTrue(sheetIn(400f, 440f) is RisingSheet)
     }
 
-    private fun footCornerOn(screenCorner: Float): Float =
-        (sheetIn(420f, 912f, screenCorner).shape as RoundedCornerShape).bottomStart.toPx(Size(404f, 469f), Density(1f))
+    private fun footCornerOn(screenCorner: Float, drawn: Float = 0f): Float =
+        sheetIn(420f, 912f, screenCorner).let { geometry ->
+            (geometry.shapeAt(geometry.topDrawn(drawn)) as RoundedCornerShape).bottomStart.toPx(Size(404f, 469f), Density(1f))
+        }
 
-    private fun sheetIn(width: Float, height: Float, screenCorner: Float = 40f): SheetGeometry =
-        SheetGeometry.of(width, height, topInset = 24f, screenCorner, Density(1f))
+    // The top of a sheet drawn up by a share of the way from half height to full height.
+    private fun SheetGeometry.topDrawn(share: Float): Float = lerp(topOf(QuvenGlassSheetDetent.Medium), topOf(QuvenGlassSheetDetent.Large), share)
+
+    private fun sheetIn(
+        width: Float,
+        height: Float,
+        screenCorner: Float = 40f,
+        topInset: Float = 24f,
+        detents: List<QuvenGlassSheetDetent> = HalfThenFullHeight,
+    ): SheetGeometry = SheetGeometry.of(width, height, topInset, screenCorner, detents, Density(1f))
+
+    private companion object {
+        val HalfThenFullHeight = listOf(QuvenGlassSheetDetent.Medium, QuvenGlassSheetDetent.Large)
+        val FullHeight = listOf(QuvenGlassSheetDetent.Large)
+    }
 }

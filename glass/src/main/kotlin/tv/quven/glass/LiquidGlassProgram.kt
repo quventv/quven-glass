@@ -640,7 +640,12 @@ void landing(Ground g, float2 coord, float2 bent, out float2 at, out float2 arou
     }
 }
 
-// The backdrop as a lens shows it at a point, or as it is outside the lens.
+// How much of the dark line just outside the edge lies `d` outside it: less where the edge faces the light, `facing` from 0 to 1, on glass that is no lens.
+half lineAt(float d, float facing) {
+    return half(min(light.x, 1.0) * (1.0 - facing * (1.0 - rimDark.y)) * (1.0 - clamp(0.5 - d, 0.0, 1.0)) * clamp(0.5 - d + detail.w, 0.0, 1.0));
+}
+
+// The backdrop as a lens shows it at a point, or as it is outside the lens, under the lens's own dark line where that lies there.
 // Near its edge a lens shrinks what it shows, so a pixel there is the mean of three places across the edge, as a GPU with smaller copies of the
 // picture would take it: read at one alone, the rim would be all sharp grains.
 half3 throughLens(float2 coord) {
@@ -652,11 +657,14 @@ half3 throughLens(float2 coord) {
         float2 place = coord + n * outward;
         sum += pictureAt(place + bentFrom(place, -g.edge.z - outward, n, g));
     }
-    return sum / 3.0;
+    float towards = dot(n, light.yz);
+    half line = lineAt(g.edge.z, towards * towards);
+    return line > 0.0 ? mix(sum / 3.0, outlineOver(coord), line) : sum / 3.0;
 }
 
 // The spectrum a lens gathers from seven places in a row of what it shows, three either side of `coord`, the furthest `reach` away: red more from
-// each place ahead, blue the same behind, green most from the middle. Each place is bent on its own, so where the edge turns the copies part.
+// each place ahead, blue the same behind, green most from the middle. Each place is bent on its own, so where the edge turns the copies part, and at
+// the ends of the lens its dark line shows in them too, as faint arcs of colour inside the edge.
 half3 spectrumAt(float2 coord, half3 middle, float2 reach) {
     half3 gathered = half3(0.0, middle.g / 3.0, 0.0);
     for (int i = 1; i <= 3; i++) {
@@ -761,7 +769,7 @@ half4 main(float2 coord) {
     rgb = clamp(mix(rgb, half3(1.0), rim * half(rimLight)), 0.0, 1.0);
 
     float alpha = clamp(0.5 - d, 0.0, 1.0);
-    half dark = half(min(light.x, 1.0) * (1.0 - facing * (1.0 - rimDark.y)) * (1.0 - alpha) * clamp(0.5 - d + detail.w, 0.0, 1.0));
+    half dark = lineAt(d, facing);
     half shed = shade * half(1.0 - alpha);
     if (LIVE && seeThrough > 0.5) {
         half body = half(alpha) * content.eval(at).a;

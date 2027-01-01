@@ -432,8 +432,10 @@ struct BenchScene: View {
                     case "submenus-wide": BenchWideSubmenus()
                     case "context": BenchContext()
                     case "dialogs": BenchDialogs()
+                    case "tall": BenchDialogs(detents: [.large])
+                    case "grounds": BenchGrounds()
                     case "asks": BenchAsks()
-        case "askplaces": BenchAskPlaces()
+                    case "askplaces": BenchAskPlaces()
                     case "presses": BenchPresses()
                     case "interactive": BenchInteractive()
                     case "wide": BenchWideButtons()
@@ -754,8 +756,36 @@ struct BenchContext: View {
     }
 }
 
+/// The system's opaque grounds on this device, each with its colour in words, at the level of a page and at that of a sheet over it.
+struct BenchGrounds: View {
+    private static let grounds: [(String, UIColor)] = [
+        ("systemBackground", .systemBackground), ("secondarySystemBackground", .secondarySystemBackground), ("tertiarySystemBackground", .tertiarySystemBackground),
+        ("systemGroupedBackground", .systemGroupedBackground),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Self.grounds, id: \.0) { name, colour in
+                ForEach([UIUserInterfaceLevel.base, .elevated], id: \.rawValue) { level in
+                    let shown = colour.resolvedColor(with: UITraitCollection { $0.userInterfaceStyle = .dark; $0.userInterfaceLevel = level })
+                    Text("\(name) \(level == .base ? "page" : "sheet") \(words(shown))").inter(13).frame(maxWidth: .infinity, alignment: .leading).background(Color(uiColor: shown))
+                }
+            }
+        }
+        .at(16, 120)
+    }
+
+    private func words(_ colour: UIColor) -> String {
+        var (red, green, blue, alpha) = (CGFloat.zero, CGFloat.zero, CGFloat.zero, CGFloat.zero)
+        colour.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return [red, green, blue].map { String(Int(($0 * 255).rounded())) }.joined(separator: "/")
+    }
+}
+
 /// Buttons that raise the system's alert, confirmation, sheet and popover.
 struct BenchDialogs: View {
+    /// The heights the sheet rests at.
+    var detents: Set<PresentationDetent> = [.medium, .large]
     @State private var alert = false
     @State private var confirmation = false
     @State private var sheet = false
@@ -780,7 +810,7 @@ struct BenchDialogs: View {
                     Text("Drag it up to full height.").inter(17).foregroundStyle(.white.opacity(0.6))
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .presentationDetents([.medium, .large])
+                .presentationDetents(detents)
             }
             .at(280, 90)
         opener("Popover") { popover = true }
