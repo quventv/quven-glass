@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -48,6 +49,16 @@ internal fun ComposeContentTestRule.setMenuContent(
             QuvenGlassMenuHost(host, backdrop = backdrop, metrics = metrics)
         }
     }
+}
+
+/**
+ * Changes what a composition reads while its clock stands still, and tells it so, as the system does on a device.
+ *
+ * @param change The change.
+ */
+internal fun ComposeContentTestRule.change(change: () -> Unit) = runOnUiThread {
+    change()
+    Snapshot.sendApplyNotifications()
 }
 
 /**

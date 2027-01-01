@@ -112,7 +112,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.22")
+implementation("tv.quven.glass:glass:4.1.23")
 ```
 
 To commit the artefact to your app instead, publish with
@@ -199,8 +199,8 @@ QuvenGlassContainer(spacing = 8.dp) {
 }
 ```
 
-For the minimizing bar, hand `rememberQuvenGlassBarMinimizer().nestedScrollConnection` to the scrolling content and its
-`minimized` to the bar.
+For the minimizing bar, hand `rememberQuvenGlassBarMinimizer().nestedScrollConnection` to the scrolling content, and its
+`minimized` and `leaning` to the bar.
 
 ## Menus, sheets and alerts
 

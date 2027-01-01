@@ -5,6 +5,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
@@ -26,10 +29,6 @@ private const val TravelRiseMillis = 60
 
 // The lift of a tapped lens relative to a held one.
 private const val TravelLift = 0.6f
-
-// The distances from its option, in dp, between which the lens grows.
-private const val FarDp = 25f
-private const val NearDp = 5f
 
 // The share of the way left when the lens settles.
 private const val TravelLanding = 0.1f
@@ -73,6 +72,7 @@ internal class PillEdges(val leading: Float, val trailing: Float) {
  * @property arrival The distance from its option at which the pill counts as arrived.
  * @property followsPress Whether the pill sets off for an option as a finger goes down on it, as the lens of a tab bar does;
  * otherwise, it does once the option is chosen.
+ * @property trail The spring the pill trails a dragging finger on, or `null` where it stays under it.
  */
 internal class PillDynamics(
     val damping: Float,
@@ -82,6 +82,7 @@ internal class PillDynamics(
     val delayMillis: Int = 0,
     val arrival: Dp = 8.dp,
     val followsPress: Boolean = true,
+    val trail: AnimationSpec<Float>? = null,
 ) {
 
     /**
@@ -177,13 +178,25 @@ internal class GlassPillMotion(val finger: FingerTouch = FingerTouch()) {
     val lift: Float
         get() = maxOf(press.value, travel.value)
 
-    /** Gets a value indicating whether the pill is on its way to another option and not yet within sight of it. */
-    val isCrossing: Boolean
-        get() = end.isRunning && abs(end.targetValue - end.value) > arrival.value
+    /** Gets how far the pill has travelled in all, drawn or by itself, in density-independent pixels, back towards the start taken off. */
+    val travelled: Float
+        get() = middle - placedAt
 
-    /** Gets how near the pill has come to its option, from 0 while it is on its way to 1 once it is all but there. */
-    val nearness: Float
-        get() = ((FarDp - abs(end.targetValue - end.value)) / (FarDp - NearDp)).coerceIn(0f, 1f)
+    private val middle: Float
+        get() = (start.value + end.value) / 2f
+
+    // Where the pill would stand had it only been placed.
+    private var placedAt by mutableFloatStateOf(0f)
+
+    /** Gets a value indicating whether the pill goes to another option by itself and is not yet within sight of it. */
+    val isCrossing: Boolean
+        get() = end.isRunning && !isDrawn && abs(end.targetValue - end.value) > arrival.value
+
+    // The last finger drew the pill rather than tapped an option.
+    private val isDrawn: Boolean
+        get() = drawnSince != null && drawnSince == finger.landedAt
+
+    private var drawnSince: Long? = null
 
     private var arrival = 0.dp
     private var placed = false
@@ -207,19 +220,39 @@ internal class GlassPillMotion(val finger: FingerTouch = FingerTouch()) {
     }
 
     /**
-     * Moves the pill under a dragging finger, within the row of options, as wide as the option it passes.
+     * Moves the pill with a dragging finger, within the row of options, as wide as the option it passes.
      *
-     * @param centre The finger's distance from the first option's start.
+     * @param centre Where the finger draws the middle of the pill, from the first option's start.
      * @param rooms Where the options stand.
+     * @param trail The spring it trails the finger on, or `null` to stay under it.
      */
-    suspend fun follow(centre: Dp, rooms: OptionRooms) {
+    suspend fun follow(centre: Dp, rooms: OptionRooms, trail: AnimationSpec<Float>? = null) {
         val over = rooms.nearest(centre).takeIf { it >= 0 } ?: return
         val width = rooms.widths[over]
         val from = (centre - width / 2f).coerceIn(0.dp, maxOf(0.dp, rooms.span - width))
+        val found = !isDrawn
+        drawnSince = finger.landedAt
         placed = true
         asked = true
-        stand(from.value, width.value)
         alpha.snapTo(1f)
+        when {
+            trail != null -> trail(from.value, width.value, trail)
+            found -> place(from.value, width.value)
+            else -> stand(from.value, width.value)
+        }
+    }
+
+    private suspend fun trail(from: Float, width: Float, on: AnimationSpec<Float>): Unit = coroutineScope {
+        launch { start.animateTo(from, on) }
+        launch { rest.animateTo(width, on) }
+        end.animateTo(from + width, on)
+    }
+
+    // Stands the pill somewhere without counting it as travelled.
+    private suspend fun place(from: Float, width: Float) {
+        val stood = middle
+        stand(from, width)
+        placedAt += middle - stood
     }
 
     private suspend fun stand(from: Float, width: Float) {
@@ -235,7 +268,7 @@ internal class GlassPillMotion(val finger: FingerTouch = FingerTouch()) {
      * @param reduceMotion Whether motion is reduced.
      */
     suspend fun followPress(springs: PressSprings, reduceMotion: Boolean): Unit = snapshotFlow { finger.isDown }.collectLatest { held ->
-        press.animateTo(if (held) 1f else 0f, springs.spec(held, reduceMotion), since = if (held) finger.landedAt else finger.leftAt)
+        press.animateTo(if (held) 1f else 0f, springs.spec(held, reduceMotion), since = finger.movedAt)
     }
 
     // Brings the travel's lift back to rest.
@@ -266,7 +299,7 @@ internal class GlassPillMotion(val finger: FingerTouch = FingerTouch()) {
         val toEnd = toStart + width
         if (!placed) {
             placed = true
-            stand(toStart, width)
+            place(toStart, width)
             if (first) alpha.snapTo(1f) else alpha.animateTo(1f, tween(PillFadeMillis))
             return@coroutineScope
         }
@@ -274,14 +307,14 @@ internal class GlassPillMotion(val finger: FingerTouch = FingerTouch()) {
             travel.snapTo(0f)
             if (start.value != toStart || end.value != toEnd) {
                 if (alpha.value > 0f) alpha.animateTo(0f, tween(ReducedMotionFadeMillis / 2))
-                stand(toStart, width)
+                place(toStart, width)
             }
             alpha.animateTo(1f, tween(ReducedMotionFadeMillis / 2))
             return@coroutineScope
         }
         val forward = toStart >= start.value
         val moves = start.value != toStart || end.value != toEnd
-        val since = if (finger.isDown) finger.landedAt else finger.leftAt
+        val since = finger.movedAt
         launch { alpha.animateTo(1f, tween(PillFadeMillis)) }
         launch {
             if (moves) {

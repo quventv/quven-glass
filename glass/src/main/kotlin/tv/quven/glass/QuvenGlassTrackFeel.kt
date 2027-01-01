@@ -39,7 +39,7 @@ public abstract class QuvenGlassTrackFeel internal constructor() {
          * Gets the feel of Apple's tab bar: the whole track grows and lights under the finger, and the held pill lifts
          * into a lens of clear glass that crosses to the option pressed.
          */
-        public val TabBar: QuvenGlassTrackFeel = TabBarFeel(TabLens.Phone, damping = 0.96f, stiffness = 324f)
+        public val TabBar: QuvenGlassTrackFeel = TabBarFeel(TabLens.Phone, damping = 1f, stiffness = 439f)
 
         /**
          * Gets the feel of the tab bar at the top of a tablet's window: that of [TabBar], with a lens that leaves the words under it at their
@@ -51,7 +51,7 @@ public abstract class QuvenGlassTrackFeel internal constructor() {
          * Gets the feel of the low tab bar of a phone on its side, 44 dp tall with each glyph beside its word: that of [TabBar], with a lens
          * that bends less and a bar that grows as a button does.
          */
-        public val CompactTabBar: QuvenGlassTrackFeel = TabBarFeel(TabLens.PhoneOnItsSide, damping = 0.96f, stiffness = 324f)
+        public val CompactTabBar: QuvenGlassTrackFeel = TabBarFeel(TabLens.PhoneOnItsSide, damping = 1f, stiffness = 439f)
 
         /**
          * Gets the feel of a selector standing in a page, such as a catalogue's density: the held pill slides to the
@@ -78,7 +78,8 @@ private class TabBarFeel(
         damping = damping,
         stiffness = stiffness,
         edges = PillEdges.Together,
-        press = PressSprings(rise = spring(dampingRatio = 0.7f, stiffness = 625f), fall = spring(dampingRatio = 0.71f, stiffness = 400f)),
+        press = PressSprings(rise = spring<Float>(dampingRatio = 0.7f, stiffness = 625f).after(TouchAnswerMillis), fall = spring(dampingRatio = 0.71f, stiffness = 400f)),
+        delayMillis = TouchAnswerMillis,
     )
 
     override fun material(style: QuvenGlassStyle): QuvenGlassStyle = style.forTracks()

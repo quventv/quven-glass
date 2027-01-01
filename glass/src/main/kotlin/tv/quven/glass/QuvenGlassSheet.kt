@@ -155,6 +155,8 @@ public fun QuvenGlassSheetHost(
         val motion = remember(request) { SheetMotion(height, scope) }
         val rests = detents.map(geometry::topOf)
         val outline = remember(geometry, motion) { SheetOutline(geometry) { motion.top } }
+        val dim = remember(geometry, motion) { { geometry.dimAt(motion.top) } }
+        val dimmed = remember(dim) { { material: QuvenGlassStyle -> material.dimmed(dim()) } }
         val isOpaque by remember(geometry, motion) { derivedStateOf { geometry.isOpaqueAt(motion.top) } }
         val opacity = animateFloatAsState(if (isOpaque) 1f else 0f, sheetSpec(reduceMotion), label = "sheet ground")
         // The sheet keeps its rest when the window or its insets change.
@@ -176,7 +178,7 @@ public fun QuvenGlassSheetHost(
         Box(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Color.Black, alpha = geometry.dimAt(motion.top)) }
+                .drawBehind { drawRect(Color.Black, alpha = dim()) }
                 .pointerInput(request) { keepPresses(request.onDismissRequest) },
         )
         SheetLayout(geometry = geometry, top = { motion.top }) {
@@ -185,7 +187,7 @@ public fun QuvenGlassSheetHost(
                 geometry.furniture,
                 scale = { geometry.scaleAt(motion.top) },
                 Modifier
-                    .liquidGlass(backdrop, remember(style) { style.forSheets() }, outline, reduceMotion = reduceMotion, adapts = false)
+                    .liquidGlass(backdrop, remember(style) { style.forSheets() }, outline, reduceMotion = reduceMotion, adapts = false, shown = dimmed)
                     .sheetGround(outline, geometry.ground) { opacity.value }
                     .sheetDrag(motion, rests, release),
             )

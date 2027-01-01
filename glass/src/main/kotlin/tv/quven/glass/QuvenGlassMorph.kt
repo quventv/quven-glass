@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
@@ -66,6 +67,9 @@ public class QuvenGlassMorphState {
 
     /** Gets or sets the corner of the open panel nearest its control, which the panel keeps as it recedes. */
     internal var heldCorner: Offset by mutableStateOf(Offset.Zero)
+
+    /** Gets the light of the press on the control, which its glass takes along as the panel opens out of it. */
+    internal val press: FingerLight = FingerLight()
 
     /** Gets the light a finger gathers on the open panel, where what the panel holds brings it. */
     internal val finger: FingerLight = FingerLight()
@@ -159,7 +163,7 @@ public fun QuvenGlassMorph(
     if (fromControl && !reduceMotion) {
         MorphingBody(state, expanded, anchor, placement, modifier, glass, width, face, content)
     } else {
-        ArrivingPanel(state, expanded, SeedOrigin(anchor), anchor, placement, modifier, glass, width, content)
+        ArrivingPanel(state, expanded, SeedOrigin(anchor), anchor, placement, modifier, glass, width, content = content)
     }
 }
 
@@ -189,7 +193,7 @@ public fun QuvenGlassMorph(
 ) {
     if (keepsSource) {
         val origin = PointedOrigin(PointTarget(anchor, whenAbove = anchor.bottom, whenBelow = anchor.top), LocalDensity.current)
-        ArrivingPanel(state, expanded, origin, anchor, placement, modifier, PanelGlass(style, cornerRadius, backdrop, reduceMotion), width, content)
+        ArrivingPanel(state, expanded, origin, anchor, placement, modifier, PanelGlass(style, cornerRadius, backdrop, reduceMotion), width, content = content)
     } else {
         QuvenGlassMorph(state, expanded, anchor, width, placement, modifier, style, cornerRadius, backdrop, reduceMotion, face, fromControl, content)
     }
@@ -206,7 +210,8 @@ internal class SeedOrigin(private val seed: Rect) : GlassOrigin {
     override fun seed(open: Rect): Rect = seed
 
     private companion object {
-        val SeedMotion = ArrivalMotion(spring(dampingRatio = 1f, stiffness = 500f))
+        val Settling = spring<Float>(dampingRatio = 1f, stiffness = 500f)
+        val SeedMotion = ArrivalMotion(opening = Settling.after(33), closing = Settling)
     }
 }
 
@@ -247,7 +252,7 @@ private fun MorphingBody(
             Box(
                 Modifier
                     .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
-                    .drawWithContent { frame.clipToBody(this) { drawContent() } }
+                    .drawWithContent { frame.clipToBody(this, frame.open.topLeft) { drawContent() } }
                     .graphicsLayer { posedContent(player.pose, frame) },
             ) { content() }
         },
@@ -258,33 +263,77 @@ private fun MorphingBody(
         val open = state.open(IntSize(panel.width, panel.height), anchor, placement, space, this)
         val pose = player.pose
         val body = pose.bodyBetween(anchor, open, pose.swell.toPx())
-        frame.update(body, lerp(glass.cornerRadius.toPx(), body.minDimension / 2f, pose.round), open, state.recession())
+        frame.update(body, lerp(glass.cornerRadius.toPx(), body.minDimension / 2f, pose.round), open, state.recession(), pose.discBeside(anchor, body, open, this))
+        val seat = if (pose.disc > 0f) frame.disc.center else body.center
         val glassPlaceable = measurables[0].measure(Constraints.fixed(space.width, space.height))
         val facePlaceable = measurables[1].measure(Constraints.fixed(anchor.width.roundToInt(), anchor.height.roundToInt()))
         layout(space.width, space.height) {
-            glassPlaceable.place(0, 0)
-            facePlaceable.place((body.center.x - anchor.width / 2f).roundToInt(), (body.center.y - anchor.height / 2f).roundToInt())
+            // The control shows by itself until the movement begins.
+            if (shown) {
+                glassPlaceable.place(0, 0)
+                facePlaceable.place((seat.x - anchor.width / 2f).roundToInt(), (seat.y - anchor.height / 2f).roundToInt())
+            }
             panel.place(open.topLeft.round())
         }
     }
 }
 
-/** Draws the body of glass at this frame, which recedes under a submenu. */
+/** Draws the body of glass at this frame, which recedes under a submenu, and the control's own glass on its corner or joined to it by a neck. */
 @Composable
 private fun MorphingGlass(state: QuvenGlassMorphState, frame: MorphFrame, glass: PanelGlass) {
     val player = state.player
     val shape = remember(frame) { BodyShape(frame) }
     val still = remember { GlassLiftSource { 0f } }
-    val lit = remember(player) { GlassLiftSource { player.pose.lit } }
-    // The light of the button's press on the panel's material.
-    val style = glass.style
-    val material = remember(style) { style.forButtons().touchedAs(style).copy(pressExpansion = 0.dp, rimGlow = style.rimGlow, backdropDim = style.backdropDim) }
-    Box(
-        Modifier
-            .standingAt { frame.body }
-            .graphicsLayer { alpha = player.pose.glass }
-            .liquidGlass(glass.backdrop, material.receded(state.retreat()), shape, lift = still, adapts = false, glow = lit, finger = state.finger),
-    )
+    val isLiquid = glass.backdrop != null && QuvenGlass.isLiquidSupported
+    val receding = glass.style.receded(state.retreat())
+    val cleared = remember(player) { { whole: QuvenGlassStyle -> player.pose.clear(whole) } }
+    // Small, the panel's glass is still that of its open size.
+    val side = remember(frame) { { frame.open.minDimension } }
+    Box {
+        GlassContainer(
+            modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (isLiquid) player.pose.edge else player.pose.opacity },
+            style = receding,
+            spacing = DiscJoin,
+            backdrop = glass.backdrop,
+            shown = cleared,
+        ) {
+            Box(
+                Modifier
+                    .standingAt { frame.body }
+                    .liquidGlass(glass.backdrop, receding, shape, lift = still, adapts = false, finger = state.finger, restSide = side),
+            )
+            // The static material draws surfaces apart, without a neck between them.
+            if (isLiquid) {
+                Box(
+                    Modifier
+                        .standingAt { if (player.pose.isCarried) Rect.Zero else frame.disc }
+                        .liquidGlass(glass.backdrop, receding, shape, lift = still, adapts = false, restSide = side),
+                )
+            }
+        }
+        ControlGlass(state, frame, glass, shape)
+    }
+}
+
+/** Draws the control's own glass, lit by its press: on the body's corner it no longer bends the page, and blurs as it goes. */
+@Composable
+private fun ControlGlass(state: QuvenGlassMorphState, frame: MorphFrame, glass: PanelGlass, shape: Shape) {
+    val player = state.player
+    val material = remember(glass.style) { glass.style.forButtons().copy(pressExpansion = 0.dp) }
+    val still = remember { GlassLiftSource { 0f } }
+    val bent = remember(player) { { whole: QuvenGlassStyle -> whole.bending(player.pose.bend) } }
+    Box(Modifier.drawWithContent { if (player.pose.isCarried) frame.clipToBody(this, Offset.Zero) { drawContent() } else drawContent() }) {
+        Box(
+            Modifier
+                .standingAt { frame.disc }
+                .graphicsLayer {
+                    val pose = player.pose
+                    alpha = pose.disc
+                    if (pose.isCarried) renderEffect = contentBlur((1f - pose.disc) * DiscBlur.toPx())
+                }
+                .liquidGlass(glass.backdrop, material, shape, lift = still, adapts = false, finger = state.press, shown = bent),
+        )
+    }
 }
 
 // The control's own face, blurring away as its glass sets off.
@@ -303,6 +352,12 @@ private fun GraphicsLayerScope.posedContent(pose: MorphPose, frame: MorphFrame) 
     translationY = moved.y
     renderEffect = contentBlur((1f - pose.content) * ContentBlur.toPx())
 }
+
+/** The blur of the control's own glass as it goes from the body's corner. */
+private val DiscBlur = 10.dp
+
+/** The distance below which the body and the control's own glass join. */
+private val DiscJoin = 56.dp
 
 /** The blur of the control's face as it goes. */
 private val FaceBlur = 6.dp

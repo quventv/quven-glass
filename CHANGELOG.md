@@ -2,6 +2,38 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.23] - 2027-01-01
+
+### Added
+- `QuvenGlassBarMinimizer.leaning`, for the new `leaning` of `QuvenGlassMinimizingBar`: the bar draws in by up to 4% with the content that scrolls, before it folds.
+
+### Changed
+- The lens of a slider, a switch, a segmented control or a tab bar gives as it moves: longer and thinner when it sets off, shorter and taller when it stops. That of a tab bar does so under the finger and as it crosses to a tapped tab alike, its platter for half a second after. They kept one size.
+- The platter under the lens of a tab bar, and the pill under that of segments, fade evenly as the lens rises and come back as it settles, and the edge of the lens comes in with its lift. In a tab bar each was there or gone at once.
+- The lens of a tab bar stands before it grows taller than the bar, and is taller all along its way. It was no taller until it neared its tab.
+- The lens of a tab bar settles as soon as the finger that drew it lifts. It stayed up until its tab had come to rest.
+- The lens of a switch that is tapped rises from the moment the finger lifts, and its thumb is white again 50 ms sooner. It rose from the first frame drawn after it.
+- A popover, a menu and a tab bar are drawn by a lighter program, for the two surfaces they join. The first of them after an installation kept the screen still while the program for four was prepared.
+- A menu opens on one spring, of 0.36 s, whatever its height, and closes on one of 0.55 s. Each side of it had a pace of its own.
+- The glass of a menu that closes clears before it goes: its tone and the bend of its edge first, then its blur, so the page shows sharp through it. A menu that opens does the reverse, and an open submenu clears with its menu. The glass faded as a whole.
+- The button of a menu that opens leaves its own lit glass on the corner of the panel, where it blurs away. The panel took its place at once.
+- The button of a menu that closes comes back before the panel is gone, and passes its place a little away from the menu as it lands. It came back at the end.
+- The rows of a menu start a quarter larger than they are as it opens, and have faded 77 ms after it starts to close. They started a tenth larger and took 130.
+- The glass of a menu that closes and that of its button are joined by a neck until the one has gone into the other. The two were drawn over each other.
+- The pill of a segmented control follows the finger that drags it on a spring, and turns into its lens after it has set off. It kept under the finger, and was a lens at once.
+- The lens of a tab bar keeps the distance it had from the finger that draws it, falls behind as it sets off and runs ahead as it stops, under a finger and by itself alike. Its middle jumped under the finger and stayed there.
+- A lens that grows taller keeps the roundness of its corners. Its ends were half circles at any height.
+- A popover and a confirmation set off sooner, and their words arrive sharp, a destructive one in the colour it has at rest. They were blurred on the way.
+- A glass button grows a moment after it lights, and passes its size by less.
+- A tab bar folds after 64 dp of scrolling, as that of iOS 27 does. It folded after 20.
+- The circle a tab bar folds into lights under the finger as a glass button does. It turned grey, and kept the whole bar grey as it opened.
+- The accessory of a folded bar rises over the tabs as the bar opens. They covered it.
+- The tabs of a folding bar blur and fade where they stand, and the bar's accessory comes down under the glass of its tabs. The tabs shrank, and the accessory came down over them.
+
+### Fixed
+- A sheet that opens, or is drawn below the lowest height it rests at, slides whole on a phone held upright. It grew out of the foot of the screen, its foot in sight from the start.
+- Glass in a layer that is scaled, such as by `graphicsLayer`, shows what lies under it where it lies. It was drawn as if the layer kept its size.
+
 ## [4.1.22] - 2027-01-01
 
 ### Changed

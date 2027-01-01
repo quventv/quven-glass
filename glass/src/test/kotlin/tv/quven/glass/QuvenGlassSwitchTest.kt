@@ -8,9 +8,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -172,11 +172,9 @@ class QuvenGlassSwitchTest {
         render { LaunchedEffect(motion) { motion.followTone() } }
         compose.mainClock.autoAdvance = false
 
-        compose.runOnIdle {
+        compose.change {
             motion.startDrag()
             motion.dragBy(1f)
-            // Nothing else in this composition observes the drag.
-            Snapshot.sendApplyNotifications()
         }
         compose.mainClock.advanceTimeBy(FadingMillis)
 
@@ -211,8 +209,6 @@ class QuvenGlassSwitchTest {
         assertEquals(Lens.width.value, lifted.width, 0.001f)
         assertEquals(Lens.height.value, lifted.height, 0.001f)
         assertEquals((Thumb.width.value + Lens.width.value) / 2f, half.width, 0.001f)
-        assertEquals(1f, thumb.thumbOpacity(0f), 0f)
-        assertEquals(0f, thumb.thumbOpacity(GlassLensThumb.ThumbGone), 0f)
         assertEquals(GlassLensThumb.LensFrost, thumb.material(GlassLensThumb.FrostClearStart).thinFrost.sharp)
         assertEquals(0.dp, thumb.material(1f).thinFrost.sharp)
     }

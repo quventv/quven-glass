@@ -327,11 +327,12 @@ private val QuvenGlassButtonSize.padding: PaddingValues
 private val NoPadding = PaddingValues(0.dp)
 
 /**
- * The springs a glass button grows on under the finger, passing its size a little, and shrinks back on once it lifts, passing below its size and back.
+ * The springs a glass button grows on under the finger, a moment after its light, passing its size a little, and shrinks back on once it lifts,
+ * passing below its size and back.
  */
 internal val ButtonSprings = PressSprings(
-    rise = spring<Float>(dampingRatio = 0.6f, stiffness = 685f).after(TouchAnswerMillis),
-    fall = spring<Float>(dampingRatio = 0.375f, stiffness = 250f).after(TouchAnswerMillis),
+    rise = spring<Float>(dampingRatio = 0.7f, stiffness = 685f).after(33),
+    fall = spring<Float>(dampingRatio = 0.375f, stiffness = 250f),
 )
 
 /** The rise of a glass button's light under the finger. */

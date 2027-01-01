@@ -50,7 +50,7 @@ public fun Modifier.quvenGlassInk(): Modifier = this then InkElement(GlassInk.Co
 public fun Modifier.quvenGlassLabel(): Modifier = this then InkElement(GlassInk.Label)
 
 /**
- * Keeps the ink inside this node plain while [isApart] says the node is drawn into a layer of its own, faded or blurred, where ink
+ * Keeps the ink inside this node to itself while [isApart] says the node is drawn into a layer of its own, faded or blurred, where ink
  * would meet an empty layer and not the glass.
  *
  * @param isApart Reads whether the node is drawn apart from the glass under it.
@@ -107,6 +107,8 @@ private enum class GlassInk {
             drawInked(picture, room, Dimmed)
             drawInked(picture, room, Added)
         }
+
+        override fun DrawScope.laidApart(picture: GraphicsLayer, room: Rect) = drawInked(picture, room, Lightened)
     },
 
     /** The white of a tab bar's entries. */
@@ -115,6 +117,8 @@ private enum class GlassInk {
             drawInked(picture, room, LabelDimmed)
             drawInked(picture, room, LabelAdded)
         }
+
+        override fun DrawScope.laidApart(picture: GraphicsLayer, room: Rect) = lay(picture, room)
     }, ;
 
     /**
@@ -124,6 +128,14 @@ private enum class GlassInk {
      * @param room The bounds the picture fills.
      */
     abstract fun DrawScope.laid(picture: GraphicsLayer, room: Rect)
+
+    /**
+     * Lays the ink where the glass is not under it but under the layer the ink is drawn into.
+     *
+     * @param picture The picture of the ink.
+     * @param room The bounds the picture fills.
+     */
+    abstract fun DrawScope.laidApart(picture: GraphicsLayer, room: Rect)
 }
 
 private data class InkElement(val ink: GlassInk) : ModifierNodeElement<InkNode>() {
@@ -140,7 +152,7 @@ private class InkNode(var ink: GlassInk) : DelegatingNode(), TraversableNode {
     override val traverseKey: Any get() = InkNode
 
     init {
-        delegate(CacheDrawModifierNode { drawnOnce({ !isApart() }) { picture, room -> ink.run { laid(picture, room) } } })
+        delegate(CacheDrawModifierNode { drawnOnce({ true }) { picture, room -> ink.run { if (isApart()) laidApart(picture, room) else laid(picture, room) } } })
     }
 
     private fun isApart(): Boolean {
@@ -231,6 +243,12 @@ private val Raised = floatArrayOf(-BlueLuminance, -BlueLuminance, -BlueLuminance
 private val Dimmed = keeping(GroundKept)
 
 private val Added = Paint().apply { blendMode = BlendMode.Plus }
+
+// Adds the light a panel's glass has under it on most pages.
+private val Lightened = Paint().apply {
+    val light = 0.2f * FullLight
+    colorFilter = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(1f, 0f, 0f, 0f, light, 0f, 1f, 0f, 0f, light, 0f, 0f, 1f, 0f, light, 0f, 0f, 0f, 1f, 0f)))
+}
 
 // An entry's white, and its share of the ground.
 private const val LabelWhite = 0.935f

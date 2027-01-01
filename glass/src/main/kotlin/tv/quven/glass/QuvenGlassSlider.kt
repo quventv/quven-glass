@@ -144,7 +144,7 @@ internal fun GlassSlider(
     ) {
         LensTrack(
             thumb = GlassLensThumb.Slider,
-            lift = { motion.lens.value },
+            lens = motion.lens,
             centre = { size -> Offset(sliderThumbCentre(size.width.toFloat(), scale.shareOf(value), rtl), size.height / 2f) },
             liquid = liquid,
         ) { drawSliderTrack(sliderThumbCentre(size.width, scale.shareOf(value), rtl), activeColor, inactiveColor, rtl) }

@@ -127,6 +127,7 @@ private fun BoxScope.MinimizingBarStage(tuning: SampleTuning) {
             QuvenGlassMinimizingBar(
                 minimized = minimizer.minimized,
                 onExpand = minimizer::expand,
+                leaning = minimizer::leaning,
                 tabsWidth = bar.tabsWidth,
                 height = PhoneBarHeight,
                 heldCentre = bar.glyphCentre(held),

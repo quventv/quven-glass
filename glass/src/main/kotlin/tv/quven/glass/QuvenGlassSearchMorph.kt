@@ -2,6 +2,7 @@ package tv.quven.glass
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -114,7 +115,7 @@ public fun QuvenGlassSearchMorph(
         BarAccessory(style, backdrop, reduceMotion, endReserve = height - BarSinkInset * 2 + AccessoryInlineGap, content = accessory),
         height,
         // Only while the bar minimizes; a search keeps it above the bar.
-        minimized = { motion.shrink.value },
+        place = motion.shrink::accessory,
         modifier,
     ) {
         QuvenGlassContainer(style = bar, spacing = JoinSpacing, backdrop = backdrop) {
@@ -170,7 +171,7 @@ private class SearchBarMotion(searching: Boolean, shrinking: Boolean) {
     val progress = Animatable(if (searching) 1f else 0f)
 
     /** Gets how far the bar has minimized. */
-    val shrink = Animatable(if (shrinking) 1f else 0f)
+    val shrink = BarFold(shrinking)
 
     private var searching by mutableStateOf(searching)
     private var shrinking by mutableStateOf(shrinking)
@@ -184,11 +185,11 @@ private class SearchBarMotion(searching: Boolean, shrinking: Boolean) {
     val isSearch: Boolean by derivedStateOf { this.searching || progress.value > 0f }
 
     /** Gets a value indicating whether the bar is its tabs and Search beside them, still. */
-    val isAtRest: Boolean by derivedStateOf { !isSearch && shrink.value == 0f && !this.shrinking }
+    val isAtRest: Boolean by derivedStateOf { !isSearch && shrink.tabs == 0f && !this.shrinking }
 
     /** Gets how far the tabs have folded. */
     val folded: Float
-        get() = if (foldedAtStart) 1f else max(progress.value, shrink.value)
+        get() = if (foldedAtStart) 1f else max(progress.value, shrink.tabs)
 
     /**
      * Turns the bar to what it is asked to be.
@@ -197,7 +198,7 @@ private class SearchBarMotion(searching: Boolean, shrinking: Boolean) {
      * @param shrinking Whether it is minimized.
      */
     fun turn(searching: Boolean, shrinking: Boolean) {
-        if (searching != this.searching) foldedAtStart = searching && shrink.value > FoldedShare
+        if (searching != this.searching) foldedAtStart = searching && shrink.tabs > FoldedShare
         this.searching = searching
         this.shrinking = shrinking
     }
@@ -210,7 +211,7 @@ private class SearchBarMotion(searching: Boolean, shrinking: Boolean) {
      */
     fun frame(sizes: SearchMorphSizes): SearchMorphFrame =
         if (isSearch) searchMorphFrame(progress.value, opening = searching, sizes, foldedAtStart)
-        else minimizedBarFrame(shrink.value, minimizing = shrinking, sizes)
+        else minimizedBarFrame(shrink.tabs, sizes)
 }
 
 @Composable
@@ -220,7 +221,7 @@ private fun rememberSearchBarMotion(searching: Boolean, shrinking: Boolean, redu
     motion.turn(searching, shrinking)
     LaunchedEffect(searching, reduceMotion) { motion.progress.animateTo(if (searching) 1f else 0f, spec) }
     LaunchedEffect(shrinking, reduceMotion) {
-        if (searching) motion.shrink.snapTo(0f) else motion.shrink.animateTo(if (shrinking) 1f else 0f, spec)
+        if (searching) motion.shrink.open() else motion.shrink.turn(shrinking, reduceMotion)
     }
     return motion
 }
@@ -260,7 +261,7 @@ internal class SearchMorphFrame(val fold: TabsFold, val field: Rect, val fieldAl
  */
 internal fun searchMorphFrame(progress: Float, opening: Boolean, sizes: SearchMorphSizes, fromFold: Boolean = false): SearchMorphFrame {
     if (fromFold && opening) {
-        val folded = minimizedBarFrame(1f, minimizing = true, sizes)
+        val folded = minimizedBarFrame(1f, sizes)
         val stretched = searchMorphFrame(progress, opening = true, sizes)
         return SearchMorphFrame(folded.fold, lerp(folded.field, stretched.field, progress), stretched.fieldAlpha)
     }
@@ -294,14 +295,13 @@ internal fun searchMorphFrame(progress: Float, opening: Boolean, sizes: SearchMo
  * Search beside its tabs: the tabs fold into a circle at the start as a minimizing bar's do, and the Search circle sinks
  * where it stands, as far into the bar.
  *
- * @param progress How far the bar has minimized, from 0 to 1, past either while its spring overshoots.
- * @param minimizing Whether the bar is minimizing, rather than growing back.
+ * @param progress How far the tabs have closed, from 0 to 1.
  * @param sizes The sizes the morph is laid out from.
  * @return The frame.
  */
-internal fun minimizedBarFrame(progress: Float, minimizing: Boolean, sizes: SearchMorphSizes): SearchMorphFrame {
+internal fun minimizedBarFrame(progress: Float, sizes: SearchMorphSizes): SearchMorphFrame {
     val width = sizes.tabsWidth + sizes.gap + sizes.height
-    val fold = minimizingBarFold(progress, minimizing, sizes.tabsWidth, sizes.height, sizes.inset)
+    val fold = minimizingBarFold(progress, sizes.tabsWidth, sizes.height, sizes.inset)
     val sunk = fold.tabs.top
     return SearchMorphFrame(fold, Rect(width - sunk - fold.tabs.height, sunk, width - sunk, fold.tabs.bottom), fieldAlpha = 0f)
 }
@@ -344,6 +344,7 @@ private val NearGap = 4.dp
 private val JoinSpacing = 6.dp
 private val GlyphRoom = 24.dp
 private val GlyphGap = 6.dp
+private val BarMorphSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 380f)
 private const val FaceHideEnd = 0.45f
 private const val FaceShowStart = 0.1f
 private const val FaceShowEnd = 0.8f

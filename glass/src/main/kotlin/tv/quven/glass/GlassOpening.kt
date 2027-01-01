@@ -20,14 +20,20 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlinx.coroutines.flow.first
 
 /**
@@ -278,13 +284,24 @@ private fun OpenSubmenu(
     val form = look.metrics.submenuForm
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
-    val expanded = slot.expanded && parent.expanded
+    val isCarried = form.staysWithMenu && !look.reduceMotion
+    val expanded = slot.expanded && (parent.expanded || isCarried)
+    val isLeaving = isCarried && !parent.expanded
+    val isLiquid = ground != null && QuvenGlass.isLiquidSupported
+    // Its glass clears with the menu's.
+    val clearing = remember(parent) { { whole: QuvenGlassStyle -> parent.morph.player.pose.clear(whole) } }
+    LaunchedEffect(submenu, parent.expanded) {
+        if (parent.expanded || !isCarried) return@LaunchedEffect
+        snapshotFlow { parent.morph.isShown }.first { !it }
+        slot.close()
+        submenu.morph.progress.snapTo(0f)
+    }
     LaunchedEffect(submenu) {
         snapshotFlow { slot.expanded || submenu.morph.isShown }.first { !it }
         slot.release(submenu)
     }
     SideEffect { submenu.morph.retreat = { form.ownRetreat } }
-    if (expanded) BackHandler(onBack = slot::close)
+    if (slot.expanded && parent.expanded) BackHandler(onBack = slot::close)
     // The row's bounds when it was pressed.
     val row = remember(submenu) { (submenu.morph.anchorInWindow ?: Rect.Zero).translate(-stage.origin) }
     ArrivingPanel(
@@ -293,13 +310,22 @@ private fun OpenSubmenu(
         origin = remember(form, row, density) { form.origin(row, density) },
         anchor = row,
         placement = remember(form, look.metrics, stage.room.bottom, direction, parent) { form.placement(parent.morph, SubmenuRoom(look.metrics, stage.room.bottom, direction)) },
-        modifier = Modifier.fillMaxSize(),
+        modifier = if (isLeaving) {
+            Modifier.fillMaxSize().clearAndSetSemantics {}.graphicsLayer {
+                carriedBy(parent.morph, stage.controlOf(parent.morph), submenu.morph)
+                alpha = parent.morph.player.pose.run { if (isLiquid) edge else opacity }
+            }
+        } else {
+            Modifier.fillMaxSize()
+        },
         glass = look.menuGlass.over(ground),
+        shown = clearing.takeIf { isLeaving },
     ) {
         CompositionLocalProvider(LocalSubmenuSlot provides null) {
             QuvenGlassMenu(
                 Modifier.width(form.widthFor(with(density) { row.width.toDp() })).heightIn(max = with(density) { stage.size.height.toDp() } - MenuEdge * 2)
-                    .lightsUnderFinger(submenu.morph.finger),
+                    .lightsUnderFinger(submenu.morph.finger)
+                    .graphicsLayer { if (isLeaving && isLiquid) alpha = parent.morph.player.pose.opacity },
                 metrics = look.metrics,
                 colors = look.colors,
                 textStyle = look.textStyle,
@@ -311,3 +337,24 @@ private fun OpenSubmenu(
         }
     }
 }
+
+// Draws a submenu with the closing menu it was opened from.
+private fun GraphicsLayerScope.carriedBy(menu: QuvenGlassMorphState, control: Rect, submenu: QuvenGlassMorphState) {
+    val open = menu.openBounds ?: return
+    val bounds = submenu.openBounds ?: return
+    val pose = menu.player.pose
+    val corner = Offset(
+        if (control.center.x - bounds.left <= bounds.right - control.center.x) bounds.left else bounds.right,
+        if (control.center.y - bounds.top <= bounds.bottom - control.center.y) bounds.top else bounds.bottom,
+    )
+    val kept = lerp(corner, control.center, CarriedPull)
+    transformOrigin = TransformOrigin(kept.x / size.width, kept.y / size.height)
+    scaleX = (pose.bodyBetween(control, open, swellPx = 0f).width / open.width).pow(CarriedHaste)
+    scaleY = scaleX
+}
+
+// Where a carried submenu shrinks to, between its corner and the control.
+private const val CarriedPull = 0.6f
+
+// How far ahead of the menu's body it shrinks, as a power.
+private const val CarriedHaste = 1.4f

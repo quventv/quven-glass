@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
@@ -16,6 +17,7 @@ import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.requireView
+import kotlin.math.abs
 
 /**
  * Represents the painter of a node's glass surfaces: Liquid Glass over the backdrop once both are placed, and the static material
@@ -32,6 +34,9 @@ internal class GlassPainter(private val node: DelegatableNode) {
     /** Gets the node's position in the root, or [Offset.Unspecified] before it is placed. */
     var origin: Offset = Offset.Unspecified
         private set
+
+    // How many times larger than in its own coordinates the node stands.
+    private var scale = 1f
 
     /** Gets a value indicating whether the node lies inside the source of the backdrop it was attached to. */
     var isInsideSource: Boolean = false
@@ -58,12 +63,14 @@ internal class GlassPainter(private val node: DelegatableNode) {
      * Records where the node now stands.
      *
      * @param coordinates The node's coordinates.
-     * @return `true` if the node moved; otherwise, `false`.
+     * @return `true` if the node moved or changed its scale; otherwise, `false`.
      */
     fun place(coordinates: LayoutCoordinates): Boolean {
         val position = coordinates.positionInRoot()
-        if (position == origin) return false
+        val stands = coordinates.scaleInRoot()
+        if (position == origin && stands == scale) return false
         origin = position
+        scale = stands
         return true
     }
 
@@ -84,7 +91,11 @@ internal class GlassPainter(private val node: DelegatableNode) {
             return
         }
         val drawer = renderer ?: LiquidGlassRenderer(node.requireGraphicsContext()).also { renderer = it }
-        with(drawer) { drawGlass(surfaces, style, blend, source, origin - sourceOrigin, backdrop.seeThrough, GlassScreen.of(node.requireView().resources.configuration)) }
+        val screen = GlassScreen.of(node.requireView().resources.configuration)
+        fun DrawScope.draw(standing: List<GlassSurface>) =
+            with(drawer) { drawGlass(standing, style, blend, source, origin - sourceOrigin, backdrop.seeThrough, screen) }
+        // The glass is worked out at the size it is seen at.
+        if (scale == 1f) draw(surfaces) else scale(1f / scale, Offset.Zero) { draw(surfaces.map { it.scaledFromOrigin(scale) }) }
     }
 
     /**
@@ -98,6 +109,17 @@ internal class GlassPainter(private val node: DelegatableNode) {
         if (offset.isSpecified) translate(offset.x, offset.y) { with(painted) { drawAgain() } }
     }
 }
+
+// Gets how many times its size a node shows in the root.
+private fun LayoutCoordinates.scaleInRoot(): Float {
+    if (size.width == 0) return 1f
+    val across = localToRoot(Offset(size.width.toFloat(), 0f)) - localToRoot(Offset.Zero)
+    val scale = across.getDistance() / size.width
+    return if (scale.isFinite() && abs(scale - 1f) > ScaleStep) scale else 1f
+}
+
+// The least change of scale worth working the glass out anew.
+private const val ScaleStep = 0.0005f
 
 /**
  * A node that paints glass over a backdrop: it keeps the painter, follows where it stands, and redraws when the backdrop

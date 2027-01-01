@@ -1,6 +1,5 @@
 package tv.quven.glass
 
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -32,8 +31,9 @@ import kotlin.math.roundToInt
  * @property facesSize The size the tabs' faces are laid out at, the resting capsule's.
  * @property facesScale The scale the tabs' faces are drawn at from their start.
  * @property facesAlpha The opacity of the tabs' faces.
+ * @property facesBlur How far out of focus the tabs' faces are, from 0 to 1.
  */
-internal class TabsFold(val tabs: Rect, val facesSize: Size, val facesScale: Float, val facesAlpha: Float)
+internal class TabsFold(val tabs: Rect, val facesSize: Size, val facesScale: Float, val facesAlpha: Float, val facesBlur: Float = 0f)
 
 /**
  * Returns the capsule of tabs [progress] of the way from rest to the circle it folds into, as Apple's tab bar folds it:
@@ -45,14 +45,23 @@ internal class TabsFold(val tabs: Rect, val facesSize: Size, val facesScale: Flo
  * @param inset How far the folded circle sinks into the bar from every side.
  * @param scalesFaces Whether the faces shrink with the capsule rather than keep their size.
  * @param facesAlpha The opacity of the faces.
+ * @param facesBlur How far out of focus the faces are, from 0 to 1.
  * @return The fold.
  */
-internal fun tabsFold(progress: Float, tabsWidth: Float, height: Float, inset: Float, scalesFaces: Boolean, facesAlpha: Float): TabsFold {
+internal fun tabsFold(
+    progress: Float,
+    tabsWidth: Float,
+    height: Float,
+    inset: Float,
+    scalesFaces: Boolean,
+    facesAlpha: Float,
+    facesBlur: Float = 0f,
+): TabsFold {
     val sunk = inset * progress.coerceIn(0f, 1f)
     val tall = height - sunk * 2f
     val end = max(sunk + tall, lerp(tabsWidth, height, progress) - sunk)
     val scale = if (scalesFaces) ((end - sunk) / tabsWidth).coerceIn(0f, 1f) else 1f
-    return TabsFold(Rect(sunk, sunk, end, sunk + tall), Size(tabsWidth, height), scale, facesAlpha)
+    return TabsFold(Rect(sunk, sunk, end, sunk + tall), Size(tabsWidth, height), scale, facesAlpha, facesBlur)
 }
 
 /**
@@ -155,6 +164,7 @@ private fun FoldingFace(
                     scaleX = shown.facesScale
                     scaleY = shown.facesScale
                     transformOrigin = origin
+                    renderEffect = contentBlur(shown.facesBlur * FacesBlur.toPx())
                 },
                 verticalAlignment = Alignment.CenterVertically,
                 content = tabsFace,
@@ -191,7 +201,7 @@ private fun FoldingFace(
  */
 internal fun fixed(width: Float, height: Float): Constraints = Constraints.fixed(width.roundToInt(), height.roundToInt())
 
-internal val BarMorphSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 380f)
 internal val BarSinkInset = 7.dp
+private val FacesBlur = 6.dp
 private val FacesOrigin = TransformOrigin(0f, 0.5f)
 private val FacesOriginRtl = TransformOrigin(1f, 0.5f)

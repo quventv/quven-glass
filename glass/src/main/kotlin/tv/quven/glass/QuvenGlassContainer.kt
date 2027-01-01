@@ -37,6 +37,26 @@ public fun QuvenGlassContainer(
     spacing: Dp = DefaultGlassSpacing,
     backdrop: QuvenGlassBackdrop? = LocalQuvenGlassBackdrop.current,
     content: @Composable BoxScope.() -> Unit,
+): Unit = GlassContainer(modifier, style, spacing, backdrop, shown = null, content)
+
+/**
+ * Lays out [content] as [QuvenGlassContainer] does, in a material that may change at every frame.
+ *
+ * @param modifier Modifier applied to the container.
+ * @param style The material every surface in the container is drawn in.
+ * @param spacing The distance below which two surfaces start to join.
+ * @param backdrop The backdrop the surfaces stand over, or `null` to draw the static material.
+ * @param shown Turns the material into what it shows at this frame, or `null` for the whole of it.
+ * @param content The content, whose surfaces over [backdrop] the container draws.
+ */
+@Composable
+internal fun GlassContainer(
+    modifier: Modifier,
+    style: QuvenGlassStyle,
+    spacing: Dp,
+    backdrop: QuvenGlassBackdrop?,
+    shown: ((QuvenGlassStyle) -> QuvenGlassStyle)?,
+    content: @Composable BoxScope.() -> Unit,
 ) {
     if (backdrop == null || !QuvenGlass.isLiquidSupported) {
         Box(modifier, content = content)
@@ -45,7 +65,7 @@ public fun QuvenGlassContainer(
     val state = remember(backdrop) { GlassContainerState(backdrop) }
     // Surfaces inside join the container's glass unless they name another backdrop.
     CompositionLocalProvider(LocalGlassContainer provides state, LocalQuvenGlassBackdrop provides backdrop) {
-        Box(modifier.then(GlassContainerElement(state, style, spacing)), content = content)
+        Box(modifier.then(GlassContainerElement(state, style, spacing, shown)), content = content)
     }
 }
 
@@ -118,14 +138,15 @@ private data class GlassContainerElement(
     val state: GlassContainerState,
     val style: QuvenGlassStyle,
     val spacing: Dp,
+    val shown: ((QuvenGlassStyle) -> QuvenGlassStyle)?,
 ) : ModifierNodeElement<GlassContainerNode>() {
 
     @RequiresApi(33)
-    override fun create(): GlassContainerNode = GlassContainerNode(state, style, spacing)
+    override fun create(): GlassContainerNode = GlassContainerNode(state, style, spacing, shown)
 
     @RequiresApi(33)
     override fun update(node: GlassContainerNode) {
-        node.update(state, style, spacing)
+        node.update(state, style, spacing, shown)
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -141,12 +162,14 @@ private data class GlassContainerElement(
  * @param state The container's surfaces.
  * @param style The material.
  * @param spacing The distance below which two surfaces start to join.
+ * @param shown Turns the material into what it shows at this frame, or `null` for the whole of it.
  */
 @RequiresApi(33)
 internal class GlassContainerNode(
     private var state: GlassContainerState,
     private var style: QuvenGlassStyle,
     private var spacing: Dp,
+    private var shown: ((QuvenGlassStyle) -> QuvenGlassStyle)?,
 ) : GlassPaintingNode() {
 
     /**
@@ -156,8 +179,9 @@ internal class GlassContainerNode(
      * @param state The container's surfaces.
      * @param style The material.
      * @param spacing The distance below which two surfaces start to join.
+     * @param shown Turns the material into what it shows at this frame, or `null` for the whole of it.
      */
-    fun update(state: GlassContainerState, style: QuvenGlassStyle, spacing: Dp) {
+    fun update(state: GlassContainerState, style: QuvenGlassStyle, spacing: Dp, shown: ((QuvenGlassStyle) -> QuvenGlassStyle)?) {
         if (state !== this.state) {
             if (isAttached) release()
             this.state = state
@@ -165,6 +189,7 @@ internal class GlassContainerNode(
         }
         this.style = style
         this.spacing = spacing
+        this.shown = shown
         invalidateDraw()
     }
 
@@ -195,7 +220,7 @@ internal class GlassContainerNode(
 
     override fun ContentDrawScope.draw() {
         coordinates?.takeIf { it.isAttached }?.let { placed ->
-            with(painter) { paint(state.surfacesIn(placed), state.backdrop, style, spacing.toPx()) }
+            with(painter) { paint(state.surfacesIn(placed), state.backdrop, shown?.invoke(style) ?: style, spacing.toPx()) }
         }
         drawContent()
     }

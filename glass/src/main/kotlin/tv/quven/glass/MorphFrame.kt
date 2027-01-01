@@ -43,6 +43,10 @@ internal class MorphFrame {
     var radius: Float by mutableFloatStateOf(0f)
         private set
 
+    /** Gets the control's own glass at this frame, empty while it is all in the body. */
+    var disc: Rect by mutableStateOf(Rect.Zero)
+        private set
+
     /** Gets where the panel stands open, which it is laid out at. */
     var open: Rect by mutableStateOf(Rect.Zero)
         private set
@@ -60,8 +64,10 @@ internal class MorphFrame {
      * @param radius The radius of its corners, in pixels.
      * @param open Where the panel stands open.
      * @param recession How the panel recedes under a submenu.
+     * @param disc The control's own glass beside the body, empty for none.
      */
-    fun update(body: Rect, radius: Float, open: Rect, recession: Recession) {
+    fun update(body: Rect, radius: Float, open: Rect, recession: Recession, disc: Rect = Rect.Zero) {
+        this.disc = disc
         this.body = recession.of(body)
         this.radius = (radius * recession.scale).coerceIn(0f, this.body.minDimension.coerceAtLeast(0f) / 2f)
         this.open = open
@@ -69,14 +75,15 @@ internal class MorphFrame {
     }
 
     /**
-     * Runs [block], which draws the panel laid out where it stands open, clipped to the glass as it grows.
+     * Runs [block], clipped to the glass as it grows.
      *
-     * @param scope The panel's drawing scope.
-     * @param block Draws the panel.
+     * @param scope The drawing scope of what is clipped.
+     * @param origin Where that scope's origin stands.
+     * @param block Draws what is clipped.
      */
-    fun clipToBody(scope: ContentDrawScope, block: () -> Unit) {
+    fun clipToBody(scope: ContentDrawScope, origin: Offset, block: () -> Unit) {
         clip.rewind()
-        clip.addOutline(Outline.Rounded(RoundRect(body.translate(-open.topLeft), CornerRadius(radius))))
+        clip.addOutline(Outline.Rounded(RoundRect(body.translate(-origin), CornerRadius(radius))))
         with(scope) { clipPath(clip) { block() } }
     }
 }
@@ -193,7 +200,7 @@ internal fun QuvenGlassMorphState.open(size: IntSize, anchor: Rect, placement: Q
 }
 
 /**
- * Returns the blur of a panel's content as it comes into focus, which needs Android 12.
+ * Returns the blur of content as it comes into focus or leaves it, which needs Android 12.
  *
  * @param radius The radius, in pixels.
  * @return The blur, or `null` for none.

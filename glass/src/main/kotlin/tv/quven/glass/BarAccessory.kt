@@ -36,11 +36,12 @@ internal class BarAccessory(
 )
 
 /**
- * Stands a bar in its room with its accessory above it, which comes down into the bar's line as far as the bar has minimized.
+ * Stands a bar in its room with its accessory above it, which comes down into the bar's line as the bar minimizes, under what the bar draws,
+ * and rises again over it.
  *
  * @param accessory What stands above the bar.
  * @param height The bar's height.
- * @param minimized Reads how far the bar has minimized, from 0 to 1, past either while its spring overshoots.
+ * @param place Reads where the accessory stands.
  * @param modifier Modifier applied to the whole.
  * @param startIn Returns where a bar starts in a room wider than it, given both widths; `null` for a whole no wider than its bar.
  * @param bar Draws the bar, at its own size.
@@ -49,7 +50,7 @@ internal class BarAccessory(
 internal fun BarWithAccessory(
     accessory: BarAccessory,
     height: Dp,
-    minimized: () -> Float,
+    place: () -> AccessoryPlace,
     modifier: Modifier = Modifier,
     startIn: ((room: Float, bar: Float) -> Float)? = null,
     bar: @Composable () -> Unit,
@@ -72,14 +73,14 @@ internal fun BarWithAccessory(
         val gaps = AccessoryGaps(AccessoryGap.toPx(), AccessoryInlineGap.toPx())
         val above = if (measurables.size > 1) height.toPx() - inset * 2f + gaps.above else 0f
         val strip = measurables.getOrNull(1)?.let { child ->
-            val rect = accessoryRect(minimized(), stood.width.toFloat(), height.toPx(), inset, gaps, accessory.endReserve.toPx())
+            val rect = accessoryRect(place(), stood.width.toFloat(), height.toPx(), inset, gaps, accessory.endReserve.toPx())
             child.measure(fixed(rect.width, rect.height)) to rect
         }
         val width = if (startIn != null && constraints.hasBoundedWidth) max(constraints.maxWidth, stood.width) else stood.width
         val start = startIn?.invoke(width.toFloat(), stood.width.toFloat())?.roundToInt() ?: 0
         layout(constraints.constrainWidth(width), constraints.constrainHeight((above + stood.height).roundToInt())) {
+            strip?.let { (placeable, rect) -> placeable.placeRelative(start + rect.left.roundToInt(), rect.top.roundToInt(), zIndex = if (place().isOver) 1f else 0f) }
             stood.placeRelative(start, above.roundToInt())
-            strip?.let { (placeable, rect) -> placeable.placeRelative(start + rect.left.roundToInt(), rect.top.roundToInt()) }
         }
     }
 }
@@ -93,12 +94,10 @@ internal fun BarWithAccessory(
 internal class AccessoryGaps(val above: Float, val inline: Float)
 
 /**
- * Returns the accessory's capsule [progress] of the way from above the resting bar to beside the minimized circle, as
- * Apple's tab bar moves its bottom accessory: as tall as the minimized circle throughout, its start drawing in to the
- * circle before it falls into the bar's line, so that growing back it rises before it widens. The top of the accessory
- * standing above the bar is 0.
+ * Returns the accessory's capsule on its way from above the resting bar to beside the minimized circle, as tall as the circle throughout.
+ * The top of the accessory standing above the bar is 0.
  *
- * @param progress How far the bar has minimized, from 0 to 1, past either while its spring overshoots.
+ * @param place Where the accessory stands.
  * @param tabsWidth The width of the resting bar.
  * @param height The bar's height.
  * @param inset How far the minimized circle sinks into the bar from every side.
@@ -107,18 +106,13 @@ internal class AccessoryGaps(val above: Float, val inline: Float)
  * the room beside it; none for a bar of tabs alone.
  * @return The accessory's capsule.
  */
-internal fun accessoryRect(progress: Float, tabsWidth: Float, height: Float, inset: Float, gaps: AccessoryGaps, endReserve: Float = 0f): Rect {
+internal fun accessoryRect(place: AccessoryPlace, tabsWidth: Float, height: Float, inset: Float, gaps: AccessoryGaps, endReserve: Float = 0f): Rect {
     val tall = height - inset * 2f
-    val down = smoothstep(AccessoryDropStart, 1f, progress)
-    val along = smoothstep(AccessoryShiftStart, AccessoryShiftEnd, progress)
-    val top = lerp(0f, tall + gaps.above + inset, down)
-    val start = lerp(0f, inset + tall + gaps.inline, along)
-    val end = lerp(tabsWidth, tabsWidth - inset - endReserve, along)
+    val top = lerp(0f, tall + gaps.above + inset, place.down)
+    val start = lerp(0f, inset + tall + gaps.inline, place.along)
+    val end = lerp(tabsWidth, tabsWidth - inset - endReserve, place.along)
     return Rect(start, top, end, top + tall)
 }
 
 internal val AccessoryGap = 8.dp
 internal val AccessoryInlineGap = 14.dp
-private const val AccessoryDropStart = 0.55f
-private const val AccessoryShiftStart = 0.1f
-private const val AccessoryShiftEnd = 0.7f

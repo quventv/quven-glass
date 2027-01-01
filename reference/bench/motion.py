@@ -8,6 +8,9 @@ bench keeps and the Android bench performs. The frames tool is tools/frames.swif
 A motion is timed from that path. The bench shows each touch in its film, but draws it up to 60 ms late where the application is busy, so the
 film is laid on the path by the middle one of its touches' delays; a film without a path is timed from what it shows.
 
+Some devices write a film by the colour matrix of BT.709 and do not say so, and its colours are read a shade off: an empty file named bt709
+beside such a film has them put right.
+
 A frame's share is that of fidelity.py: the control's own pixels near in colour on both devices, half a point of reach. Every frame
 Apple's device shows from the finger's touch until both controls stand still is compared with those the other shows within a sixtieth of a
 second of it. Two films of one Apple device, scored against each other, tell how near the same motion comes to itself.
@@ -48,6 +51,8 @@ LEEWAY = 2
 LONGEST = 1.4
 LONGEST_HOLD = 1.3
 WORKERS = 8
+# What turns a colour read by the matrix of BT.601 into the one written by that of BT.709.
+PUT_RIGHT = np.array([[1.0864, -0.07235, -0.01405], [0.09655, 0.84505, 0.0584], [-0.01411, -0.02769, 1.0418]], np.float32)
 PICTURE = pathlib.Path(__file__).parent / 'build' / 'backdrop_hard.png'
 
 
@@ -129,6 +134,8 @@ def cut(tool, film, folder, canvas, motions):
     if done.returncode:
         raise Unread((done.stdout.strip() or done.stderr.strip()).splitlines()[-1][:120])
     shown = [float(time) for time in done.stdout.splitlines()[0].split()[1:]]
+    if (film.parent / 'bt709').exists():
+        (folder / 'bt709').touch()
     path = film.parent / 'touches.txt'
     if path.exists():
         for index, motion in enumerate(motions):
@@ -165,7 +172,10 @@ def frames_of(folder, index, motion, canvas):
     until = again[0] if len(again) else len(lines)
     times = lines[:until, 0] - zero
     until = np.searchsorted(times, LONGEST + 2 * FRAME, 'right')
-    return times[:until], frames[:until]
+    times, frames = times[:until], frames[:until]
+    if (folder / 'bt709').exists():
+        frames = np.stack([np.clip(np.asarray(frame, np.float32) @ PUT_RIGHT.T + 0.5, 0, 255).astype(np.uint8) for frame in frames])
+    return times, frames
 
 
 def light(frame):

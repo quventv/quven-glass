@@ -31,6 +31,15 @@ internal data class GlassPill(val rect: Rect, val radius: Float, val alpha: Floa
      * @return The moved pill.
      */
     fun translate(offset: Offset): GlassPill = copy(rect = rect.translate(offset))
+
+    /**
+     * Returns this pill as it stands once everything about it has grown from the origin.
+     *
+     * @param scale How many times larger it stands.
+     * @return The grown pill.
+     */
+    fun scaledFromOrigin(scale: Float): GlassPill =
+        copy(rect = Rect(rect.topLeft * scale, rect.size * scale), radius = radius * scale)
 }
 
 /**
@@ -57,7 +66,21 @@ internal data class GlassSurface(
     val touch: TouchLight = TouchLight.None,
     val live: Boolean = true,
     val restSide: Float = form.rect.minDimension,
-)
+) {
+
+    /**
+     * Returns this surface as it stands once everything about it has grown from the origin.
+     *
+     * @param scale How many times larger it stands.
+     * @return The grown surface.
+     */
+    fun scaledFromOrigin(scale: Float): GlassSurface = copy(
+        form = form.scaled(scale).translate(form.rect.center * (scale - 1f)),
+        pill = pill?.scaledFromOrigin(scale),
+        touch = touch.scaledFromOrigin(scale),
+        restSide = restSide * scale,
+    )
+}
 
 /**
  * A light gathered under a finger on a glass surface.
@@ -75,6 +98,14 @@ internal data class TouchLight(val at: Offset, val sigma: Float, val shine: Pres
      * @return The moved light.
      */
     fun translate(offset: Offset): TouchLight = copy(at = at + offset)
+
+    /**
+     * Returns this light as it stands once everything about it has grown from the origin.
+     *
+     * @param scale How many times larger it stands.
+     * @return The grown light.
+     */
+    fun scaledFromOrigin(scale: Float): TouchLight = copy(at = at * scale, sigma = sigma * scale)
 
     companion object {
         /** Gets the light of a surface no finger touches. */
@@ -293,10 +324,9 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
          * @param seeThrough Whether the backdrop's own alpha holds.
          * @return The form.
          */
-        fun formFor(surfaces: List<GlassSurface>, style: QuvenGlassStyle, seeThrough: Boolean): LiquidGlassForm = when {
-            surfaces.size > 1 -> LiquidGlassForm.Joined
-            seeThrough || style.zoom != 1f || style.rimGlow > 0f || surfaces.any(GlassSurface::live) -> LiquidGlassForm.Live
-            else -> LiquidGlassForm.Still
+        fun formFor(surfaces: List<GlassSurface>, style: QuvenGlassStyle, seeThrough: Boolean): LiquidGlassForm {
+            val answers = seeThrough || style.zoom != 1f || style.rimGlow > 0f || surfaces.any(GlassSurface::live)
+            return LiquidGlassForm.entries.firstOrNull { it.surfaces >= surfaces.size && (it.live || !answers) } ?: LiquidGlassForm.Joined
         }
     }
 }

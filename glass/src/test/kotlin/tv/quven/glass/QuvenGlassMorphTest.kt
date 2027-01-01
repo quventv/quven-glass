@@ -126,7 +126,7 @@ class QuvenGlassMorphTest {
         settle(open = true)
 
         compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { expanded = false }
+        turn(open = false)
         var elapsed = 0L
         do {
             compose.mainClock.advanceTimeBy(FrameMillis)
@@ -143,11 +143,12 @@ class QuvenGlassMorphTest {
         render()
         settle(open = true)
         compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { expanded = false }
+        turn(open = false)
         compose.mainClock.advanceTimeBy(100L)
         val left = state.player.pose
+        assertTrue("it is on its way at ${left.width}", left.width in 0.1f..0.9f)
 
-        compose.runOnUiThread { expanded = true }
+        turn(open = true)
         compose.mainClock.advanceTimeBy(FrameMillis * 2)
 
         assertEquals(left.width, state.player.pose.width, 0.2f)
@@ -181,6 +182,8 @@ class QuvenGlassMorphTest {
         compose.waitForIdle()
         compose.onNodeWithTag(PanelTag).assertDoesNotExist()
     }
+
+    private fun turn(open: Boolean) = compose.change { expanded = open }
 
     private fun settle(open: Boolean) {
         compose.runOnIdle { expanded = open }

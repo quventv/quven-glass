@@ -10,8 +10,11 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import kotlin.coroutines.coroutineContext
 
@@ -25,13 +28,17 @@ import kotlin.coroutines.coroutineContext
  * @property height How far its height has grown.
  * @property round How round the body is: 1 for a capsule, 0 for the panel's corners.
  * @property swell How much larger than the control the body stands, as a pressed control does.
- * @property lit How brightly the control's press still lights the glass.
- * @property glass How much of the glass shows.
+ * @property glass How much of its blur the panel's glass shows.
+ * @property tone How much of its tone and its bend it shows, which leave before the blur as a panel closes and come after it as one opens.
  * @property face How much of the control's own face shows.
  * @property content How much of the panel's content shows, which is blurred the less the more of it does.
  * @property zoom How much larger than its own size the content stands.
  * @property even How far the body's height leans towards its width, which keeps a body that grows nearly as round as a drop.
  * @property fall How far the edge next to the control hangs off its place, as a share of the panel's height.
+ * @property disc How much of the control's own glass shows apart from the body's: it stays on its corner as the body leaves, and stands
+ * beside it before the body is gone.
+ * @property bend How much the control's own glass bends the page, as it does whole until its body leaves.
+ * @property past How far the control's own glass stands past its place as it lands, away from the panel.
  */
 internal data class MorphPose(
     val x: Float,
@@ -40,14 +47,29 @@ internal data class MorphPose(
     val height: Float,
     val round: Float,
     val swell: Dp = 0.dp,
-    val lit: Float = 0f,
     val glass: Float = 1f,
+    val tone: Float = 1f,
     val face: Float = 0f,
     val content: Float = 0f,
     val zoom: Float = 1f,
     val even: Float = 0f,
     val fall: Float = 0f,
+    val disc: Float = 0f,
+    val bend: Float = 1f,
+    val past: Dp = 0.dp,
 ) {
+
+    /** Gets how much of the glass's edge shows, which goes last. */
+    val edge: Float
+        get() = (glass / EdgeLeaves).coerceAtMost(1f)
+
+    /** Gets a value indicating whether the body takes the control's own glass along, flattened, rather than leaves it standing. */
+    val isCarried: Boolean
+        get() = bend < 1f
+
+    /** Gets how much of the page a panel without liquid glass hides, as one that fades. */
+    val opacity: Float
+        get() = (glass + tone) / 2f
 
     /**
      * Returns this pose moved by [share] of [away], as a body turned back on its way is.
@@ -63,9 +85,11 @@ internal data class MorphPose(
         height = height + away.height * share,
         round = (round + away.round * share).coerceIn(0f, 1f),
         glass = (glass + away.glass * share).coerceIn(0f, 1f),
+        tone = (tone + away.tone * share).coerceIn(0f, 1f),
         face = (face + away.face * share).coerceIn(0f, 1f),
         content = (content + away.content * share).coerceIn(0f, 1f),
         zoom = zoom + away.zoom * share,
+        disc = (disc + away.disc * share).coerceIn(0f, 1f),
     )
 
     /**
@@ -76,7 +100,8 @@ internal data class MorphPose(
      */
     fun since(other: MorphPose): MorphPose = MorphPose(
         x - other.x, y - other.y, width - other.width, height - other.height, round - other.round,
-        glass = glass - other.glass, face = face - other.face, content = content - other.content, zoom = zoom - other.zoom,
+        glass = glass - other.glass, tone = tone - other.tone, face = face - other.face, content = content - other.content, zoom = zoom - other.zoom,
+        disc = disc - other.disc,
     )
 
     /**
@@ -99,9 +124,58 @@ internal data class MorphPose(
         return Rect(middle - Offset(wide / 2f, leant / 2f), Size(wide, leant))
     }
 
+    /**
+     * Returns the bounds of the control's own glass.
+     *
+     * @param control The control's bounds.
+     * @param body The body's bounds.
+     * @param panel The open panel's bounds.
+     * @param density The density they are measured in.
+     * @return The bounds, empty while none of it shows.
+     */
+    fun discBeside(control: Rect, body: Rect, panel: Rect, density: Density): Rect = when {
+        disc == 0f -> Rect.Zero
+        isCarried -> carriedDisc(control, body, panel)
+        else -> standingDisc(control, body, panel, density)
+    }
+
+    // On the corner of the body that lies nearest the control.
+    private fun carriedDisc(control: Rect, body: Rect, panel: Rect): Rect = Rect(
+        Offset(
+            if (panel.center.x < control.center.x) body.right - control.width else body.left,
+            if (panel.center.y < control.center.y) body.bottom - control.height else body.top,
+        ),
+        control.size,
+    )
+
+    // Smaller and drawn towards the body on its way back.
+    private fun standingDisc(control: Rect, body: Rect, panel: Rect, density: Density): Rect = with(density) {
+        val away = if (panel.center.y < control.center.y) past.toPx() else -past.toPx()
+        val size = control.size * lerp(DiscFromScale, 1f, disc)
+        val middle = lerp(control.center, body.center, DiscPull) + Offset(0f, away)
+        Rect(middle - Offset(size.width / 2f, size.height / 2f), size).inflate(swell.toPx() / 2f)
+    }
+
+    /**
+     * Returns a material as this pose shows it.
+     *
+     * @param whole The material.
+     * @return The material, as much of it as shows.
+     */
+    fun clear(whole: QuvenGlassStyle): QuvenGlassStyle = whole.cleared(tone, glass)
+
     companion object {
+        // The share of its blur below which the edge goes.
+        private const val EdgeLeaves = 0.3f
+
+        // The size a control's own glass comes back from.
+        private const val DiscFromScale = 0.8f
+
+        // The share of the way to the body the glass is drawn.
+        private const val DiscPull = 0.28f
+
         /** Gets the pose of a closed control. */
-        val Closed: MorphPose = MorphPose(0f, 0f, 0f, 0f, 1f, face = 1f)
+        val Closed: MorphPose = MorphPose(0f, 0f, 0f, 0f, 1f, glass = 0f, tone = 0f, face = 1f, disc = 1f)
 
         /** Gets the pose of an open panel. */
         val Open: MorphPose = MorphPose(1f, 1f, 1f, 1f, 0f, content = 1f)
@@ -150,70 +224,74 @@ internal class MorphScore(val begins: Int = 0, private val leaves: Int = begins,
             height = lerp(start.height, stop.height, share),
             round = lerp(start.round, stop.round, share),
             swell = androidx.compose.ui.unit.lerp(start.swell, stop.swell, share),
-            lit = lerp(start.lit, stop.lit, share),
             glass = lerp(start.glass, stop.glass, share),
+            tone = lerp(start.tone, stop.tone, share),
             face = lerp(start.face, stop.face, share),
             content = lerp(start.content, stop.content, share),
             zoom = lerp(start.zoom, stop.zoom, share),
             even = lerp(start.even, stop.even, share),
             fall = lerp(start.fall, stop.fall, share),
+            disc = lerp(start.disc, stop.disc, share),
+            bend = lerp(start.bend, stop.bend, share),
+            past = lerp(start.past, stop.past, share),
         )
     }
 
     companion object {
         /** Gets how a menu opens out of its button. */
         val MenuOpening: MorphScore = MorphScore(
-            begins = 42,
-            leaves = 117,
+            begins = 12,
+            leaves = 81,
             poses = arrayOf(
-                0 to MorphPose(0f, 0f, 0f, 0f, 1f, 8.dp, lit = 1f, face = 1f),
-                42 to MorphPose(0f, 0f, 0f, 0f, 1f, 8.dp, lit = 1f, face = 1f),
-                59 to MorphPose(0f, 0f, 0f, 0f, 0.55f, 0.dp, lit = 0.72f, face = 1f),
-                75 to MorphPose(0f, 0f, 0f, 0f, 0.6f, 0.dp, lit = 0.7f, face = 0.9f),
-                100 to MorphPose(0.1f, 0f, -0.01f, 0f, 0.9f, lit = 0.45f, face = 0.35f, fall = 0.055f),
-                117 to MorphPose(0.275f, 0.15f, 0.15f, 0.15f, 1f, lit = 0.3f, glass = 0.8f, face = 0.1f, even = 0.35f, fall = 0.085f),
-                134 to MorphPose(0.395f, 0.26f, 0.26f, 0.26f, 1f, lit = 0.05f, glass = 0.6f, content = 0.02f, zoom = 1.2f, even = 0.3f, fall = 0.11f),
-                150 to MorphPose(0.48f, 0.37f, 0.37f, 0.37f, 1f, glass = 0.65f, content = 0.08f, zoom = 1.18f, even = 0.3f, fall = 0.13f),
-                167 to MorphPose(0.61f, 0.5f, 0.5f, 0.5f, 1f, glass = 0.7f, content = 0.16f, zoom = 1.16f, even = 0.25f, fall = 0.14f),
-                184 to MorphPose(0.715f, 0.63f, 0.63f, 0.63f, 1f, glass = 0.76f, content = 0.28f, zoom = 1.14f, even = 0.2f, fall = 0.145f),
-                200 to MorphPose(0.825f, 0.755f, 0.755f, 0.755f, 1f, glass = 0.85f, content = 0.5f, zoom = 1.12f, even = 0.14f, fall = 0.14f),
-                217 to MorphPose(0.88f, 0.84f, 0.84f, 0.84f, 1f, glass = 0.94f, content = 0.74f, zoom = 1.095f, even = 0.1f, fall = 0.13f),
-                234 to MorphPose(0.94f, 0.91f, 0.91f, 0.91f, 0.97f, content = 0.8f, zoom = 1.07f, even = 0.05f, fall = 0.1f),
-                250 to MorphPose(0.995f, 1.23f, 0.985f, 1.01f, 0.8f, content = 0.83f, zoom = 1.055f),
-                267 to MorphPose(1.01f, 1.18f, 1f, 1.01f, 0.72f, content = 0.86f, zoom = 1.04f),
-                284 to MorphPose(1.02f, 1.12f, 1.01f, 1.01f, 0.65f, content = 0.89f, zoom = 1.025f),
-                300 to MorphPose(1.026f, 1.09f, 1.026f, 1.02f, 0.5f, content = 0.92f, zoom = 1.015f),
-                325 to MorphPose(1.026f, 1.055f, 1.026f, 1.01f, 0.32f, content = 0.95f, zoom = 1.005f),
-                342 to MorphPose(1.026f, 1.03f, 1.026f, 1.01f, 0.22f, content = 0.97f),
-                375 to MorphPose(1.02f, 1f, 1.02f, 1.02f, 0.14f, content = 0.98f),
-                425 to MorphPose(1.01f, 0.99f, 1.01f, 1.01f, 0.04f, content = 0.99f),
-                492 to MorphPose(1f, 0.99f, 1f, 1.01f, 0f, content = 1f),
-                590 to MorphPose.Open,
+                0 to MorphPose(0f, 0f, 0f, 0f, 1f, 8.dp, glass = 0f, tone = 0f, face = 1f, disc = 1f),
+                12 to MorphPose(0f, 0f, 0f, 0f, 1f, 8.dp, glass = 0f, tone = 0f, face = 1f, disc = 1f),
+                25 to MorphPose(0f, 0f, 0f, 0f, 0.55f, 0.dp, glass = 0f, tone = 0f, face = 1f, disc = 0.85f, bend = 0f),
+                39 to MorphPose(0f, 0f, 0f, 0f, 0.6f, 0.dp, glass = 0.1f, tone = 0f, face = 0.93f, disc = 0.85f, bend = 0f),
+                64 to MorphPose(0.1f, 0f, -0.01f, 0f, 0.9f, glass = 0.3f, tone = 0f, face = 0.75f, fall = 0.055f, disc = 0.68f, bend = 0f),
+                81 to MorphPose(0.288f, 0.125f, 0.135f, 0.208f, 1f, glass = 0.45f, tone = 0.02f, face = 0.42f, zoom = 1.25f, even = 0.12f, fall = 0.119f, disc = 0.5f, bend = 0f),
+                98 to MorphPose(0.403f, 0.315f, 0.27f, 0.299f, 1f, glass = 0.53f, tone = 0.15f, face = 0.2f, content = 0.02f, zoom = 1.25f, even = 0.27f, fall = 0.104f, disc = 0.35f, bend = 0f),
+                114 to MorphPose(0.495f, 0.535f, 0.384f, 0.414f, 1f, glass = 0.68f, tone = 0.2f, face = 0.05f, content = 0.05f, zoom = 1.25f, even = 0.3f, fall = 0.104f, disc = 0.2f, bend = 0f),
+                131 to MorphPose(0.602f, 0.672f, 0.513f, 0.502f, 1f, glass = 0.8f, tone = 0.31f, content = 0.1f, zoom = 1.23f, even = 0.37f, fall = 0.089f, disc = 0.08f, bend = 0f),
+                148 to MorphPose(0.708f, 0.799f, 0.636f, 0.648f, 1f, glass = 0.9f, tone = 0.42f, content = 0.18f, zoom = 1.21f, even = 0.25f, fall = 0.104f),
+                164 to MorphPose(0.795f, 0.856f, 0.737f, 0.727f, 1f, glass = 0.97f, tone = 0.58f, content = 0.3f, zoom = 1.2f, even = 0.21f, fall = 0.102f),
+                181 to MorphPose(0.867f, 0.883f, 0.821f, 0.832f, 1f, tone = 0.7f, content = 0.45f, zoom = 1.175f, even = 0.12f, fall = 0.119f),
+                198 to MorphPose(0.925f, 0.871f, 0.889f, 0.88f, 0.97f, tone = 0.87f, content = 0.62f, zoom = 1.15f, even = 0.08f, fall = 0.121f),
+                214 to MorphPose(0.96f, 0.839f, 0.93f, 0.958f, 0.8f, tone = 0.94f, content = 0.75f, zoom = 1.135f, even = 0.04f, fall = 0.129f),
+                231 to MorphPose(1.001f, 0.82f, 0.986f, 1.003f, 0.72f, content = 0.87f, zoom = 1.11f, fall = 0.123f),
+                248 to MorphPose(1.012f, 0.831f, 1.003f, 1.017f, 0.65f, content = 0.93f, zoom = 1.095f, fall = 0.112f),
+                264 to MorphPose(1.025f, 0.869f, 1.024f, 1.029f, 0.5f, content = 0.97f, zoom = 1.075f, fall = 0.085f),
+                289 to MorphPose(1.029f, 0.914f, 1.031f, 1.034f, 0.32f, content = 0.98f, zoom = 1.06f, fall = 0.058f),
+                306 to MorphPose(1.031f, 0.958f, 1.035f, 1.036f, 0.22f, content = 0.99f, zoom = 1.05f, fall = 0.034f),
+                339 to MorphPose(1.026f, 0.991f, 1.029f, 1.031f, 0.14f, content = 0.995f, zoom = 1.025f, fall = 0.011f),
+                389 to MorphPose(1.01f, 0.99f, 1.01f, 1.01f, 0.04f, content = 1f, zoom = 1.003f),
+                456 to MorphPose(1f, 0.99f, 1f, 1.01f, 0f, content = 1f),
+                578 to MorphPose.Open,
             ),
         )
 
         /** Gets how a menu closes back into its button. */
         val MenuClosing: MorphScore = MorphScore(
-            begins = 40,
-            leaves = 72,
+            leaves = 60,
             poses = arrayOf(
                 0 to MorphPose.Open,
-                40 to MorphPose.Open,
-                56 to MorphPose(0.943f, 1.32f, 0.933f, 0.99f, 0.3f, glass = 0.9f, content = 0.6f),
-                72 to MorphPose(0.876f, 1.467f, 0.845f, 0.956f, 0.45f, glass = 0.8f, content = 0.34f, zoom = 0.99f),
-                112 to MorphPose(0.737f, 1.44f, 0.686f, 0.867f, 0.55f, glass = 0.6f, content = 0.1f, zoom = 0.97f),
-                142 to MorphPose(0.5f, 1.31f, 0.438f, 0.8f, 0.7f, glass = 0.5f, content = 0f, zoom = 0.95f),
-                158 to MorphPose(0.37f, 1.13f, 0.258f, 0.711f, 0.9f, glass = 0.4f, zoom = 0.95f),
-                178 to MorphPose(0.134f, 0.945f, -0.02f, 0.611f, 1f, glass = 0.45f, zoom = 0.95f),
-                192 to MorphPose(0.113f, 0.033f, -0.062f, -0.167f, 1f, glass = 0.85f, face = 0.05f),
-                200 to MorphPose(0.098f, -0.01f, -0.046f, -0.12f, 1f, face = 0.12f),
-                212 to MorphPose(0.082f, -0.04f, -0.041f, -0.09f, 1f, face = 0.2f),
-                240 to MorphPose(0.052f, -0.09f, -0.031f, -0.044f, 1f, face = 0.46f),
-                273 to MorphPose(0.026f, -0.09f, -0.015f, -0.02f, 1f, face = 0.7f),
-                307 to MorphPose(0.01f, -0.09f, -0.01f, 0f, 1f, face = 0.85f),
-                340 to MorphPose(0.005f, -0.067f, -0.005f, 0f, 1f, face = 0.96f),
-                390 to MorphPose(0f, -0.033f, 0f, 0.01f, 1f, face = 1f),
-                460 to MorphPose.Closed,
+                26 to MorphPose(0.992f, 0.92f, 0.988f, 0.983f, 0.15f, tone = 0.93f, content = 0.82f, zoom = 1.035f, even = 0.01f, fall = 0.05f),
+                43 to MorphPose(0.945f, 0.861f, 0.931f, 0.927f, 0.3f, glass = 0.8f, tone = 0.82f, content = 0.35f, zoom = 1.12f, even = 0.05f, fall = 0.125f),
+                60 to MorphPose(0.875f, 0.809f, 0.846f, 0.847f, 0.45f, glass = 0.66f, tone = 0.55f, content = 0.1f, zoom = 1.16f, even = 0.11f, fall = 0.166f),
+                77 to MorphPose(0.806f, 0.779f, 0.77f, 0.78f, 0.5f, glass = 0.6f, tone = 0.45f, zoom = 1.2f, even = 0.15f, fall = 0.176f),
+                93 to MorphPose(0.733f, 0.758f, 0.684f, 0.71f, 0.55f, glass = 0.6f, tone = 0.38f, zoom = 1.22f, even = 0.21f, fall = 0.153f),
+                111 to MorphPose(0.64f, 0.742f, 0.577f, 0.599f, 0.6f, glass = 0.6f, tone = 0.29f, zoom = 1.22f, even = 0.28f, fall = 0.113f),
+                136 to MorphPose(0.518f, 0.705f, 0.434f, 0.455f, 0.72f, glass = 0.6f, tone = 0.14f, even = 0.35f, fall = 0.048f, disc = 0.1f),
+                153 to MorphPose(0.43f, 0.62f, 0.33f, 0.331f, 0.8f, glass = 0.6f, tone = 0.1f, even = 0.38f, fall = 0.018f, disc = 0.25f),
+                170 to MorphPose(0.355f, 0.44f, 0.245f, 0.215f, 0.9f, glass = 0.5f, tone = 0.05f, face = 0.05f, even = 0.4f, fall = 0.02f, disc = 0.42f),
+                186 to MorphPose(0.3f, 0.25f, 0.17f, 0.125f, 1f, glass = 0.43f, tone = 0.02f, face = 0.15f, even = 0.4f, fall = 0.05f, disc = 0.58f, past = 1.dp),
+                203 to MorphPose(0.24f, 0.08f, 0.1f, 0.08f, 1f, glass = 0.31f, tone = 0f, face = 0.3f, even = 0.4f, fall = 0.06f, disc = 0.7f, past = 2.5.dp),
+                220 to MorphPose(0.18f, 0.03f, 0.05f, 0.03f, 1f, glass = 0.17f, tone = 0f, face = 0.5f, even = 0.4f, fall = 0.03f, disc = 0.78f, past = 3.7.dp),
+                236 to MorphPose(0.11f, 0f, 0.01f, 0f, 1f, glass = 0.05f, tone = 0f, face = 0.68f, disc = 0.83f, past = 4.5.dp),
+                253 to MorphPose(0.06f, 0f, 0f, 0f, 1f, glass = 0f, tone = 0f, face = 0.85f, disc = 0.87f, past = 4.75.dp),
+                270 to MorphPose(0.023f, 0f, 0f, 0f, 1f, glass = 0f, tone = 0f, face = 0.95f, disc = 0.91f, past = 4.75.dp),
+                300 to MorphPose(0.013f, 0f, 0f, 0f, 1f, glass = 0f, tone = 0f, face = 1f, disc = 0.97f, past = 4.dp),
+                340 to MorphPose(0.005f, 0f, 0f, 0f, 1f, glass = 0f, tone = 0f, face = 1f, disc = 1f, past = 2.5.dp),
+                400 to MorphPose.Closed,
             ),
         )
     }

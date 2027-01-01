@@ -128,7 +128,7 @@ internal fun GlassSwitch(
     ) {
         LensTrack(
             thumb = GlassLensThumb.Switch,
-            lift = { motion.lens.value },
+            lens = motion.lens,
             centre = { size ->
                 val along = (SwitchInset + GlassLensThumb.Switch.thumb.width / 2).toPx() + travel * motion.position
                 Offset(if (rtl) size.width - along else along, size.height / 2f)
@@ -233,9 +233,9 @@ internal class SwitchThumbMotion(checked: Boolean) {
 
     private companion object {
         const val Halfway = 0.5f
-        val SlideSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f).after(28)
+        val SlideSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f)
         // The track turns its colour a little behind its thumb.
-        val ToneSpring = spring<Float>(dampingRatio = 1f, stiffness = 300f).after(28)
+        val ToneSpring = spring<Float>(dampingRatio = 1f, stiffness = 300f)
     }
 }
 

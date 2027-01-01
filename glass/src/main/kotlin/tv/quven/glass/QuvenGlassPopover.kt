@@ -255,14 +255,14 @@ internal class PointedOrigin(private val target: PointTarget, density: Density, 
 
         /** Gets the movement of a popover. */
         val PopoverMotion: ArrivalMotion = ArrivalMotion(
-            opening = spring<Float>(dampingRatio = 0.84f, stiffness = 400f).after(72),
-            closing = spring<Float>(dampingRatio = 0.7f, stiffness = 290f).after(43),
+            opening = spring<Float>(dampingRatio = 0.84f, stiffness = 400f).after(32),
+            closing = spring<Float>(dampingRatio = 0.7f, stiffness = 290f).after(34),
         )
 
         /** Gets the movement of a confirmation, which sets off later. */
         val ConfirmationMotion: ArrivalMotion = ArrivalMotion(
-            opening = spring<Float>(dampingRatio = 0.79f, stiffness = 310f).after(72),
-            closing = spring<Float>(dampingRatio = 0.97f, stiffness = 390f).after(36),
+            opening = spring<Float>(dampingRatio = 0.79f, stiffness = 310f).after(35),
+            closing = spring<Float>(dampingRatio = 0.97f, stiffness = 390f).after(30),
         )
     }
 }

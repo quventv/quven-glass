@@ -148,7 +148,7 @@ class QuvenGlassSearchMorphTest {
 
     @Test
     fun minimized_theTabsFoldAtTheStart_andTheSearchCircleSinksWhereItStands() {
-        val frame = minimizedBarFrame(1f, minimizing = true, Sizes)
+        val frame = minimizedBarFrame(1f, Sizes)
 
         assertEquals(Rect(Inset, Inset, Height - Inset, Height - Inset), frame.fold.tabs)
         assertEquals(Rect(TabsWidth + Gap + Inset, Inset, TabsWidth + Gap + Height - Inset, Height - Inset), frame.field)
@@ -157,7 +157,7 @@ class QuvenGlassSearchMorphTest {
 
     @Test
     fun aSearchOpenedFromTheMinimizedBar_startsFromTheFoldedFrame_andEndsWhereAnyOtherSearchDoes() {
-        val folded = minimizedBarFrame(1f, minimizing = true, Sizes)
+        val folded = minimizedBarFrame(1f, Sizes)
         val start = searchMorphFrame(0f, opening = true, Sizes, fromFold = true)
         val end = searchMorphFrame(1f, opening = true, Sizes, fromFold = true)
         val plain = searchMorphFrame(1f, opening = true, Sizes)

@@ -129,7 +129,7 @@ class GlassOverlaysTest {
     }
 
     @Test
-    fun ink_insideAPanelThatFadesIn_keepsItsColour_whereNoGlassIsUnderIt() {
+    fun ink_insideAPanelThatFadesIn_isAsLightAsOnAPanelsGlass_whichItCannotMeetYet() {
         compose.setGlassContent {
             Box(Modifier.testTag(Screen).size(20.dp).background(Color.Black)) {
                 Box(Modifier.fillMaxSize().inkApart { true }.graphicsLayer { alpha = 0.5f }) {
@@ -140,7 +140,7 @@ class GlassOverlaysTest {
 
         val faded = compose.colourAt(Screen, 10, 10)
         assertEquals(128f, faded.red * 255f, 2f)
-        assertEquals("no paler than the ink", 33f, faded.green * 255f, 2f)
+        assertEquals("half of the ink with a fifth of white added", 58f, faded.green * 255f, 2f)
     }
 
     @Test

@@ -9,15 +9,21 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.boundingRect
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.launch
 
 /** Defines how the pill of a [QuvenGlassSegmentedTrack] lifts under a press or between two options. */
 internal sealed interface PillLifting {
@@ -47,9 +53,10 @@ internal sealed interface PillLifting {
      * @param motion The pill's motion.
      * @param optionHeight The height of an option.
      * @param density The density the frame is measured at.
-     * @return The bounds, in pixels from the first option's start.
+     * @return The outline, in pixels from the first option's start.
      */
-    fun body(motion: GlassPillMotion, optionHeight: Dp, density: Density): Rect = motion.frame(optionHeight, density).rect
+    fun body(motion: GlassPillMotion, optionHeight: Dp, density: Density): RoundRect =
+        motion.frame(optionHeight, density).rect.let { RoundRect(it, CornerRadius(it.height / 2f)) }
 
     /**
      * Returns how many times larger the option under the pill stands: its own size, for a pill that does not magnify.
@@ -104,23 +111,22 @@ internal sealed interface PillLifting {
     class IntoLens(private val look: TabLens) : PillLifting {
 
         private val lens = LensLift(LensMotion.TabBar)
+        private val drop = LensDrop(LensGive.TabBar)
         private val together = QuvenGlassBackdrop()
 
         override fun pill(motion: GlassPillMotion, frame: PillFrame, rect: Rect, radius: Float): GlassPill {
-            val body = lens(motion, frame, rect.center)
-            return GlassPill(body, radius * body.height / rect.height, motion.alpha.value * platterUnder(lens.value), lens = 0f, lift = 0f)
+            val body = lens(frame, rect.center)
+            return GlassPill(body.boundingRect, radius * body.topLeftCornerRadius.y * 2f / rect.height, motion.alpha.value * lens.platter, lens = 0f, lift = 0f)
         }
 
-        override fun body(motion: GlassPillMotion, optionHeight: Dp, density: Density): Rect {
+        override fun body(motion: GlassPillMotion, optionHeight: Dp, density: Density): RoundRect {
             val pill = motion.frame(optionHeight, density)
-            return lens(motion, pill, pill.rect.center)
+            return lens(pill, pill.rect.center)
         }
 
-        // On its way a lens has half its height.
-        private fun lens(motion: GlassPillMotion, pill: PillFrame, centre: Offset): Rect {
-            val growth = LensGrowth.inPixels(pill.density)
-            val height = growth.height * smoothstep(PlatterGone, LensWhole, lens.value) * (1f + motion.nearness) / 2f
-            return lensAbout(centre, Size(pill.restWidth, pill.restHeight), growth.copy(height = height), lens.value)
+        private fun lens(pill: PillFrame, centre: Offset): RoundRect {
+            val size = grownLens(Size(pill.restWidth, pill.restHeight), LensGrowth.inPixels(pill.density), lens.growth, drop.stretch)
+            return lensOutline(centre + Offset(drop.shift * size.width, 0f), size, drop.stretch)
         }
 
         override fun magnification(): Float = 1f + look.magnifies * lens.value
@@ -130,18 +136,19 @@ internal sealed interface PillLifting {
         @Composable
         override fun BoxScope.Lens(motion: GlassPillMotion, optionHeight: Dp, growth: TrackGrowth) {
             LaunchedEffect(motion) {
+                launch { drop.follow(isStiff = { motion.isCrossing && lens.value < LensStands }) { motion.travelled } }
                 lens.follow(motion.finger) { motion.finger.isDown || motion.isCrossing }
             }
             val shown by remember { derivedStateOf { lens.value > 0f } }
             if (!shown) return
             // The lens joins no container's glass.
             CompositionLocalProvider(LocalGlassContainer provides null) {
-                val frame: Density.() -> Rect = { growth.carried(body(motion, optionHeight, this), this) }
+                val frame: Density.() -> RoundRect = { growth.carried(body(motion, optionHeight, this), this) }
                 Box(
                     Modifier
                         .matchParentSize()
-                        .standingAt(frame)
-                        .graphicsLayer { alpha = smoothstep(0f, LensShown, lens.value) }
+                        .standingAt { frame().boundingRect }
+                        .graphicsLayer { alpha = smoothstep(LensShows, LensShown, lens.value) }
                         .lensGlass(together, look.material, frame),
                 )
             }
@@ -150,42 +157,31 @@ internal sealed interface PillLifting {
 }
 
 /**
- * Returns the bounds of a tab bar's lens: its pill grown as it lifts, and squeezed, as much taller as it is
- * narrower, while it swings past its rest.
+ * Returns the size of a tab bar's lens before its movement draws it out: that of its pill and its growth, the less of it the longer it is drawn.
  *
- * @param centre The pill's middle.
  * @param rest The pill's size at rest.
- * @param growth How much wider and taller than the pill the lifted lens stands, in pixels.
- * @param lift How far it has lifted, from 0 to 1, below 0 past its rest.
- * @return The bounds.
+ * @param growth How much wider and taller than the pill the lens stands at rest, in pixels.
+ * @param grown How much of that it has grown, from 0 to 1.
+ * @param stretch How many times longer its movement makes it.
+ * @return The size.
  */
-internal fun lensAbout(centre: Offset, rest: Size, growth: Size, lift: Float): Rect {
-    val width = rest.width + growth.width * lift
-    val height = if (lift >= 0f) rest.height + growth.height * lift else rest.height * rest.width / width
-    val half = Offset(width / 2f, height / 2f)
-    return Rect(centre - half, centre + half)
+internal fun grownLens(rest: Size, growth: Size, grown: Float, stretch: Float): Size {
+    val kept = grown * (1f - GrowthSpent * (stretch - 1f).coerceAtLeast(0f))
+    return Size(rest.width + growth.width * kept, rest.height + growth.height * kept)
 }
-
-/**
- * Returns how much of the platter shows under a tab bar's lens: it stays until the lens has all but lifted, and goes at once.
- *
- * @param lift How far the lens has lifted.
- * @return The opacity, from 0 to 1.
- */
-internal fun platterUnder(lift: Float): Float = 1f - smoothstep(PlatterStays, PlatterGone, lift)
 
 /** The growth of the lens over the pill it lifts from. */
 private val LensGrowth = DpSize(16.dp, 16.dp)
 
-/** The shares of the lift between which the platter goes. */
-private const val PlatterStays = 0.66f
-private const val PlatterGone = 0.79f
+/** The share of its growth a lens loses for each time its length it is drawn out by. */
+private const val GrowthSpent = 1.75f
 
-/** The share of the lift by which the lens has its whole height. */
-private const val LensWhole = 0.95f
+/** The share of the lift from which the body of a crossing lens is thrown about. */
+private const val LensStands = 0.96f
 
-/** The share of the lift by which the lens has fully appeared. */
-private const val LensShown = 0.3f
+/** The shares of the lift between which the edge of the lens appears. */
+private const val LensShows = 0.2f
+private const val LensShown = 0.8f
 
 /**
  * The lens the pill of a tab bar lifts into.

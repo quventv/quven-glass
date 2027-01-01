@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -91,22 +92,60 @@ class GlassPillMotionTest {
     }
 
     @Test
-    fun aPill_isNearItsOption_onlyOverTheLastOfItsWay() {
+    fun aPillLetGoByTheFingerThatDrewIt_isNotCrossing_andATappedOneIs() {
         val motion = GlassPillMotion()
         val scope = scopeOnAStillClock()
+        fun letGoOver(index: Int) = compose.runOnIdle {
+            motion.finger.leave(compose.mainClock.currentTime)
+            scope.launch { motion.moveTo(index, Rooms, TabBar, reduceMotion = false) }
+        }
         compose.runOnIdle { scope.launch { motion.moveTo(0, Rooms, TabBar, reduceMotion = false) } }
         compose.mainClock.advanceTimeByFrame()
-        assertEquals("a pill at rest stands at its option", 1f, motion.nearness, 0f)
-        compose.runOnIdle { scope.launch { motion.moveTo(2, Rooms, TabBar, reduceMotion = false) } }
 
-        val way = (1..60).map {
-            compose.mainClock.advanceTimeByFrame()
-            motion.nearness
+        compose.runOnIdle {
+            motion.finger.land(compose.mainClock.currentTime)
+            scope.launch { motion.follow(Width.dp, Rooms) }
         }
+        letGoOver(2)
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        assertFalse(motion.isCrossing)
 
-        assertEquals(0f, way[2], 0f)
-        assertTrue("it came and went: $way", way.dropWhile { it == 0f }.zipWithNext().all { (before, after) -> after >= before - 0.01f })
-        assertEquals(1f, way.last(), 0f)
+        compose.mainClock.advanceTimeBy(1000)
+        compose.runOnIdle { motion.finger.land(compose.mainClock.currentTime) }
+        letGoOver(0)
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        assertTrue(motion.isCrossing)
+    }
+
+    @Test
+    fun theWayOfAPill_isHowFarTheFingerDrawsIt_andNotWhereItFindsIt() {
+        val motion = GlassPillMotion()
+        val scope = scopeOnAStillClock()
+        fun draw(to: Float) = compose.runOnIdle { scope.launch { motion.follow(to.dp, Rooms) } }
+        compose.runOnIdle { motion.finger.land(compose.mainClock.currentTime) }
+
+        draw(to = Width)
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(0f, motion.travelled, 0f)
+
+        draw(to = Width + 15f)
+        draw(to = Width + 5f)
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(5f, motion.travelled, 0.01f)
+    }
+
+    @Test
+    fun aPillThatCrosses_hasTravelledAsFar_andOneThatIsPlacedNowhere() {
+        val motion = GlassPillMotion()
+        val scope = scopeOnAStillClock()
+        compose.runOnIdle { scope.launch { motion.moveTo(1, Rooms, TabBar, reduceMotion = false) } }
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(0f, motion.travelled, 0f)
+
+        compose.runOnIdle { scope.launch { motion.moveTo(2, Rooms, TabBar, reduceMotion = false) } }
+        compose.mainClock.advanceTimeBy(1_500)
+
+        assertEquals(Width + Gap, motion.travelled, 0.1f)
     }
 
     @Test

@@ -88,6 +88,22 @@ class QuvenGlassStyleTest {
     }
 
     @Test
+    fun glassThatClears_showsThePageSharpAsItsToneLeaves_andKeepsItsGlowUntilTheEnd() {
+        val whole = QuvenGlassStyle.Standard
+        val toneless = whole.cleared(tone = 0.5f, glow = 1f)
+        val clear = whole.cleared(tone = 0f, glow = 0f)
+
+        assertEquals(whole, whole.cleared(tone = 1f, glow = 1f))
+        assertEquals(whole.thinFrost, toneless.largeFrost)
+        assertEquals(whole.largeTone.depth / 2f, toneless.largeTone.depth, 0.001f)
+        assertEquals(0.dp, toneless.lens.reach)
+        assertEquals(List(3) { QuvenGlassTone.None }, listOf(clear.thinTone, clear.thickTone, clear.largeTone))
+        assertEquals(0f, clear.largeFrost.share, 0f)
+        assertEquals(0f, clear.shadow.alpha, 0f)
+        assertEquals(whole.rim, clear.rim)
+    }
+
+    @Test
     fun aSidebar_blursDeeplyAtEverySize_withALitRim() {
         val sidebar = QuvenGlassStyle.Standard.forSidebars()
 

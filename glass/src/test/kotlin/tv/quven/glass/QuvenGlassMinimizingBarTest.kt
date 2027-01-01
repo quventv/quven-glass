@@ -59,6 +59,23 @@ class QuvenGlassMinimizingBarTest {
     }
 
     @Test
+    fun contentThatScrolls_drawsTheBarIn_untilItFoldsOrTheScrollingEnds() {
+        val minimizer = QuvenGlassBarMinimizer(threshold = 100f)
+
+        scroll(minimizer, consumed = -20f)
+        assertEquals(0f, minimizer.leaning, 0f)
+        scroll(minimizer, consumed = -41f)
+        assertEquals(0.5f, minimizer.leaning, 0.01f)
+        runBlocking { minimizer.nestedScrollConnection.onPostFling(Velocity.Zero, Velocity.Zero) }
+        assertEquals("the scrolling has ended", 0f, minimizer.leaning, 0f)
+        scroll(minimizer, consumed = -20f)
+        assertEquals(0.76f, minimizer.leaning, 0.01f)
+        scroll(minimizer, consumed = -20f)
+        assertTrue(minimizer.minimized)
+        assertEquals(0f, minimizer.leaning, 0f)
+    }
+
+    @Test
     fun scrollingBackUpAwayFromTheTop_keepsTheBarMinimized_andTheTopGrowsItBack() {
         val minimizer = QuvenGlassBarMinimizer(threshold = 20f)
         scroll(minimizer, consumed = -40f)
@@ -116,11 +133,11 @@ class QuvenGlassMinimizingBarTest {
     }
 
     @Test
-    fun minimized_theTabsSinkIntoACircleAtTheirStart_theirFacesShrunkAndGone() {
-        val fold = minimizingBarFold(1f, minimizing = true, tabsWidth = 354f, height = 62f, inset = 7f)
+    fun minimized_theTabsSinkIntoACircleAtTheirStart_theirFacesGoneWhereTheyStood() {
+        val fold = minimizingBarFold(1f, tabsWidth = 354f, height = 62f, inset = 7f)
 
         assertEquals(Rect(7f, 7f, 55f, 55f), fold.tabs)
-        assertEquals(48f / 354f, fold.facesScale, 0.001f)
+        assertEquals(1f, fold.facesScale)
         assertEquals(0f, fold.facesAlpha)
     }
 
@@ -145,19 +162,11 @@ class QuvenGlassMinimizingBarTest {
 
     @Test
     fun theAccessory_standsAboveTheRestingBar_andBesideTheMinimizedCircle_asTallAsTheCircle() {
-        val above = accessoryRect(0f, TabsWidth, 62f, 7f, Gaps)
-        val beside = accessoryRect(1f, TabsWidth, 62f, 7f, Gaps)
+        val above = accessoryRect(AccessoryPlace(along = 0f, down = 0f), TabsWidth, 62f, 7f, Gaps)
+        val beside = accessoryRect(AccessoryPlace(along = 1f, down = 1f), TabsWidth, 62f, 7f, Gaps)
 
         assertEquals(Rect(0f, 0f, TabsWidth, 48f), above)
         assertEquals(Rect(7f + 48f + 14f, 48f + 8f + 7f, TabsWidth - 7f, 48f + 8f + 7f + 48f), beside)
-    }
-
-    @Test
-    fun minimizing_theAccessoryNarrowsBeforeItFalls() {
-        val halfway = accessoryRect(0.5f, TabsWidth, 62f, 7f, Gaps)
-
-        assertTrue(halfway.left > 0.5f * (7f + 48f + 14f))
-        assertEquals(0f, halfway.top)
     }
 
     @Test

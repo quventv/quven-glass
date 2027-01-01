@@ -4,7 +4,7 @@ package tv.quven.glass
 internal const val MaxGlassSurfaces = 4
 
 /**
- * The forms the Liquid Glass program is built in, the lightest that serves drawing each layer: a driver strips what a constant
+ * The forms the Liquid Glass program is built in, from the lightest on, the first that serves drawing each layer: a driver strips what a constant
  * rules out, where it would weigh a uniform again for every pixel.
  *
  * @property surfaces The most surfaces the form joins.
@@ -17,7 +17,10 @@ internal enum class LiquidGlassForm(val surfaces: Int, val live: Boolean) {
     /** A single surface that moves or answers a finger. */
     Live(1, live = true),
 
-    /** The surfaces of a container. */
+    /** Two surfaces of a container, such as a panel with its point. */
+    Paired(2, live = true),
+
+    /** As many surfaces as a container joins. */
     Joined(MaxGlassSurfaces, live = true),
     ;
 

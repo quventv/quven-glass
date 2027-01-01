@@ -27,6 +27,10 @@ internal class FingerTouch {
     var leftAt: Long? = null
         private set
 
+    /** Gets when the finger landed, while it is down, or when it left, on the same clock. */
+    val movedAt: Long?
+        get() = if (isDown) landedAt else leftAt
+
     /**
      * Takes a finger that lands.
      *

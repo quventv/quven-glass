@@ -1,16 +1,19 @@
 package tv.quven.glass
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlinx.coroutines.runBlocking
 
 class PillLiftingTest {
 
@@ -37,25 +40,6 @@ class PillLiftingTest {
         assertEquals(1f, pill.alpha, 0f)
         assertEquals(0f, pill.lens, 0f)
         assertEquals(0f, pill.lift, 0f)
-    }
-
-    @Test
-    fun aTabBarsLens_growsByItsOwnMeasures_andSqueezesAsItSwingsPastItsRest() {
-        val rest = Size(100f, 50f)
-
-        val lifted = lensAbout(Offset.Zero, rest, growth = Size(20f, 16f), lift = 1f)
-        assertEquals(120f, lifted.width, 0.01f)
-        assertEquals(66f, lifted.height, 0.01f)
-        val squeezed = lensAbout(Offset.Zero, rest, growth = Size(20f, 16f), lift = -0.3f)
-        assertEquals(94f, squeezed.width, 0.01f)
-        assertEquals(rest.width * rest.height, squeezed.width * squeezed.height, 0.1f)
-    }
-
-    @Test
-    fun thePlatter_goesOnlyAsTheLensHasAllButLifted() {
-        assertEquals(1f, platterUnder(-0.2f), 0f)
-        assertEquals(1f, platterUnder(0.6f), 0f)
-        assertEquals(0f, platterUnder(0.8f), 0f)
     }
 
     @Test
@@ -95,8 +79,8 @@ class PillLiftingTest {
     fun aGrownTrack_carriesWhatStandsOnItAwayFromItsMiddle() {
         val growth = TrackGrowth(DpSize(300.dp, 50.dp)) { 1.1f }
 
-        assertEquals(Rect(-15f, -2.5f, 95f, 52.5f), growth.carried(Rect(0f, 0f, 100f, 50f), Density(1f)))
-        assertEquals(Offset(150f, 25f), growth.carried(Rect(100f, 0f, 200f, 50f), Density(1f)).center)
+        assertEquals(RoundRect(Rect(-15f, -2.5f, 95f, 52.5f), CornerRadius(27.5f)), growth.carried(RoundRect(Rect(0f, 0f, 100f, 50f), CornerRadius(25f)), Density(1f)))
+        assertEquals(Offset(150f, 25f), growth.carried(RoundRect(Rect(100f, 0f, 200f, 50f), CornerRadius(25f)), Density(1f)).center)
         assertTrue(growth.isGrown)
         assertFalse("at rest its options are drawn as they are", TrackGrowth(DpSize(300.dp, 50.dp)) { 1f }.isGrown)
     }

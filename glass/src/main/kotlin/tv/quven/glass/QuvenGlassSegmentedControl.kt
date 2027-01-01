@@ -70,7 +70,7 @@ public fun <T> QuvenGlassSegmentedControl(
     presses.lay(rooms, PillInset, LocalDensity.current)
     val motion = rememberTrackedPillMotion(presses, selected, rooms, SegmentDynamics, reduceMotion)
     val answer = rememberDragAnswer(options, onSelect)
-    val lens = remember { LensLift() }
+    val lens = remember { LensLift(LensMotion.Segments) }
     val current by rememberUpdatedState(selected)
     LaunchedEffect(presses, motion) {
         // The lens stays lifted until the pill reaches its option.
@@ -85,7 +85,7 @@ public fun <T> QuvenGlassSegmentedControl(
     ) {
         LensTrack(
             thumb = thumb,
-            lift = { lens.value },
+            lens = lens,
             centre = { size ->
                 val frame = motion.frame(rooms.height, this)
                 Offset(PillInset.toPx() + (frame.left + frame.right) / 2f, size.height / 2f)
@@ -150,7 +150,7 @@ private val PillColour = Color(red = 240, green = 240, blue = 250, alpha = 75)
 
 /** The damping and stiffness of the spring the pill crosses on. */
 private const val SegmentDamping = 1f
-private const val SegmentStiffness = 390f
+private const val SegmentStiffness = 332f
 
 /** The share of an unselected option's ink that stays while a finger is on it, and its animation. */
 private const val PressedInk = 0.42f
@@ -163,7 +163,8 @@ private val SegmentDynamics = PillDynamics(
     SegmentStiffness,
     PillEdges.Stretching,
     PressSprings(spring(dampingRatio = SegmentDamping, stiffness = SegmentStiffness)),
-    delayMillis = 20,
+    delayMillis = 12,
     arrival = 24.dp,
     followsPress = false,
+    trail = spring(dampingRatio = 1f, stiffness = 1200f),
 )

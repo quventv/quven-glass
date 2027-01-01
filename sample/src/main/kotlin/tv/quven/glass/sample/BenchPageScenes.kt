@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -146,6 +148,7 @@ internal fun BoxScope.BenchFolding() {
         QuvenGlassMinimizingBar(
             minimized = minimizer.minimized,
             onExpand = minimizer::expand,
+            leaning = minimizer::leaning,
             tabsWidth = BenchTabs.Width,
             height = BenchTabs.Height,
             heldCentre = BenchTabs.glyphCentre(held),
@@ -172,14 +175,26 @@ internal fun BoxScope.BenchSidebar() {
     }
 }
 
-/** Draws the bench's picture as a page that scrolls, from [from] on. */
+/** Draws the bench's picture as a page that scrolls, from [from] on, once the finger has gone as far as on an iPhone. */
 @Composable
 private fun BoxScope.BenchScrollingPage(from: Dp, modifier: Modifier) {
-    val start = with(LocalDensity.current) { from.roundToPx() }
-    Box(Modifier.matchParentSize().background(Color.Black).then(modifier).verticalScroll(rememberScrollState(start)), Alignment.TopCenter) {
-        BenchPicture()
+    val density = LocalDensity.current
+    val device = LocalViewConfiguration.current
+    val start = with(density) { from.roundToPx() }
+    CompositionLocalProvider(LocalViewConfiguration provides remember(device, density) { LateScroll(device, with(density) { PageSlop.toPx() }) }) {
+        Box(Modifier.matchParentSize().background(Color.Black).then(modifier).verticalScroll(rememberScrollState(start)), Alignment.TopCenter) {
+            BenchPicture()
+        }
     }
 }
+
+/**
+ * The gestures of a device whose pages set off later.
+ *
+ * @param device The device's own gestures.
+ * @property touchSlop How far a finger goes before a page follows it, in pixels.
+ */
+private class LateScroll(device: ViewConfiguration, override val touchSlop: Float) : ViewConfiguration by device
 
 // As large as the iPhone shows it, whatever the canvas's density.
 @Composable
@@ -193,3 +208,4 @@ internal const val PicturePixels = 3f
 
 private val Int.pt: Dp get() = (this / PicturePixels).dp
 private val JoinSpacing = 24.dp
+private val PageSlop = 16.dp

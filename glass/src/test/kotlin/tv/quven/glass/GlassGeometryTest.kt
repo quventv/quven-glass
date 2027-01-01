@@ -26,6 +26,24 @@ class GlassGeometryTest {
     private val density = Density(2f)
 
     @Test
+    fun aSurfaceGrownFromTheOrigin_keepsItsPillAndItsLight_whereTheyStoodOnIt() {
+        val surface = GlassSurface(
+            GlassForm(Rect(10f, 20f, 110f, 60f), 20f, 20f, 20f, 20f),
+            glow = 0f,
+            pill = GlassPill(Rect(12f, 22f, 52f, 58f), radius = 18f, alpha = 1f, lens = 0f, lift = 0f),
+            touch = TouchLight(Offset(30f, 40f), sigma = 8f, PressShine.None),
+        )
+
+        val grown = surface.scaledFromOrigin(0.5f)
+
+        assertEquals(Rect(5f, 10f, 55f, 30f), grown.form.rect)
+        assertEquals(10f, grown.form.topLeft, 0.001f)
+        assertEquals(Rect(6f, 11f, 26f, 29f), grown.pill?.rect)
+        assertEquals(Offset(15f, 20f), grown.touch.at)
+        assertEquals(20f, grown.restSide, 0.001f)
+    }
+
+    @Test
     fun aCapsule_isARoundedRectangleWhoseRadiiAreHalfItsHeight() {
         val form = GlassForm.of(CircleShape, Size(300f, 80f), LayoutDirection.Ltr, density)!!
 

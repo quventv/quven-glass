@@ -338,20 +338,6 @@ public data class QuvenGlassStyle(
     private fun panelRim(): QuvenGlassRim = rim.copy(shines = minOf(rim.shines, PanelShine))
 
     /**
-     * Returns this material answering a finger as [other] does.
-     *
-     * @param other The material whose answer it takes.
-     * @return The material.
-     */
-    internal fun touchedAs(other: QuvenGlassStyle): QuvenGlassStyle = copy(
-        touchGlow = other.touchGlow,
-        touchSaturation = other.touchSaturation,
-        touchLight = other.touchLight,
-        touchLightSpread = other.touchLightSpread,
-        touchBySize = other.touchBySize,
-    )
-
-    /**
      * Returns this material as a split view's sidebar draws it: blurring what lies around it so
      * deeply that the detail beside it glows in from its edge, its rim lit.
      *
@@ -536,6 +522,40 @@ public data class QuvenGlassStyle(
  * @return The material.
  */
 internal fun QuvenGlassStyle.dimmed(dim: Float): QuvenGlassStyle = copy(backdropDim = dim)
+
+/**
+ * Returns this material as it clears: its tone, its bend and its shadow leave it, and the page shows sharp through it, before the glow does.
+ *
+ * @param tone The share of its tone left, from 0 to 1.
+ * @param glow The share of its glow left, from 0 to 1.
+ * @return The material.
+ */
+internal fun QuvenGlassStyle.cleared(tone: Float, glow: Float): QuvenGlassStyle {
+    if (tone >= 1f && glow >= 1f) return this
+    val dull = smoothstep(SharpUnder, DullFrom, tone)
+    return copy(
+        thinFrost = thinFrost.glowing(glow),
+        thickFrost = lerpFrost(thinFrost, thickFrost, dull).glowing(glow),
+        largeFrost = lerpFrost(thinFrost, largeFrost, dull).glowing(glow),
+        thinTone = lerpTone(QuvenGlassTone.None, thinTone, tone),
+        thickTone = lerpTone(QuvenGlassTone.None, thickTone, tone),
+        largeTone = lerpTone(QuvenGlassTone.None, largeTone, tone),
+        shadow = shadow.copy(alpha = shadow.alpha * tone),
+    ).bending(dull)
+}
+
+/**
+ * Returns this material bending the page less at its edge.
+ *
+ * @param share The share of its bend left, from 0 to 1.
+ * @return The material.
+ */
+internal fun QuvenGlassStyle.bending(share: Float): QuvenGlassStyle =
+    if (share >= 1f) this else copy(lens = lens.copy(reach = lens.reach * share, reachShare = lens.reachShare * share))
+
+/** The shares of its tone between which glass that clears passes from thin glass's blur to its own. */
+private const val SharpUnder = 0.6f
+private const val DullFrom = 0.95f
 
 /** The darkness of the screen behind a context menu's lifted control or an alert. */
 internal const val ScreenDim = 0.48f

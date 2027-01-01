@@ -2,9 +2,12 @@ package tv.quven.glass
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.boundingRect
+import androidx.compose.ui.geometry.translate
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
@@ -32,16 +35,29 @@ internal fun Modifier.standingAt(rect: Density.() -> Rect): Modifier = layout { 
 }
 
 /**
- * The capsule filling the rectangle [rect] reads, for glass on a node [standingAt] the same rectangle: the node keeps to whole pixels, and
+ * The outline [frame] reads, for glass on a node [standingAt] its bounds: the node keeps to whole pixels, and
  * the glass stands where the rectangle does, between two of them where that is where it falls.
  *
- * @property rect Reads the rectangle, in pixels, in the coordinates of the node's parent.
+ * @property frame Reads the outline, in pixels, in the coordinates of the node's parent.
  */
-internal data class StandingCapsule(private val rect: Density.() -> Rect) : Shape {
+internal data class StandingOutline(private val frame: Density.() -> RoundRect) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val bounds = density.rect()
-        return Outline.Rounded(RoundRect(bounds.translate(-bounds.onWholePixels().topLeft.toOffset()), CornerRadius(bounds.minDimension / 2f)))
+        val outline = density.frame()
+        return Outline.Rounded(outline.translate(-outline.boundingRect.onWholePixels().topLeft.toOffset()))
     }
+}
+
+/**
+ * Returns the outline a lens stands in: its corners are as round as those of the capsule it is at rest, whatever its movement makes of it.
+ *
+ * @param centre The lens's middle.
+ * @param size Its size where nothing moves it.
+ * @param stretch How many times longer, and thinner, its movement makes it.
+ * @return The outline.
+ */
+internal fun lensOutline(centre: Offset, size: Size, stretch: Float): RoundRect {
+    val half = Offset(size.width * stretch / 2f, size.height / stretch / 2f)
+    return RoundRect(Rect(centre - half, centre + half), CornerRadius(minOf(size.height / 2f, half.y)))
 }
 
 // The pixel bounds of a node, its size and corner rounded apart.

@@ -36,6 +36,14 @@ internal data class OptionRooms(val widths: List<Dp>, val height: Dp, val gap: D
     fun startOf(index: Int): Dp = starts[index]
 
     /**
+     * Returns the middle of a room.
+     *
+     * @param index The option's index.
+     * @return The distance from the first room's start.
+     */
+    fun centreOf(index: Int): Dp = starts[index] + widths[index] / 2f
+
+    /**
      * Returns the option under a point.
      *
      * @param x The point's distance from the first room's start.
@@ -49,7 +57,7 @@ internal data class OptionRooms(val widths: List<Dp>, val height: Dp, val gap: D
      * @param x The point's distance from the first room's start.
      * @return The option's index, or -1 where there is none.
      */
-    fun nearest(x: Dp): Int = widths.indices.minByOrNull { abs((starts[it] + widths[it] / 2f - x).value) } ?: -1
+    fun nearest(x: Dp): Int = widths.indices.minByOrNull { abs((centreOf(it) - x).value) } ?: -1
 
     companion object {
         /**

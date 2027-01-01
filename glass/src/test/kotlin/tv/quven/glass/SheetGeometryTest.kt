@@ -54,7 +54,7 @@ class SheetGeometryTest {
         val geometry = sheetIn(420f, 912f, topInset = 68f, detents = FullHeight)
 
         assertTrue(geometry.isOpaqueAt(600f))
-        assertEquals("it keeps to the edges", Rect(0f, 349f, 420f, 912f), geometry.boundsAt(349f))
+        assertEquals("it keeps to the edges, and slides whole", Rect(0f, 349f, 420f, 1193f), geometry.boundsAt(349f))
         assertEquals("the page behind it, read with the sheet drawn down by 281 pt", 0.32f, geometry.dimAt(349f), 0.005f)
     }
 
@@ -65,6 +65,7 @@ class SheetGeometryTest {
         assertSame(SheetFurniture.Drawn, geometry.furniture)
         assertEquals(Rect(8f, 381.6f, 392f, 792f), geometry.boundsAt(381.6f))
         assertEquals("full height reaches the sides", Rect(0f, 24f, 400f, 800f), geometry.boundsAt(24f))
+        assertEquals("on its way it slides whole", Rect(8f, 681.6f, 392f, 1092f), geometry.boundsAt(681.6f))
     }
 
     @Test

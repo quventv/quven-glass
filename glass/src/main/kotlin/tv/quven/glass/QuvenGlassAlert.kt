@@ -1,7 +1,6 @@
 package tv.quven.glass
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -206,9 +205,10 @@ public fun QuvenGlassAlertHost(
 ) {
     val request = state.slot.shown ?: return
     // One spring drives the alert's opacity, its scale and the scrim.
-    val presence = remember(request) { Animatable(0f) }
+    val presence = remember(request) { TimedValue(0f) }
+    val finger = remember(request) { FingerTouch() }
     LaunchedEffect(request, request.standing) {
-        presence.animateTo(if (request.standing) 1f else 0f, PresenceSpring)
+        if (request.standing) presence.animateTo(1f, ArrivalSpring) else presence.animateTo(0f, PresenceSpring, since = finger.leftAt)
         if (!request.standing) state.slot.release(request)
     }
     // Back never reaches what the alert covers.
@@ -217,6 +217,7 @@ public fun QuvenGlassAlertHost(
         modifier
             .fillMaxSize()
             .drawBehind { drawRect(Color.Black, alpha = ScreenDim * presence.value) }
+            .touchedBy(finger)
             .pointerInput(request) { keepPresses() },
         contentAlignment = Alignment.Center,
     ) {
@@ -314,6 +315,7 @@ private const val OpeningScale = 1.155f
 
 // The curve of the title's size and brightness, and of the scrim.
 private val PresenceSpring = spring<Float>(dampingRatio = 1f, stiffness = 511f, visibilityThreshold = 0.002f)
+private val ArrivalSpring = PresenceSpring.after(24)
 
 /**
  * Specifies the setting of a panel's title.

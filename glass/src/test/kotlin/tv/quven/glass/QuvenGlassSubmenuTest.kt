@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,6 +42,7 @@ class QuvenGlassSubmenuTest {
 
     private var expanded by mutableStateOf(true)
     private var chosen = ""
+    private var hasSubmenuGone = false
     private val morph = QuvenGlassMorphState()
 
     @Test
@@ -95,6 +97,23 @@ class QuvenGlassSubmenuTest {
         compose.onNodeWithText("Message").assertDoesNotExist()
         assertEquals("", chosen)
         assertTrue(!expanded)
+    }
+
+    @Test
+    fun aMenuThatCloses_takesItsSubmenuAlong_untilItIsGone() {
+        render()
+        compose.onNodeWithText("Share").performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+
+        compose.change { expanded = false }
+        compose.mainClock.advanceTimeBy(150L)
+        assertTrue("under way", morph.player.pose.width < 1f && !hasSubmenuGone)
+        compose.onNodeWithText("Message").assertDoesNotExist()
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue(hasSubmenuGone)
     }
 
     @Test
@@ -183,6 +202,7 @@ class QuvenGlassSubmenuTest {
             QuvenGlassDropdown(state = morph, expanded = expanded, onDismissRequest = { expanded = false }) {
                 QuvenGlassMenuItem("Download", {})
                 QuvenGlassSubmenu("Share") {
+                    DisposableEffect(Unit) { onDispose { hasSubmenuGone = true } }
                     QuvenGlassMenuItem("Message", { chosen = "Message" })
                     QuvenGlassMenuItem("Mail", { chosen = "Mail" })
                 }

@@ -57,6 +57,22 @@ public data class QuvenGlassFrost(
      */
     internal fun sharpOn(density: Density): Float = if (sharp == 0.dp) 0f else with(density) { sharp.toPx() }.coerceAtLeast(LeastSharp)
 
+    /**
+     * Returns this frost with a [share] of its glow.
+     *
+     * @param share How much of it is left, from 0 to 1.
+     * @return The frost.
+     */
+    internal fun glowing(share: Float): QuvenGlassFrost = copy(
+        share = this.share * share,
+        colour = colour * share,
+        shade = shade * share,
+        contrast = contrast * share,
+        haze = haze * share,
+        yields = yields * share,
+        together = together * share,
+    )
+
     public companion object {
         private const val LeastSharp = 0.7f
 

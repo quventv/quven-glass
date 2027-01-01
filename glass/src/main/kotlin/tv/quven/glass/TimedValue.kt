@@ -49,8 +49,9 @@ internal class TimedValue(initial: Float) {
      * @param spec The animation it moves on.
      * @param since When the movement begins, in milliseconds on the clock of the frames, or `null` for the first frame that draws it, as it
      * does too where that moment is too far from it to answer a finger.
+     * @param onBegun Invoked with the moment the movement begins, once it is known, in milliseconds on the clock of the frames.
      */
-    suspend fun animateTo(target: Float, spec: AnimationSpec<Float>, since: Long? = null): Unit = turns.mutate {
+    suspend fun animateTo(target: Float, spec: AnimationSpec<Float>, since: Long? = null, onBegun: (Long) -> Unit = {}): Unit = turns.mutate {
         val animation = TargetBasedAnimation(spec, Float.VectorConverter, value, target, speed)
         val pace = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         targetValue = target
@@ -59,6 +60,7 @@ internal class TimedValue(initial: Float) {
             val began = withFrameNanos { frame ->
                 beginning(frame, since).also { show(animation, frame, it, pace) }
             }
+            onBegun(began / NanosPerMilli)
             while (drawnAt != null) withFrameNanos { frame -> show(animation, frame, began, pace) }
         } finally {
             isRunning = false

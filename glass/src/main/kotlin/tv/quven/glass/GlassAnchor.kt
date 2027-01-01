@@ -50,22 +50,40 @@ internal class GlassAnchorNode(state: QuvenGlassMorphState) : Modifier.Node(), T
      */
     fun follow(state: QuvenGlassMorphState) {
         if (this.state === state) return
-        this.state.touch.leave()
+        leave()
+        this.state.press.stop(coroutineScope)
         this.state = state
+        state.press.follow(coroutineScope, source = null)
     }
+
+    override fun onAttach() = state.press.follow(coroutineScope, source = null)
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         if (pass != PointerEventPass.Initial) return
         val change = pointerEvent.changes.firstOrNull() ?: return
         when {
-            change.changedToDownIgnoreConsumed() -> state.touch.land(coroutineScope)
-            change.changedToUpIgnoreConsumed() -> state.touch.lift(coroutineScope, change.uptimeMillis)
+            change.changedToDownIgnoreConsumed() -> {
+                state.touch.land(coroutineScope)
+                state.press.gather(change.position, change.uptimeMillis)
+            }
+            change.changedToUpIgnoreConsumed() -> {
+                state.touch.lift(coroutineScope, change.uptimeMillis)
+                state.press.fade(change.uptimeMillis)
+            }
         }
     }
 
-    override fun onCancelPointerInput() = state.touch.leave()
+    override fun onCancelPointerInput() = leave()
 
-    override fun onDetach() = state.touch.leave()
+    override fun onDetach() {
+        state.touch.leave()
+        state.press.stop(coroutineScope)
+    }
+
+    private fun leave() {
+        state.touch.leave()
+        state.press.fade()
+    }
 
     // The marked control and what lies under it both receive the press.
     override fun sharePointerInputWithSiblings(): Boolean = true

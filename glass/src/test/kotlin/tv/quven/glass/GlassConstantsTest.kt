@@ -116,7 +116,8 @@ class GlassConstantsTest {
         assertEquals(LiquidGlassForm.Live, LiquidGlassShader.formFor(listOf(surface(live = true)), glass, seeThrough = false))
         assertEquals(LiquidGlassForm.Live, LiquidGlassShader.formFor(listOf(still), glass.copy(zoom = 0.8f), seeThrough = false))
         assertEquals(LiquidGlassForm.Live, LiquidGlassShader.formFor(listOf(still), glass, seeThrough = true))
-        assertEquals(LiquidGlassForm.Joined, LiquidGlassShader.formFor(listOf(still, still), glass, seeThrough = false))
+        assertEquals(LiquidGlassForm.Paired, LiquidGlassShader.formFor(listOf(still, still), glass, seeThrough = false))
+        assertEquals(LiquidGlassForm.Joined, LiquidGlassShader.formFor(List(3) { still }, glass, seeThrough = false))
     }
 
     @Test

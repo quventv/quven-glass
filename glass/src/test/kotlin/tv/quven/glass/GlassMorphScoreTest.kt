@@ -1,6 +1,7 @@
 package tv.quven.glass
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,13 +13,13 @@ class GlassMorphScoreTest {
     fun opening_passesWhereTheSystemsMenuDoes_shortOrTall() {
         // The time in milliseconds, then the body's bounds.
         val short = listOf(
-            Frame(117, 37f, 102f, 85f, 79f), Frame(134, 38f, 106f, 107f, 94f), Frame(167, 36f, 109f, 154f, 121f), Frame(184, 35f, 110f, 177f, 129f),
-            Frame(217, 32f, 108f, 216f, 141f), Frame(250, 25f, 100f, 247f, 147f), Frame(333, 24f, 92f, 255f, 147f), Frame(500, 24f, 89f, 250f, 147f),
+            Frame(79, 39.5f, 103f, 76.5f, 73f), Frame(96, 38f, 106f, 107f, 93.5f), Frame(136, 34.5f, 112.5f, 161.5f, 122.5f), Frame(152, 33f, 113.5f, 184.5f, 131.5f),
+            Frame(196, 30.5f, 105f, 230.5f, 143.5f), Frame(262, 26.5f, 94.5f, 256f, 147f), Frame(362, 26f, 89.5f, 255.5f, 146.5f),
         )
-        val tall = listOf(Frame(134, 275f, 127f, 105f, 134f), Frame(167, 234f, 144f, 151f, 191f), Frame(217, 168f, 134f, 223f, 302f))
+        val tall = listOf(Frame(114, 248.5f, 145.5f, 136.5f, 166.5f), Frame(156, 201.5f, 148.5f, 187.5f, 242.5f), Frame(222, 146f, 111.5f, 247.5f, 349f))
 
-        short.forEach { it.isPassedBy(MorphScore.MenuOpening, Button, ShortMenu) }
-        tall.forEach { it.isPassedBy(MorphScore.MenuOpening, Rect(340f, 90f, 396f, 146f), Rect(143f, 90f, 393f, 442f)) }
+        short.forEach { it.isPassedBy(MorphScore.MenuOpening, Button, Rect(26.5f, 90f, 277.5f, 236f)) }
+        tall.forEach { it.isPassedBy(MorphScore.MenuOpening, Rect(340f, 90f, 396.5f, 146f), Rect(142.5f, 90f, 394f, 446f)) }
     }
 
     @Test
@@ -44,11 +45,11 @@ class GlassMorphScoreTest {
     fun aMenuDrawnLate_entersItsMovementWhereTheSystemsMenuIsByThen_whileItStillStandsOnItsControl() {
         val score = MorphScore.MenuOpening
 
-        assertEquals("no finger asked for it", 42f, score.entry(null), 0f)
+        assertEquals("no finger asked for it", 12f, score.entry(null), 0f)
         assertEquals("drawn sooner, it waits as the system's does", 10f, score.entry(10f), 0f)
-        assertEquals(80f, score.entry(80f), 0f)
-        assertEquals("far too late to leap in", 117f, score.entry(240f), 0f)
-        assertTrue(score.at(75f).height < 0.05f)
+        assertEquals(60f, score.entry(60f), 0f)
+        assertEquals("far too late to leap in", 81f, score.entry(240f), 0f)
+        assertTrue(score.at(39f).height < 0.05f)
     }
 
     @Test
@@ -56,9 +57,56 @@ class GlassMorphScoreTest {
         val score = MorphScore.MenuClosing
 
         assertEquals(MorphPose.Open, score.at(score.entry(null)))
-        assertEquals(56f, score.entry(56f), 0f)
-        assertEquals("a late frame leaps no further", 72f, score.entry(200f), 0f)
-        assertTrue(score.at(56f).width < 0.95f)
+        assertEquals(43f, score.entry(43f), 0f)
+        assertEquals("a late frame leaps no further", 60f, score.entry(200f), 0f)
+        assertTrue(score.at(43f).width < 0.95f)
+    }
+
+    @Test
+    fun aClosingMenu_handsTheControlItsGlassBack_beforeTheBodyIsGone() {
+        fun at(millis: Float) = MorphScore.MenuClosing.at(millis)
+        val body = at(203f).bodyBetween(Button, ShortMenu, swellPx = 0f)
+
+        assertEquals("all in the body", Rect.Zero, at(111f).discBeside(Button, body, ShortMenu, Density(1f)))
+        val coming = at(203f).discBeside(Button, body, ShortMenu, Density(1f))
+        assertTrue("smaller, and drawn towards the body: $coming", coming.width < Button.width && coming.center.x > Button.center.x)
+        assertTrue(at(203f).glass > 0f)
+        assertEquals(0f, at(253f).glass, 0f)
+        val back = at(10_000f).discBeside(Button, Button, ShortMenu, Density(1f))
+        assertEquals(Button.width, back.width, 0.01f)
+        assertEquals(Button.left, back.left, 0.01f)
+    }
+
+    @Test
+    fun aClosingMenu_isWhereTheSystemsIs_howeverTallItStood() {
+        listOf(
+            Frame(41, left = 155f, top = 123f, width = 237.5f, height = 330.5f),
+            Frame(58, left = 170f, top = 141f, width = 221.5f, height = 302.5f),
+            Frame(91, left = 197.5f, top = 151.5f, width = 192f, height = 254.5f),
+            Frame(109, left = 216.5f, top = 151.5f, width = 172f, height = 222f),
+            Frame(134, left = 245.5f, top = 146.5f, width = 140.5f, height = 174.5f),
+            Frame(151, left = 263.5f, top = 142.5f, width = 121.5f, height = 145.5f),
+        ).forEach { it.isPassedBy(MorphScore.MenuClosing, Rect(340f, 90f, 396.5f, 146f), Rect(142.5f, 90f, 394f, 446f)) }
+        listOf(
+            Frame(48, left = 27.5f, top = 108f, width = 234.5f, height = 144f),
+            Frame(65, left = 28.5f, top = 114.5f, width = 218f, height = 140.5f),
+            Frame(115, left = 32f, top = 112f, width = 167f, height = 126f),
+            Frame(140, left = 33.5f, top = 106.5f, width = 138f, height = 113f),
+        ).forEach { it.isPassedBy(MorphScore.MenuClosing, Button, Rect(26.5f, 90f, 277.5f, 236f)) }
+    }
+
+    @Test
+    fun anOpeningMenu_leavesTheControlsGlassOnItsNearestCorner_andPassesItOn() {
+        val score = MorphScore.MenuOpening
+        val body = score.at(114f).bodyBetween(Button, ShortMenu, swellPx = 0f)
+        val turned = score.at(114f).bodyBetween(Button.turnedOver(), ShortMenu.turnedOver(), swellPx = 0f)
+
+        val pressed = score.at(0f).discBeside(Button, Button, ShortMenu, Density(1f))
+        assertEquals("under the finger it is the control, grown", Button.width + 8f, pressed.width, 0.01f)
+        assertEquals(Button.center.x, pressed.center.x, 0.01f)
+        assertEquals(Rect(body.topLeft, Button.size), score.at(114f).discBeside(Button, body, ShortMenu, Density(1f)))
+        assertEquals(turned.bottom, score.at(114f).discBeside(Button.turnedOver(), turned, ShortMenu.turnedOver(), Density(1f)).bottom, 0f)
+        assertEquals(Rect.Zero, score.at(200f).discBeside(Button, body, ShortMenu, Density(1f)))
     }
 
     @Test

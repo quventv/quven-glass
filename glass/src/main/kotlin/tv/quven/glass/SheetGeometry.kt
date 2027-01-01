@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
  * @property mediumTop The sheet's top at half height, in pixels from the window's top; [largeTop] for a sheet of full height alone.
  * @property largeTop The sheet's top at full height, in pixels from the window's top.
  */
-internal sealed class SheetGeometry(protected val width: Float, val height: Float, private val mediumTop: Float, private val largeTop: Float) {
+internal sealed class SheetGeometry(protected val width: Float, val height: Float, protected val mediumTop: Float, private val largeTop: Float) {
 
     /** Gets the parts the sheet lays over its content. */
     open val furniture: SheetFurniture get() = SheetFurniture.Drawn
@@ -138,7 +138,8 @@ internal sealed class SheetGeometry(protected val width: Float, val height: Floa
 
 /**
  * A phone's sheet, which rises from the bottom edge: at half height it floats a little inside the window, all it holds drawn as much smaller, and
- * draws nearer its edges on the way to full height. The corners at its foot run along the screen's, and are square where it fills them.
+ * draws nearer its edges on the way to full height; below the lowest height it rests at it slides whole. The corners at its foot run along the
+ * screen's, and are square where it fills them.
  *
  * @param width The window's width, in pixels.
  * @param height The window's height, in pixels.
@@ -161,7 +162,7 @@ internal class RisingSheet(width: Float, height: Float, topInset: Float, private
 
     override fun boundsAt(top: Float): Rect {
         val gap = gapAt(top)
-        return centred(widthWithin(gap), top, maxOf(top, height - gap))
+        return centred(widthWithin(gap), top, height - gap + maxOf(0f, top - mediumTop))
     }
 
     override fun scaleAt(top: Float): Float = widthWithin(gapAt(top)) / widthWithin(0f)

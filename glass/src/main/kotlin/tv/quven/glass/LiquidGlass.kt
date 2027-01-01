@@ -75,6 +75,8 @@ public fun Modifier.quvenLiquidGlass(
  * @param glow Reads how brightly the surface lights under the finger, or `null` to light it as far as it is lifted.
  * @param finger The light of a finger the surface's parent follows with [lightsUnderFinger], where something over the surface takes the touch,
  * or `null` for a surface that follows its own.
+ * @param shown Turns the material into what the surface shows of it at this frame, or `null` for the whole of it.
+ * @param restSide Reads the shorter side, in pixels, the surface's edge and blur are made for, or `null` for its own.
  * @return The decorated modifier.
  */
 internal fun Modifier.liquidGlass(
@@ -89,11 +91,13 @@ internal fun Modifier.liquidGlass(
     adapts: Boolean = true,
     glow: GlassLiftSource? = null,
     finger: FingerLight? = null,
+    shown: ((QuvenGlassStyle) -> QuvenGlassStyle)? = null,
+    restSide: (() -> Float)? = null,
 ): Modifier =
     if (backdrop == null || !QuvenGlass.isLiquidSupported) {
         quvenGlassTrack(style, shape)
     } else {
-        this then LiquidGlassElement(backdrop, style, shape, interactionSource, reduceMotion, lift, pill, appearance, adapts, glow, finger)
+        this then LiquidGlassElement(backdrop, style, shape, interactionSource, reduceMotion, lift, pill, appearance, adapts, glow, finger, shown, restSide)
     }
 
 /** Reads how far a surface is lifted, from 0 to 1. */
@@ -133,6 +137,8 @@ internal fun interface GlassPillSource {
  * @property adapts Whether thin glass turns light over a bright backdrop.
  * @property glow Reads how brightly the surface lights under the finger, or `null` to light it as far as it is lifted.
  * @property finger The light of a finger followed outside the surface, or `null` for a surface that follows its own.
+ * @property shown Turns the material into what the surface shows of it at this frame, or `null` for the whole of it.
+ * @property restSide Reads the shorter side, in pixels, the surface's edge and blur are made for, or `null` for its own.
  */
 internal data class LiquidGlassElement(
     val backdrop: QuvenGlassBackdrop,
@@ -146,6 +152,8 @@ internal data class LiquidGlassElement(
     val adapts: Boolean,
     val glow: GlassLiftSource?,
     val finger: FingerLight?,
+    val shown: ((QuvenGlassStyle) -> QuvenGlassStyle)?,
+    val restSide: (() -> Float)?,
 ) : ModifierNodeElement<LiquidGlassNode>() {
 
     @RequiresApi(33)
@@ -287,7 +295,8 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
 
     override fun ContentDrawScope.draw() {
         if (container == null) {
-            surface(size, Offset.Zero)?.let { with(painter) { paint(listOf(it), backdrop, style, blend = 0f) } }
+            val seen = given.shown?.invoke(style) ?: style
+            surface(size, Offset.Zero)?.let { with(painter) { paint(listOf(it), backdrop, seen, blend = 0f) } }
         }
         drawContent()
     }
@@ -314,7 +323,7 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
             style.pressWhite,
             touch,
             live,
-            restSide = form.rect.minDimension,
+            restSide = given.restSide?.invoke() ?: form.rect.minDimension,
         )
     }
 

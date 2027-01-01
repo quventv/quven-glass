@@ -21,6 +21,9 @@ public sealed class QuvenGlassSubmenuForm {
     /** Gets a value indicating whether the second menu covers the first; otherwise the entry it opens from stays lit. */
     internal abstract val covers: Boolean
 
+    /** Gets a value indicating whether the first menu takes the second along as it closes; otherwise the second closes by itself. */
+    internal abstract val staysWithMenu: Boolean
+
     /** Gets what the first menu gives up while the second is open. */
     internal abstract val retreat: MenuRetreat
 
@@ -69,6 +72,8 @@ public sealed class QuvenGlassSubmenuForm {
     public data object OverRow : QuvenGlassSubmenuForm() {
         internal override val covers: Boolean get() = true
 
+        internal override val staysWithMenu: Boolean get() = true
+
         internal override val retreat: MenuRetreat = MenuRetreat(scale = 0.9725f, light = 0.4f, opacity = 0.4f)
 
         internal override val ownRetreat: MenuRetreat get() = MenuRetreat.None
@@ -103,6 +108,8 @@ public sealed class QuvenGlassSubmenuForm {
      */
     public data object Beside : QuvenGlassSubmenuForm() {
         internal override val covers: Boolean get() = false
+
+        internal override val staysWithMenu: Boolean get() = false
 
         // The height of a row while two menus are open.
         internal override val retreat: MenuRetreat = MenuRetreat(scale = 0.989f)

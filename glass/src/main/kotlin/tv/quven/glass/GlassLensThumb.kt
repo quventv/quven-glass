@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -17,6 +19,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.boundingRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,44 +59,35 @@ internal class GlassLensThumb(
 ) {
 
     /**
-     * Returns the thumb's frame, centred on [centre], [lift] of the way into the lens: it grows as it blurs away.
+     * Returns the thumb's outline, centred on [centre], [lift] of the way into the lens: it grows as it blurs away.
      *
      * @param density The density the frame is measured in.
      * @param centre The thumb's centre, in pixels.
      * @param lift How far the thumb has lifted into the lens, from 0 to 1.
-     * @return The frame, in pixels.
+     * @param stretch How many times longer, and thinner, than at rest its movement makes the lens.
+     * @return The outline, in pixels.
      */
-    fun frame(density: Density, centre: Offset, lift: Float): Rect = with(density) {
-        val size = lerp(thumb, lens, lift)
-        val width = size.width.toPx()
-        val height = size.height.toPx()
-        Rect(centre.x - width / 2f, centre.y - height / 2f, centre.x + width / 2f, centre.y + height / 2f)
-    }
+    fun frame(density: Density, centre: Offset, lift: Float, stretch: Float = 1f): RoundRect =
+        lensOutline(centre, with(density) { lerp(thumb, lens, lift).toSize() }, lerp(1f, stretch, lift.coerceIn(0f, 1f)))
 
     /**
      * Returns the material of the lens [lift] of the way into it: frosted while the thumb blurs into it, clear once it
-     * has lifted; its shadow and the light on its rim come and go with it, so nothing of the lens is left to vanish at
-     * once when the thumb settles.
+     * has lifted; its edge, its shadow and the light on its rim come and go with it, so nothing of the lens is left to
+     * vanish at once when the thumb settles.
      *
      * @param lift How far the thumb has lifted into the lens, from 0 to 1.
      * @return The material.
      */
     fun material(lift: Float): QuvenGlassStyle {
         val shown = smoothstep(0f, ThumbGone, lift)
+        val bends = smoothstep(EdgeShows, EdgeShown, lift)
         return glass.withBlur(lerp(frost, 0.dp, smoothstep(FrostClearStart, 1f, lift))).copy(
             shadow = glass.shadow.copy(alpha = glass.shadow.alpha * shown),
             specular = glass.specular * shown,
             rimShade = glass.rimShade * shown,
+            lens = with(glass.lens) { copy(reach = reach * bends, spread = spread * bends, parting = parting * bends) },
         )
     }
-
-    /**
-     * Returns how much of the thumb shows [lift] of the way into the lens: all of it at rest, none once it has all but lifted.
-     *
-     * @param lift How far the thumb has lifted into the lens, from 0 to 1.
-     * @return The thumb's opacity, from 0 to 1.
-     */
-    fun thumbOpacity(lift: Float): Float = 1f - smoothstep(0f, ThumbGone, lift)
 
     /**
      * Returns how far the thumb is blurred [lift] of the way into the lens: crisp at rest, blurring as it fades.
@@ -114,6 +109,10 @@ internal class GlassLensThumb(
 
         /** The share of the lift by which the thumb has gone. */
         const val ThumbGone: Float = 0.9f
+
+        // The shares of the lift between which the edge comes to bend.
+        private const val EdgeShows = 0.15f
+        private const val EdgeShown = 0.35f
 
         /** The share of the lift from which the lens begins to clear. */
         const val FrostClearStart: Float = 0.3f
@@ -163,15 +162,15 @@ internal class GlassLensThumb(
  * @param backdrop The backdrop the content records into, see-through so the lens shows what lies under the content where it cannot be recorded.
  * @param grounds What the content is drawn over, the furthest first.
  * @param opacity Reads how much of the lens shows, from 0 to 1.
- * @param frame Reads the lens's frame in this node's coordinates, or `null` while no lens stands over it.
+ * @param frame Reads the lens's outline in this node's coordinates, or `null` while no lens stands over it.
  * @return The decorated modifier.
  */
 internal fun Modifier.lensSource(
     backdrop: QuvenGlassBackdrop,
     grounds: List<GlassGround> = emptyList(),
     opacity: () -> Float = { 1f },
-    frame: Density.() -> Rect?,
-): Modifier = capsuleHole(opacity, frame).quvenGlassSource(backdrop, grounds)
+    frame: Density.() -> RoundRect?,
+): Modifier = outlineHole(opacity, frame).quvenGlassSource(backdrop, grounds)
 
 /**
  * Draws a lens of [material] over [backdrop], which the content it bends records into through [lensSource]. A lens magnifies what it
@@ -179,11 +178,11 @@ internal fun Modifier.lensSource(
  *
  * @param backdrop The backdrop the content records into.
  * @param material The lens's glass.
- * @param frame Reads the rectangle this node is [standingAt].
+ * @param frame Reads the outline whose bounds this node is [standingAt].
  * @return The decorated modifier.
  */
-internal fun Modifier.lensGlass(backdrop: QuvenGlassBackdrop, material: QuvenGlassStyle, frame: Density.() -> Rect): Modifier =
-    liquidGlass(backdrop, material, StandingCapsule(frame), adapts = false)
+internal fun Modifier.lensGlass(backdrop: QuvenGlassBackdrop, material: QuvenGlassStyle, frame: Density.() -> RoundRect): Modifier =
+    liquidGlass(backdrop, material, StandingOutline(frame), adapts = false)
 
 /**
  * Draws a control's track with a [GlassLensThumb] over it: the track records into a backdrop of its own, together with the page it stands on
@@ -191,7 +190,7 @@ internal fun Modifier.lensGlass(backdrop: QuvenGlassBackdrop, material: QuvenGla
  * away into the lens as it lifts.
  *
  * @param thumb The thumb's sizes and materials.
- * @param lift Reads how far the thumb has lifted into the lens, from 0 to 1.
+ * @param lens How far the thumb has lifted into the lens.
  * @param centre Reads the thumb's centre, in pixels, in the parent's coordinates, given the parent's size.
  * @param liquid Whether the lens is drawn: without Liquid Glass the thumb stays its thumb.
  * @param content Lays out what stands over the thumb and its lens, such as a control's options, which the lens leaves as they are.
@@ -200,7 +199,7 @@ internal fun Modifier.lensGlass(backdrop: QuvenGlassBackdrop, material: QuvenGla
 @Composable
 internal fun BoxScope.LensTrack(
     thumb: GlassLensThumb,
-    lift: () -> Float,
+    lens: LensLift,
     centre: Density.(size: IntSize) -> Offset,
     liquid: Boolean,
     content: @Composable BoxScope.() -> Unit = {},
@@ -210,15 +209,20 @@ internal fun BoxScope.LensTrack(
     val backdrop = remember { QuvenGlassBackdrop(seeThrough = true) }
     val grounds = rememberGrounds(LocalQuvenGlassBackdrop.current)
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val frame: () -> Rect = { thumb.frame(density, density.centre(size), lift()) }
+    val drop = remember { LensDrop() }
+    val place by rememberUpdatedState(centre)
+    LaunchedEffect(drop, density, liquid) {
+        if (liquid) drop.follow { with(density) { place(size).x.toDp().value } }
+    }
+    val frame: () -> RoundRect = { thumb.frame(density, density.centre(size), lens.value, drop.stretch) }
     Box(
         Modifier
             .matchParentSize()
             .onSizeChanged { size = it }
-            .then(if (liquid) Modifier.lensSource(backdrop, grounds) { frame().takeIf { lift() > 0f } } else Modifier)
+            .then(if (liquid) Modifier.lensSource(backdrop, grounds) { frame().takeIf { lens.value > 0f } } else Modifier)
             .drawBehind(track),
     )
-    LensThumb(thumb, backdrop, lift, frame, liquid)
+    LensThumb(thumb, backdrop, lens, frame, liquid)
     Box(Modifier.matchParentSize(), content = content)
 }
 
@@ -227,7 +231,7 @@ internal fun BoxScope.LensTrack(
  *
  * @param thumb The thumb's sizes and materials.
  * @param backdrop The backdrop the track records into.
- * @param lift Reads how far the thumb has lifted into the lens, from 0 to 1.
+ * @param lens How far the thumb has lifted into the lens.
  * @param frame Reads the thumb's frame in the parent's coordinates, given its lift.
  * @param liquid Whether the lens is drawn: without Liquid Glass the thumb stays its thumb as it grows.
  */
@@ -235,24 +239,24 @@ internal fun BoxScope.LensTrack(
 private fun BoxScope.LensThumb(
     thumb: GlassLensThumb,
     backdrop: QuvenGlassBackdrop,
-    lift: () -> Float,
-    frame: () -> Rect,
+    lens: LensLift,
+    frame: () -> RoundRect,
     liquid: Boolean,
 ) {
-    val shown = lift()
-    val glass = if (liquid && shown > 0f) Modifier.lensGlass(backdrop, remember(shown) { thumb.material(shown) }) { frame() } else Modifier
+    val lifted = lens.value
+    val glass = if (liquid && lifted > 0f) Modifier.lensGlass(backdrop, remember(lifted) { thumb.material(lifted) }) { frame() } else Modifier
     Box(
         Modifier
             .matchParentSize()
-            .standingAt { frame() }
+            .standingAt { frame().boundingRect }
             .testTag(LensThumbTag)
             .then(glass),
     ) {
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = if (liquid) thumb.thumbOpacity(lift()) else 1f }
-                .blur(if (liquid) thumb.thumbBlur(shown) else 0.dp, BlurredEdgeTreatment.Unbounded)
+                .graphicsLayer { alpha = if (liquid) lens.platter else 1f }
+                .blur(if (liquid) thumb.thumbBlur(lifted) else 0.dp, BlurredEdgeTreatment.Unbounded)
                 .dropShadow(CircleShape, thumb.shadow)
                 .background(thumb.colour, CircleShape),
         )

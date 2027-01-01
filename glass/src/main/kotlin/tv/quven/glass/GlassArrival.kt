@@ -133,6 +133,7 @@ internal class GlassArrival(private val seed: Rect, private val open: Rect, priv
  * @param modifier Modifier applied to the space it opens in.
  * @param glass The glass it is made of.
  * @param width The open panel's width, or [Dp.Unspecified] for its content's own.
+ * @param shown Turns the glass into what it shows at this frame, or `null` for the whole of it.
  * @param content Draws the panel.
  */
 @Composable
@@ -145,6 +146,7 @@ internal fun ArrivingPanel(
     modifier: Modifier,
     glass: PanelGlass,
     width: Dp = Dp.Unspecified,
+    shown: ((QuvenGlassStyle) -> QuvenGlassStyle)? = null,
     content: @Composable () -> Unit,
 ) {
     val reduceMotion = glass.reduceMotion
@@ -154,17 +156,17 @@ internal fun ArrivingPanel(
         state.progress.animateTo(if (expanded) 1f else 0f, from.motion.move(expanded, reduceMotion), since = state.touch.liftedAt)
     }
     val frame = remember { MorphFrame() }
-    val shown = { state.progress.value.coerceIn(0f, 1f) }
+    val arrived = { state.progress.value.coerceIn(0f, 1f) }
     val leading = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 0f else 1f
     Layout(
         modifier = modifier,
         content = {
-            ArrivingGlass(state, frame, { from.point(it) }, glass, Modifier.graphicsLayer { alpha = shown() })
+            ArrivingGlass(state, frame, { from.point(it) }, glass, shown, Modifier.graphicsLayer { alpha = arrived() })
             Box(
                 Modifier
                     .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
-                    .drawWithContent { frame.clipToBody(this) { drawContent() } }
-                    .inkApart { shown() < 1f }
+                    .drawWithContent { frame.clipToBody(this, frame.open.topLeft) { drawContent() } }
+                    .inkApart { arrived() < 1f }
                     .graphicsLayer {
                         val body = frame.body
                         val open = frame.open
@@ -175,8 +177,7 @@ internal fun ArrivingPanel(
                         scaleY = zoom
                         translationX = lerp(body.left - open.left, body.right - open.right, leading)
                         translationY = body.top - open.top
-                        alpha = shown()
-                        renderEffect = contentBlur((1f - alpha) * ArrivalBlur.toPx())
+                        alpha = arrived()
                     },
             ) { content() }
         },
@@ -198,12 +199,19 @@ internal fun ArrivingPanel(
 
 /** Draws the body of glass at this frame, joined to the panel's point where it keeps one. */
 @Composable
-private fun ArrivingGlass(state: QuvenGlassMorphState, frame: MorphFrame, point: (Rect) -> PanelPoint?, glass: PanelGlass, modifier: Modifier) {
+private fun ArrivingGlass(
+    state: QuvenGlassMorphState,
+    frame: MorphFrame,
+    point: (Rect) -> PanelPoint?,
+    glass: PanelGlass,
+    shown: ((QuvenGlassStyle) -> QuvenGlassStyle)?,
+    modifier: Modifier,
+) {
     val style = glass.style.receded(state.retreat())
     val backdrop = glass.backdrop
     val body = remember(frame) { BodyShape(frame) }
     val tip = remember(frame) { PointShape { point(frame.open) } }
-    QuvenGlassContainer(modifier, style = style, spacing = PointJoin, backdrop = backdrop) {
+    GlassContainer(modifier, style, PointJoin, backdrop, shown) {
         // The panel's glass never turns light.
         Box(Modifier.standingAt { frame.body }.liquidGlass(backdrop, style, body, adapts = false, finger = state.finger))
         // The static material draws surfaces apart, without a wedge.
@@ -245,6 +253,3 @@ private class PointShape(private val point: () -> PanelPoint?) : GlassFormShape 
 
 /** A point joins its panel over a short reach, so it reads as a point and not as a swell. */
 private val PointJoin = 8.dp
-
-/** The blur of the words as the panel sets out. */
-private val ArrivalBlur = 3.dp
