@@ -112,7 +112,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.20")
+implementation("tv.quven.glass:glass:4.1.21")
 ```
 
 To commit the artefact to your app instead, publish with
@@ -277,6 +277,6 @@ is hidden.
 
 ## Licence
 
-MIT, copyright [Quven Technologies S.R.L.](https://quven.tv) Keep the notice in `LICENSE` with every copy. The sample and
-the [iOS reference](docs/sample-and-reference.md) use Inter, under its own licence in `fonts/OFL.txt`; the library ships
-no font.
+MIT, copyright [Quven Technologies S.R.L.](https://quven.tv) Keep the notice in `LICENSE` with every copy. The library adds it
+to your app as `META-INF/tv.quven.glass/LICENSE`; leave that file in the package. The sample and the
+[iOS reference](docs/sample-and-reference.md) use Inter, under its own licence in `fonts/OFL.txt`; the library ships no font.

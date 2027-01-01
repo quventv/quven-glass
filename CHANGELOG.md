@@ -2,6 +2,11 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.21] - 2027-01-01
+
+### Added
+- The library adds its licence notice to your app, as `META-INF/tv.quven.glass/LICENSE`, and its version, as `META-INF/tv.quven.glass_glass.version`. You had to add the notice yourself.
+
 ## [4.1.20] - 2027-01-01
 
 ### Changed
