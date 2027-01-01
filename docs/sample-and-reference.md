@@ -75,6 +75,11 @@ whose selected words open a menu. `readings` does the same with words that canno
 `reference/ios/driver` presses, drags, turns and photographs either device from a list of steps, and `fidelity.py` scores the captures
 of both. `reference/bench/tools/frames.swift` cuts a recording into the frames about each touch.
 
+`motion.py` scores movement by the same measure, on films of both benches under one finger. The iOS bench writes the path of every
+touch to `touches.txt` in its documents, as the script `--es script` takes, so the Android bench performs the same gesture. Every frame the
+Apple device shows while a control moves is compared with the frames the other shows within a sixtieth of a second of it. Two films of one
+Apple device scored against each other give the most a comparison can reach.
+
 ## iOS reference
 
 Needs Xcode with the iOS 26 SDK or a later one; the readings of iOS 27 come from builds of Xcode 27. `reference/ios/build-simulator.sh` builds for the simulator. For a device, run

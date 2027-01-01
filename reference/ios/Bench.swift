@@ -215,9 +215,14 @@ private final class BenchMarkerHost: UIViewController {
     override var prefersHomeIndicatorAutoHidden: Bool { true }
 }
 
-/// Reports a finger landing and lifting without taking part in any gesture.
+/// Reports a finger landing and lifting without taking part in any gesture, and keeps its whole path in `touches.txt` among the
+/// app's documents, a line each of milliseconds, `down`, `move` or `up` and its place in points: the script Android's bench performs.
+/// A finger the system takes for a gesture of its own, as a context menu does, is written as lifted then.
 private final class BenchTouchWatch: UIGestureRecognizer {
     var onChange: (Bool) -> Void = { _ in }
+    private let path = URL.documentsDirectory.appending(path: "touches.txt")
+    private var began: TimeInterval?
+    private var lines: [String] = []
 
     init() {
         super.init(target: nil, action: nil)
@@ -228,9 +233,24 @@ private final class BenchTouchWatch: UIGestureRecognizer {
 
     override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { onChange(true) }
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { onChange(false); state = .failed }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { onChange(false); state = .failed }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { note("down", touches, event); onChange(true) }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { note("move", touches, event) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches, event) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lift(touches, event) }
+
+    private func lift(_ touches: Set<UITouch>, _ event: UIEvent) {
+        note("up", touches, event)
+        try? lines.joined(separator: "\n").write(to: path, atomically: true, encoding: .utf8)
+        onChange(false)
+        state = .failed
+    }
+
+    private func note(_ action: String, _ touches: Set<UITouch>, _ event: UIEvent) {
+        guard let touch = touches.first else { return }
+        let start = began ?? event.timestamp, place = touch.location(in: nil)
+        began = start
+        lines.append(String(format: "%.0f %@ %.2f %.2f", (event.timestamp - start) * 1000, action, place.x, place.y))
+    }
 }
 
 /// How far the picture is scrolled, moved on every frame while the bench sweeps.
@@ -394,7 +414,8 @@ struct BenchScene: View {
     var body: some View {
         switch scene {
         case "tabs": BenchTabs()
-        case "search": BenchSearch()
+        case "search": BenchSearch(titled: false)
+        case "search-page": BenchSearch(titled: true)
         case "bars": BenchBars()
         case "groups": BenchGroups()
         case "footgroups": BenchFootGroups()
@@ -995,8 +1016,9 @@ struct BenchTabs: View {
     }
 }
 
-/// The system's tab bar with Search beside it, which opens into a field.
+/// The system's tab bar with Search among its tabs, over the bare picture or, with [titled], as a page with its title and its field.
 struct BenchSearch: View {
+    let titled: Bool
     @State private var held = 0
     @State private var words = ""
 
@@ -1006,7 +1028,8 @@ struct BenchSearch: View {
             benchTab("Films", "play", 1)
             benchTab("Saved", "heart", 2)
             Tab(value: 3, role: .search) {
-                NavigationStack { BenchBackdrop().toolbar(.hidden, for: .navigationBar) }.searchable(text: $words, prompt: "Search")
+                NavigationStack { BenchBackdrop().navigationTitle("Search").toolbar(titled ? .visible : .hidden, for: .navigationBar) }
+                    .searchable(text: $words, prompt: "Films, series, actors")
             }
         }
         .tabBarMinimizeBehavior(.never)
