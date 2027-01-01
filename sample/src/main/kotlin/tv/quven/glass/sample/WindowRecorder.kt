@@ -52,7 +52,7 @@ internal class WindowRecorder(
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         PixelCopy.request(activity.window, region, bitmap, { result ->
             if (result == PixelCopy.SUCCESS) {
-                // Each frame goes to its file at once, so a long recording of a large region never fills the memory.
+                // Each frame is written at once, which bounds the memory used.
                 val pixels = ByteBuffer.allocate(bitmap.byteCount)
                 bitmap.copyPixelsToBuffer(pixels)
                 File(folder, "frame-%03d.rgba".format(times.size)).writeBytes(pixels.array())

@@ -61,7 +61,6 @@ public data class QuvenGlassRim(
     internal fun shinesOn(screen: GlassScreen): Float = if (screen.isTablet) shines * onTablet else shines
 
     public companion object {
-        // Read on an iPad against the same pages on an iPhone.
         private const val TabletShare = 0.78f
 
         private val LeastOutlook = 11.2.dp
@@ -69,10 +68,10 @@ public data class QuvenGlassRim(
 
         private val Line = 0.5.dp
 
-        /** Gets the rim of frosted glass, which mirrors the page outside it, measured on an iPhone with iOS 27. */
+        /** Gets the rim of frosted glass, which mirrors the page outside it. */
         public val Frosted: QuvenGlassRim = QuvenGlassRim(mirrors = 1f, vivid = 2.07f, spares = 0f, bites = 0.7f)
 
-        /** Gets the rim of clear glass, which heightens what the glass bends, measured on an iPhone with iOS 27. */
+        /** Gets the rim of clear glass, which heightens what the glass bends. */
         public val Clear: QuvenGlassRim = QuvenGlassRim(mirrors = 0f, vivid = 1.36f, spares = 1f, bites = 0f)
 
         /** Gets a rim of white light. */
@@ -80,8 +79,8 @@ public data class QuvenGlassRim(
     }
 }
 
-/** How far what a rim mirrors goes, as a share of the distance of its middle, [QuvenGlassRim.outlook]. */
+/** The furthest place a rim mirrors, as a share of the distance of its middle, [QuvenGlassRim.outlook]. */
 internal const val MirrorFurthest = 1.5f
 
-// How many places between the nearest and the furthest the program reads for it, all alike.
+// The number of samples between the nearest and the furthest.
 internal const val MirrorLooks = 8

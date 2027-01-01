@@ -106,7 +106,7 @@ public fun QuvenGlassDatePicker(
     }
 }
 
-// The name of the month, a press on which turns the calendar to its wheels and back.
+// The month's name, which turns the calendar to its wheels.
 @Composable
 private fun MonthTitle(month: YearMonth, look: CalendarLook, turned: Boolean, onClick: () -> Unit) {
     Row(Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -116,7 +116,7 @@ private fun MonthTitle(month: YearMonth, look: CalendarLook, turned: Boolean, on
     }
 }
 
-// The names of the days over their columns, which are a seventh of the calendar and are not cut, so a name may stand between two pixels.
+// The names of the days, each centred over its column.
 @Composable
 private fun WeekdayNames(first: DayOfWeek, look: CalendarLook) {
     Box(Modifier.fillMaxWidth().padding(top = WeekdayDrop).height(WeekdayHeight), contentAlignment = Alignment.CenterStart) {
@@ -127,8 +127,7 @@ private fun WeekdayNames(first: DayOfWeek, look: CalendarLook) {
     }
 }
 
-// The days of a month, a week a row. Each stands in a square cell as wide as a seventh of the calendar, cut to a whole pixel: 48.33 pt on an
-// iPhone, 48.5 on an iPad.
+// The days of a month in square cells of whole pixels.
 @Composable
 private fun MonthDays(cells: List<LocalDate?>, look: CalendarLook, standingOf: (LocalDate) -> DayStanding, onSelect: (LocalDate) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -146,7 +145,7 @@ private fun Week(days: List<LocalDate?>, cell: Dp, look: CalendarLook, standingO
     }
 }
 
-// The wheels of the month and the year, which the calendar's title turns to, as Apple's picker does.
+// The wheels of the month and the year.
 @Composable
 private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, look: CalendarLook, modifier: Modifier, onMonth: (YearMonth) -> Unit) {
     val years = remember(range) { (range.start.year..range.endInclusive.year).toList() }
@@ -171,7 +170,7 @@ private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, look: C
 }
 
 /**
- * How a day stands in the calendar.
+ * Represents the state of a day in the calendar.
  *
  * @property chosen Whether it is the day chosen.
  * @property today Whether it is today.
@@ -180,7 +179,7 @@ private fun MonthWheels(month: YearMonth, range: ClosedRange<LocalDate>, look: C
 private class DayStanding(val chosen: Boolean, val today: Boolean, val offered: Boolean)
 
 /**
- * What a calendar is drawn with.
+ * Specifies the look of a calendar.
  *
  * @property accent The colour of today and of the mark beside the title.
  * @property words The typeface and colour of the words and the numbers.
@@ -225,7 +224,7 @@ private fun Day(date: LocalDate, standing: DayStanding, look: CalendarLook, onCl
     }
 }
 
-// The circle keeps to whole pixels, where the number at its middle need not.
+// The circle is cut to whole pixels; its number is not.
 private fun DrawScope.drawDayCircle(color: Color) {
     val across = minOf(size.minDimension - DayGap.toPx(), DaySize.toPx())
     val corner = Offset(((size.width - across) / 2f).roundToInt().toFloat(), ((size.height - across) / 2f).roundToInt().toFloat())

@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** How a sidebar stands at the start of its parent, and where a split view's detail stands beside it. */
+/** Defines how a sidebar stands at the start of its parent, and where a split view's detail stands beside it. */
 @Immutable
 public sealed class QuvenGlassSidebarForm {
 
@@ -36,7 +36,7 @@ public sealed class QuvenGlassSidebarForm {
      */
     internal abstract fun detailStart(covered: Int): Int
 
-    /** A pane of glass floating inset from its parent's edges, the detail beside it, as on iPadOS 26. */
+    /** A pane of glass floating inset from its parent's edges, the detail beside it. */
     public data object Floating : QuvenGlassSidebarForm() {
         internal override val inset: Dp get() = 10.dp
         internal override val shape: Shape = RoundedCornerShape(24.dp)
@@ -46,7 +46,7 @@ public sealed class QuvenGlassSidebarForm {
     }
 
     /**
-     * A band of dark glass flush with its parent's start, top and bottom edges, as on iPadOS 27. The detail fills the parent and passes under
+     * A band of dark glass flush with its parent's start, top and bottom edges. The detail fills the parent and passes under
      * it: keep what has to be read past [QuvenGlassSplitScope.sidebarCover].
      */
     public data object Docked : QuvenGlassSidebarForm() {

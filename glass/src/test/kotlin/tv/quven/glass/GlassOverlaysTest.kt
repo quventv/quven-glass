@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -41,7 +42,7 @@ class GlassOverlaysTest {
         compose.setGlassContent {
             Box(Modifier.size(100.dp)) {
                 Box(Modifier.size(40.dp).quvenGlassSource(page).background(Color.Red))
-                // Drawn over the page and no part of it, as a bar of glass is.
+                // Drawn over the page, outside its recording.
                 Box(Modifier.testTag(Screen).size(40.dp).background(Color.Green)) {
                     Box(Modifier.size(40.dp).quvenGlassSource(together, over = page)) { Box(Modifier.size(20.dp).background(Color.Blue)) }
                 }
@@ -76,7 +77,7 @@ class GlassOverlaysTest {
             }
         }
 
-        // What an iPhone's chosen tab takes from the same glass, in levels of 255.
+        // The ink expected of a chosen tab, in levels of 255.
         listOf(79f, 61f, 67f, 55f).forEachIndexed { index, light ->
             val inked = compose.colourAt(Screen, index * 20 + 10, 10)
             assertEquals("over ${GlassColours[index]}", light, inked.red * 255f, 4f)
@@ -128,6 +129,21 @@ class GlassOverlaysTest {
     }
 
     @Test
+    fun ink_insideAPanelThatFadesIn_keepsItsColour_whereNoGlassIsUnderIt() {
+        compose.setGlassContent {
+            Box(Modifier.testTag(Screen).size(20.dp).background(Color.Black)) {
+                Box(Modifier.fillMaxSize().inkApart { true }.graphicsLayer { alpha = 0.5f }) {
+                    Box(Modifier.fillMaxSize().quvenGlassInk().background(Color(0xFFFF4245)))
+                }
+            }
+        }
+
+        val faded = compose.colourAt(Screen, 10, 10)
+        assertEquals(128f, faded.red * 255f, 2f)
+        assertEquals("no paler than the ink", 33f, faded.green * 255f, 2f)
+    }
+
+    @Test
     fun aNodeEnlargedAsDrawn_standsWhereItWouldDrawnAnew() {
         compose.setGlassContent {
             Column(Modifier.testTag(Screen).background(Color.Black)) {
@@ -144,14 +160,14 @@ class GlassOverlaysTest {
         assertEquals(anew, pictured)
     }
 
-    // The colours near the top start corner of a node and near its bottom end one.
+    // The colours at two opposite corners of a node.
     private fun cornersOf(tag: String): Pair<Color, Color> = compose.colourAt(tag, 10, 10) to compose.colourAt(tag, 30, 30)
 
     private companion object {
         const val Screen = "screen"
         const val Recorded = "recorded"
 
-        // Grey, red, green and yellow glass, as an iPhone lights it under a held lens.
+        // Grey, red, green and yellow glass.
         val GlassColours = listOf(Color(132, 132, 132), Color(255, 102, 102), Color(33, 254, 33), Color(252, 252, 0))
     }
 }

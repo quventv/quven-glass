@@ -122,7 +122,7 @@ class SheetGeometryTest {
             (geometry.shapeAt(geometry.topDrawn(drawn)) as RoundedCornerShape).bottomStart.toPx(Size(404f, 469f), Density(1f))
         }
 
-    // The top of a sheet drawn up by a share of the way from half height to full height.
+    // The top of a sheet at a share of its way up.
     private fun SheetGeometry.topDrawn(share: Float): Float = lerp(topOf(QuvenGlassSheetDetent.Medium), topOf(QuvenGlassSheetDetent.Large), share)
 
     private fun sheetIn(

@@ -58,7 +58,7 @@ public fun Modifier.quvenGlassMark(
         quvenGlassPill(style, shape)
     }
 
-// Draws behind the content with the shape's outline at the node's size, laid out once per size, and a path to draw it.
+// Draws behind the content with the shape's outline, cached by size.
 private fun Modifier.drawBehindOutline(shape: Shape, draw: DrawScope.(Outline, Path) -> Unit): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val path = Path()

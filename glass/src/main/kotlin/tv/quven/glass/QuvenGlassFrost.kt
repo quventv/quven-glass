@@ -50,8 +50,7 @@ public data class QuvenGlassFrost(
         get() = share == 1f && colour == 1f && shade == 1f && contrast == 0f
 
     /**
-     * Returns the picture's blur on a screen: the thinnest glass of an iPhone and of an iPad spreads an edge of the page over the same third of a
-     * pixel, three pixels to the point or two.
+     * Returns the picture's blur on a screen, never less than a third of a pixel.
      *
      * @param density The screen's.
      * @return The standard deviation, in pixels.

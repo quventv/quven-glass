@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 /** The glyphs an expanded edit menu gives the clipboard's and the selection's own actions, after the system's symbols. */
 internal object EditGlyphs {
 
-    // Declared before the glyphs, which read them as the object initialises.
+    // Declared before the glyphs, whose initialisers read them.
     private val Size = 24.dp
     private const val Viewport = 24f
     private const val Stroke = 1.6f

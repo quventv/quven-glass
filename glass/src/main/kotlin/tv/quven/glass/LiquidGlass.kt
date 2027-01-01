@@ -120,7 +120,7 @@ internal fun interface GlassPillSource {
 }
 
 /**
- * What a surface of Liquid Glass is drawn with, which its [LiquidGlassNode] reads.
+ * Represents the modifier element of a surface of Liquid Glass.
  *
  * @property backdrop The backdrop to stand over.
  * @property style The material.
@@ -215,8 +215,7 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
         followFinger()
     }
 
-    // Glass holding controls takes the pointer, keeping the press for them; interactive glass holding none is no target,
-    // as plain glass, and follows the finger its backdrop's source sees, so the press still reaches what lies beneath.
+    // Glass that holds no controls leaves the pointer to what lies beneath.
     private fun followFinger() {
         val holds = style.followsFinger && !style.touchPassesThrough && given.finger == null
         val held = finger
@@ -240,7 +239,7 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
         }
     }
 
-    // A finger the source sees within this surface presses it, though the touch belongs to what lies beneath, and carries the light with it.
+    // A finger the source sees within this surface presses it.
     private suspend fun watchBackdropFinger(watched: QuvenGlassBackdrop) {
         var press: PressInteraction.Press? = null
         snapshotFlow { watched.finger }.collect { at ->
@@ -294,11 +293,10 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
     }
 
     private fun surface(size: Size, offset: Offset): GlassSurface? {
-        // An empty surface would still join its neighbours at the point it stands on.
+        // An empty surface would still join its neighbours.
         if (size.minDimension <= 0f) return null
         val form = GlassForm.of(given.shape, size, requireLayoutDirection(), requireDensity()) ?: return null
-        // A press springing back passes below rest, so the surface shrinks a little before it settles; its light holds
-        // at 0.
+        // A press springing back passes below rest; its light does not.
         val springing = given.lift?.lift()?.takeIf { abs(it) > abs(press.value) } ?: press.value
         val lift = springing.coerceAtLeast(0f)
         val swell = springing * style.pressGrowth * min(size.width, size.height) / 2f
@@ -338,8 +336,7 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
         return given.adapts && style.adaptation != null && own.size.toSize().minDimension < with(requireDensity()) { style.thickSize.toPx() }
     }
 
-    // The backdrop's brightness is read under the surface and AdaptationReach around it, as far as the backdrop goes: a
-    // probe per surface is not free, and only glass that may turn light asks for one.
+    // Each probe has a cost; only adapting glass asks for one.
     private suspend fun backdropReading(): Float? {
         val own = coordinates?.takeIf { it.isAttached && !painter.isInsideSource } ?: return null
         val density = requireDensity()
@@ -370,11 +367,11 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
     private fun followPresses() {
         if (!isAttached) return
         val source = if (style.touchPassesThrough) passingPresses else given.interactionSource
-        press.follow(coroutineScope, source) { held -> PressSprings(style.slideSpring()).spec(held, given.reduceMotion) }
-        // A light given to it belongs to what carries it: this glass draws it alone.
+        press.follow(coroutineScope, source, fingerLight.finger) { held -> PressSprings(style.slideSpring<Float>().after(TouchAnswerMillis)).spec(held, given.reduceMotion) }
+        // The light of the finger belongs to this surface alone.
         if (given.finger == null) fingerLight.follow(coroutineScope, source)
     }
 }
 
-// Measured on an iPad: glass turns light on the brightness of the backdrop this far around its surface as well as under it.
+// How far around a surface its adaptation reads the backdrop.
 private val AdaptationReach = 40.dp

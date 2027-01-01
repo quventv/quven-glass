@@ -84,7 +84,7 @@ internal fun BoxScope.BenchTabBar(badges: Map<Int, String> = emptyMap()) {
     BenchTabTrack(held, { held = it }, Modifier.align(Alignment.BottomCenter).padding(bottom = 21.dp), badges)
 }
 
-// The words of an iPad's bar: the chosen one heavier, the others a little smaller.
+// The words of a top bar, the chosen one heavier.
 private val TopChosen = BenchText.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 private val TopOther = BenchText.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Medium)
 
@@ -168,7 +168,7 @@ internal fun RowScope.BenchTabFaces(held: Int) {
     }
 }
 
-// The ink of a tab's glyph and words on the glass, a badge left as it is.
+// The ink of a tab; a badge keeps its colours.
 private fun Modifier.tabInk(chosen: Boolean): Modifier = if (chosen) quvenGlassInk() else quvenGlassLabel()
 
 @Composable

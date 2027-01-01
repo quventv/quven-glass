@@ -1,12 +1,8 @@
 package tv.quven.glass.sample
 
-import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,19 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -62,48 +48,30 @@ import kotlinx.coroutines.launch
 import tv.quven.glass.LocalQuvenGlassBackdrop
 import tv.quven.glass.QuvenGlassActivityIndicator
 import tv.quven.glass.QuvenGlassActivityIndicatorSize
-import tv.quven.glass.QuvenGlassAlert
-import tv.quven.glass.QuvenGlassAlertAction
-import tv.quven.glass.QuvenGlassAlertRole
 import tv.quven.glass.QuvenGlassButton
 import tv.quven.glass.QuvenGlassButtonSize
 import tv.quven.glass.QuvenGlassCircularGauge
-import tv.quven.glass.QuvenGlassConfirmationDialog
-import tv.quven.glass.QuvenGlassContextMenuBox
 import tv.quven.glass.QuvenGlassDatePicker
 import tv.quven.glass.QuvenGlassDisclosureGroup
 import tv.quven.glass.QuvenGlassGauge
 import tv.quven.glass.QuvenGlassGaugeStyle
 import tv.quven.glass.QuvenGlassIconButton
-import tv.quven.glass.QuvenGlassMenuBox
-import tv.quven.glass.QuvenGlassMenuChoice
-import tv.quven.glass.QuvenGlassMenuChoices
-import tv.quven.glass.QuvenGlassMenuDivider
-import tv.quven.glass.QuvenGlassMenuItem
 import tv.quven.glass.QuvenGlassPageControl
-import tv.quven.glass.QuvenGlassPopover
 import tv.quven.glass.QuvenGlassProgressBar
 import tv.quven.glass.QuvenGlassPullToRefresh
 import tv.quven.glass.QuvenGlassScrollEdgeStyle
 import tv.quven.glass.QuvenGlassSegmentedControl
-import tv.quven.glass.QuvenGlassSheet
 import tv.quven.glass.QuvenGlassSheetDetent
 import tv.quven.glass.QuvenGlassSlider
 import tv.quven.glass.QuvenGlassStepper
 import tv.quven.glass.QuvenGlassStyle
-import tv.quven.glass.QuvenGlassSubmenu
 import tv.quven.glass.QuvenGlassSwipeAction
 import tv.quven.glass.QuvenGlassSwipeActions
 import tv.quven.glass.QuvenGlassSwitch
 import tv.quven.glass.QuvenGlassTextField
-import tv.quven.glass.QuvenGlassToolbarGroup
-import tv.quven.glass.QuvenGlassToolbarItem
-import tv.quven.glass.QuvenGlassToolbarMenu
 import tv.quven.glass.QuvenGlassWheelPicker
 import tv.quven.glass.quvenEvenInk
-import tv.quven.glass.quvenGlassAnchor
 import tv.quven.glass.quvenLiquidGlass
-import tv.quven.glass.rememberQuvenGlassMorphState
 
 /** The scenes of the bench by name, each control where the iOS reference's bench places the system's. */
 private val Scenes: Map<String, @Composable BoxScope.() -> Unit> = mapOf(
@@ -155,11 +123,11 @@ internal fun BenchScene(scene: String) {
     Box(Modifier.fillMaxSize(), content = checkNotNull(Scenes[scene]) { "No scene is named $scene." })
 }
 
-private fun Modifier.at(x: Float, y: Float): Modifier = offset(x.dp, y.dp).wrapContentSize(Alignment.TopStart, unbounded = true)
+internal fun Modifier.at(x: Float, y: Float): Modifier = offset(x.dp, y.dp).wrapContentSize(Alignment.TopStart, unbounded = true)
 
 internal fun Modifier.at(x: Int, y: Int): Modifier = at(x.toFloat(), y.toFloat())
 
-// Panels of four heights across the page, for how far each gathers the light beside it.
+// Panels of four heights across the page.
 @Composable
 private fun BenchReach() {
     listOf(60 to 100, 180 to 140, 340 to 200, 560 to 260).forEach { (y, height) ->
@@ -214,7 +182,7 @@ private fun BenchButtons() {
 }
 
 @Composable
-private fun Disc(glyph: String, diameter: Dp, size: Dp, modifier: Modifier = Modifier, shown: Boolean = true, onClick: () -> Unit = {}) {
+internal fun Disc(glyph: String, diameter: Dp, size: Dp, modifier: Modifier = Modifier, shown: Boolean = true, onClick: () -> Unit = {}) {
     QuvenGlassButton(onClick, modifier.size(diameter).graphicsLayer { alpha = if (shown) 1f else 0f }) { ink -> BenchGlyph(glyph, size, ink) }
 }
 
@@ -232,7 +200,7 @@ private fun BenchValues() {
     QuvenGlassSwitch(true, {}, Modifier.at(196, 80), enabled = false)
     Box(Modifier.offset(24.dp, 130.dp).width(372.dp)) { QuvenGlassSlider(level, { level = it }) }
     Box(Modifier.offset(24.dp, 180.dp).width(372.dp)) { QuvenGlassSlider(stars, { stars = it }, valueRange = 0f..5f, steps = 4) }
-    // The library's control keeps 8 of room above and below its track for the finger.
+    // The control includes 8 dp of touch room around its track.
     BenchSegments(segment, { segment = it }, Modifier.at(24, 232), 372.dp)
     QuvenGlassStepper({ count-- }, { count++ }, "Fewer", "More", Modifier.at(24, 300))
     Box(Modifier.offset(150.dp, 300.dp).size(160.dp, 30.dp), contentAlignment = Alignment.Center) { QuvenGlassPageControl(5, page, { page = it }) }
@@ -272,7 +240,7 @@ private fun BoxScope.BenchFields() {
     QuvenGlassActivityIndicator(Modifier.at(150, 362), QuvenGlassActivityIndicatorSize.Small)
 }
 
-// A line of short words across a field, to see where along the window the menu of a selection stands.
+// Short words across a field, for the edit menu's position.
 @Composable
 private fun BoxScope.BenchAcross() {
     var words by remember { mutableStateOf("one two six ten one two six ten one two") }
@@ -300,179 +268,6 @@ private fun BoxScope.BenchCalendar() {
 }
 
 @Composable
-private fun BenchMenus() {
-    var order by remember { mutableIntStateOf(1) }
-    var ascending by remember { mutableStateOf(true) }
-    val orders = listOf("Title", "Year", "Added")
-    MenuDisc("list", Modifier.at(24, 90)) {
-        Entry("Collection", "list")
-        Entry("Favorites", "heart")
-        Entry("Saved", "bookmark")
-    }
-    MenuDisc("more", Modifier.at(340, 90)) {
-        QuvenGlassMenuChoices(orders, orders[order], label = { it }, onSelect = { order = orders.indexOf(it) })
-        QuvenGlassMenuDivider()
-        QuvenGlassMenuChoice("Ascending", ascending, { ascending = !ascending }, role = Role.Checkbox)
-        QuvenGlassMenuDivider()
-        Entry("Share", "share")
-        QuvenGlassMenuItem("Unavailable", {}, icon = benchGlyph("info"), enabled = false)
-        QuvenGlassMenuItem("Remove", {}, icon = benchGlyph("trash"), destructive = true)
-    }
-    MenuDisc("moon", Modifier.at(24, 440)) {
-        QuvenGlassMenuItem("15 minutes", {})
-        QuvenGlassMenuItem("30 minutes", {})
-        QuvenGlassMenuItem("End of chapter", {})
-        QuvenGlassMenuItem("Off", {}, destructive = true)
-    }
-    MenuDisc("plus", Modifier.at(24, 800)) {
-        Entry("Collection", "list")
-        Entry("Message", "mail")
-        Entry("Order", "star")
-    }
-    MenuDisc("info", Modifier.at(340, 440)) {
-        Entry("Download", "bookmark")
-        QuvenGlassSubmenu("Share", icon = benchGlyph("share")) {
-            Entry("Message", "mail")
-            Entry("Mail", "mail")
-        }
-    }
-}
-
-/** Menus at the screen's four corners, two that hang and two that rise, each with a menu inside it at another row. */
-@Composable
-private fun BenchSubmenus() {
-    MenuDisc("list", Modifier.at(24, 90)) { NestedEntries(at = 1, "Message", "Mail") }
-    MenuDisc("more", Modifier.at(340, 90)) { NestedEntries(at = 3, "Message", "Mail", "Library", "Star") }
-    MenuDisc("plus", Modifier.at(24, 800)) { NestedEntries(at = 1, "Message", "Mail") }
-    MenuDisc("info", Modifier.at(340, 800)) { NestedEntries(at = 3, "Message", "Mail", "Library", "Star") }
-}
-
-// Where a tablet's window parts the rules that place a second menu: clear of the window's foot, short beside a tall one, and against its end.
-@Composable
-private fun BenchWideSubmenus() {
-    MenuDisc("plus", Modifier.at(24, 640)) { NestedEntries(at = 1, "Message", "Mail", "Library", "Star") }
-    MenuDisc("info", Modifier.at(440, 640)) { NestedEntries(at = 3, "Message", "Mail") }
-    MenuDisc("more", Modifier.at(1090, 90)) { NestedEntries(at = 1, "Message", "Mail") }
-}
-
-@Composable
-private fun NestedEntries(at: Int, vararg inside: String) {
-    val rows = listOf("Collection" to "list", "Order" to "star", "Saved" to "bookmark")
-    val glyphs = mapOf("Message" to "mail", "Mail" to "mail", "Library" to "list", "Star" to "star")
-    for (place in 0..rows.size) {
-        if (place == at) QuvenGlassSubmenu("Share", icon = benchGlyph("share")) { inside.forEach { Entry(it, glyphs.getValue(it)) } }
-        rows.getOrNull(place)?.let { (name, icon) -> Entry(name, icon) }
-    }
-}
-
-@Composable
-private fun Entry(name: String, glyph: String) = QuvenGlassMenuItem(name, {}, icon = benchGlyph(glyph))
-
-@Composable
-private fun MenuDisc(glyph: String, modifier: Modifier, entries: @Composable ColumnScope.() -> Unit) {
-    QuvenGlassMenuBox(menu = entries, face = { Box(Modifier.fillMaxSize(), Alignment.Center) { BenchGlyph(glyph, 24.dp, Color.White) } }) {
-        Disc(glyph, 56.dp, 24.dp, modifier.menuAnchor(), shown = !isMenuShown, onClick = ::openMenu)
-    }
-}
-
-@Composable
-private fun BenchContext() {
-    Card(Color(0xFFFF9230), 24, 200)
-    Card(Color(0xFF0091FF), 246, 560)
-}
-
-@Composable
-private fun Card(colour: Color, x: Int, y: Int) {
-    QuvenGlassContextMenuBox(
-        menu = {
-            Entry("Play", "play")
-            Entry("Save", "bookmark")
-            QuvenGlassMenuItem("Remove", {}, icon = benchGlyph("trash"), destructive = true)
-        },
-        onClick = {},
-        modifier = Modifier.at(x, y),
-    ) { Box(Modifier.size(150.dp, 200.dp).background(colour, RoundedCornerShape(14.dp))) }
-}
-
-// Confirmations that say no more than their title: a short one beside its button, a long one and one of two actions.
-@Composable
-private fun BenchAsks() {
-    BenchAsk("Short", 24, "Remove?", "Remove")
-    BenchAsk("Long", 150, "Remove this collection and every title it holds?", "Remove")
-    BenchAsk("Two", 280, "Remove this collection?", "Remove", "Remove with files")
-}
-
-@Composable
-private fun BenchAsk(name: String, x: Int, title: String, vararg actions: String) {
-    var asks by remember { mutableStateOf(false) }
-    val asking = rememberQuvenGlassMorphState()
-    Opener(name, Modifier.at(x, 90).quvenGlassAnchor(asking)) { asks = true }
-    QuvenGlassConfirmationDialog(
-        state = asking,
-        expanded = asks,
-        title = title,
-        actions = actions.map { QuvenGlassAlertAction(it, { asks = false }, QuvenGlassAlertRole.Destructive) },
-        onDismissRequest = { asks = false },
-        textStyle = BenchText,
-    )
-}
-
-@Composable
-private fun BenchDialogs(detents: List<QuvenGlassSheetDetent>) {
-    var alert by remember { mutableStateOf(false) }
-    var confirmation by remember { mutableStateOf(false) }
-    var sheet by remember { mutableStateOf(false) }
-    var popover by remember { mutableStateOf(false) }
-    val point = rememberQuvenGlassMorphState()
-    val asking = rememberQuvenGlassMorphState()
-    Opener("Alert", Modifier.at(24, 90)) { alert = true }
-    Opener("Confirm", Modifier.at(150, 90).quvenGlassAnchor(asking)) { confirmation = true }
-    Opener("Sheet", Modifier.at(280, 90)) { sheet = true }
-    Opener("Popover", Modifier.at(150, 440).quvenGlassAnchor(point)) { popover = true }
-    if (alert) {
-        QuvenGlassAlert(
-            title = "Remove this collection?",
-            message = "Its titles stay in the library.",
-            actions = listOf(
-                QuvenGlassAlertAction("Cancel", { alert = false }, QuvenGlassAlertRole.Cancel),
-                QuvenGlassAlertAction("Remove", { alert = false }, QuvenGlassAlertRole.Destructive),
-            ),
-            onDismissRequest = { alert = false },
-        )
-    }
-    QuvenGlassConfirmationDialog(
-        state = asking,
-        expanded = confirmation,
-        title = "Remove this collection?",
-        actions = listOf(QuvenGlassAlertAction("Remove", { confirmation = false }, QuvenGlassAlertRole.Destructive)),
-        onDismissRequest = { confirmation = false },
-        message = "Its titles stay in the library.",
-        textStyle = BenchText,
-    )
-    if (sheet) {
-        QuvenGlassSheet(onDismissRequest = { sheet = false }, detents = detents) {
-            Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BasicText("Sheet", style = BenchText.copy(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold).quvenEvenInk())
-                BasicText("Drag it up to full height.", style = BenchText.copy(color = Secondary, fontSize = 17.sp).quvenEvenInk())
-            }
-        }
-    }
-    QuvenGlassPopover(point, popover, { popover = false }, Modifier.width(280.dp)) {
-        Column(Modifier.padding(start = 18.dp, top = 18.67.dp, end = 20.dp, bottom = 20.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
-            // As wide as its longest line, which is how wide SwiftUI draws a text that wraps.
-            Column(Modifier.width(174.dp), Arrangement.spacedBy(10.dp)) {
-                BasicText("Popover", style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk())
-                BasicText("A panel that points at its control.", style = BenchText.copy(color = Secondary, fontSize = 17.sp).quvenEvenInk())
-            }
-        }
-    }
-}
-
-@Composable
-private fun Opener(name: String, modifier: Modifier, onClick: () -> Unit) =
-    QuvenGlassButton(onClick, name, modifier, size = QuvenGlassButtonSize.Large, textStyle = BenchText)
-
-@Composable
 private fun BenchPresses() {
     var on by remember { mutableStateOf(false) }
     var level by remember { mutableFloatStateOf(0.4f) }
@@ -496,7 +291,7 @@ private fun BenchInteractive() = listOf(
     DpRect(20.dp, 580.dp, 400.dp, 840.dp),
 ).forEach { piece -> Glass(QuvenGlassStyle.Standard.interactive(), RoundedCornerShape(28.dp), piece.size, piece.left.value.toInt(), piece.top.value.toInt()) }
 
-// Long pieces of glass of seven heights, five interactive and two buttons, for how far the light about a finger reaches on each.
+// Long glass of seven heights, interactive and buttons.
 @Composable
 private fun BenchHeights() {
     listOf(30, 40, 50, 62, 80).forEachIndexed { row, height ->
@@ -515,51 +310,7 @@ private fun BenchTints() = listOf(0xFF0A64E8, 0xFFC83228, 0xFF28A046, 0xFF808080
     }
 }
 
-/**
- * Where a navigation bar stands its buttons and its title.
- *
- * @property side The room between the buttons and the window's sides.
- * @property top The room above them.
- * @property apart The room between two groups.
- * @property title Where the title stands across.
- * @property titleStart The room before it, where it stands at the start.
- * @property titleTop The room above the title.
- */
-private class BarPlaces(val side: Dp, val top: Dp, val apart: Dp, val title: Alignment, val titleStart: Dp, val titleTop: Dp)
-
-private val PhoneBar = BarPlaces(side = 20.dp, top = 68.dp, apart = 10.6.dp, title = Alignment.TopStart, titleStart = 76.dp, titleTop = 80.dp)
-private val TabletBar = BarPlaces(side = 10.dp, top = 10.dp, apart = 12.2.dp, title = Alignment.TopCenter, titleStart = 0.dp, titleTop = 22.dp)
-
-@Composable
-private fun BoxScope.BenchBars(places: BarPlaces) {
-    Row(Modifier.align(Alignment.TopStart).padding(start = places.side, top = places.top, end = places.side).fillMaxWidth(), Arrangement.SpaceBetween) {
-        QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("back"), "Back") {}))
-        Row(horizontalArrangement = Arrangement.spacedBy(places.apart)) {
-            QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("share"), "Share") {}, QuvenGlassToolbarItem(barGlyph("heart"), "Like") {}))
-            QuvenGlassToolbarGroup(listOf(QuvenGlassToolbarItem(barGlyph("more"), "More") {}))
-        }
-    }
-    BasicText(
-        "Library",
-        Modifier.align(places.title).padding(start = places.titleStart, top = places.titleTop),
-        style = BenchText.copy(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).quvenEvenInk(),
-    )
-}
-
-// Where the iPhone's navigation bar stands its trailing group.
-@Composable
-private fun BoxScope.BenchGroupMenu() {
-    var chosen by remember { mutableIntStateOf(0) }
-    QuvenGlassToolbarGroup(
-        listOf(
-            QuvenGlassToolbarMenu(barGlyph("share"), "Day") { repeat(4) { day -> QuvenGlassMenuChoice("Day ${day + 1}", selected = day == chosen, onClick = { chosen = day }) } },
-            QuvenGlassToolbarItem(barGlyph("heart"), "Like") {},
-        ),
-        Modifier.align(Alignment.TopEnd).padding(top = 68.dp, end = 20.dp),
-    )
-}
-
-// A line of 17 pt and its padding, which the system rounds up to a pixel.
+// A line of 17 pt and its padding, rounded up.
 private val ListRow = 50.57.dp
 
 @Composable
@@ -587,44 +338,9 @@ private fun BoxScope.BenchList() {
     }
 }
 
-@Composable
-internal fun BenchGlyph(name: String, size: Dp, colour: Color) {
-    androidx.compose.foundation.Image(benchGlyph(name), null, Modifier.size(size), colorFilter = ColorFilter.tint(colour))
-}
-
-/** Returns the glyph named in the file both benches read. */
-@Composable
-internal fun benchGlyph(name: String): Painter {
-    val context = LocalContext.current
-    return rememberVectorPainter(remember(name) { readGlyph(context, name) })
-}
-
-/** Returns a glyph with the room about it a toolbar's 26 dp ask for, so it stands as large as the system draws it there. */
-@Composable
-internal fun barGlyph(name: String): Painter {
-    val context = LocalContext.current
-    return rememberVectorPainter(remember(name) { readGlyph(context, name) })
-}
-
-private fun readGlyph(context: Context, name: String, room: Float = 0f): ImageVector =
-    ImageVector.Builder(name, 24.dp, 24.dp, 24f + 2 * room, 24f + 2 * room).apply {
-        addGroup(translationX = room, translationY = room)
-        context.assets.open("glyphs.txt").bufferedReader().useLines { lines ->
-            lines.filter { it.startsWith("$name|") }.forEach { line ->
-                val (_, width, path) = line.split('|')
-                val nodes = PathParser().parsePathString(path).toNodes()
-                val stroke = width.toFloat()
-                if (stroke == 0f) addPath(nodes, fill = SolidColor(Color.Black))
-                else addPath(nodes, stroke = SolidColor(Color.Black), strokeLineWidth = stroke, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
-            }
-        }
-        clearGroup()
-    }.build()
-
 private val Accent = Color(0xFFE8540E)
 internal val SystemBlue = Color(0xFF0091FF)
 private val SystemRed = Color(0xFFFF4245)
-private val Secondary = Color.White.copy(alpha = 0.6f)
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private val Inter = FontFamily((1..9).map { step ->

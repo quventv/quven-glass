@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -19,13 +18,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import kotlin.math.pow
-import kotlinx.coroutines.flow.collectLatest
 
-/**
- * How the pill of a [QuvenGlassSegmentedTrack] lifts under a press or on its way to another option: within the track's
- * own glass, into a lens of clear glass over the track, as Apple's tab bar lifts its selection, or not at all.
- */
+/** Defines how the pill of a [QuvenGlassSegmentedTrack] lifts under a press or between two options. */
 internal sealed interface PillLifting {
 
     /**
@@ -113,13 +107,20 @@ internal sealed interface PillLifting {
         private val together = QuvenGlassBackdrop()
 
         override fun pill(motion: GlassPillMotion, frame: PillFrame, rect: Rect, radius: Float): GlassPill {
-            val body = lensAbout(rect.center, Size(frame.restWidth, frame.restHeight), LensGrowth.inPixels(frame.density), lens.value)
+            val body = lens(motion, frame, rect.center)
             return GlassPill(body, radius * body.height / rect.height, motion.alpha.value * platterUnder(lens.value), lens = 0f, lift = 0f)
         }
 
         override fun body(motion: GlassPillMotion, optionHeight: Dp, density: Density): Rect {
             val pill = motion.frame(optionHeight, density)
-            return lensAbout(pill.rect.center, Size(pill.restWidth, pill.restHeight), LensGrowth.inPixels(pill.density), lens.value)
+            return lens(motion, pill, pill.rect.center)
+        }
+
+        // On its way a lens has half its height.
+        private fun lens(motion: GlassPillMotion, pill: PillFrame, centre: Offset): Rect {
+            val growth = LensGrowth.inPixels(pill.density)
+            val height = growth.height * smoothstep(PlatterGone, LensWhole, lens.value) * (1f + motion.nearness) / 2f
+            return lensAbout(centre, Size(pill.restWidth, pill.restHeight), growth.copy(height = height), lens.value)
         }
 
         override fun magnification(): Float = 1f + look.magnifies * lens.value
@@ -129,11 +130,11 @@ internal sealed interface PillLifting {
         @Composable
         override fun BoxScope.Lens(motion: GlassPillMotion, optionHeight: Dp, growth: TrackGrowth) {
             LaunchedEffect(motion) {
-                snapshotFlow { motion.press.targetValue > 0f || motion.isCrossing }.collectLatest { lens.follow(it) }
+                lens.follow(motion.finger) { motion.finger.isDown || motion.isCrossing }
             }
             val shown by remember { derivedStateOf { lens.value > 0f } }
             if (!shown) return
-            // The lens stands over the track, apart from any container its glass would otherwise join.
+            // The lens joins no container's glass.
             CompositionLocalProvider(LocalGlassContainer provides null) {
                 val frame: Density.() -> Rect = { growth.carried(body(motion, optionHeight, this), this) }
                 Box(
@@ -166,15 +167,22 @@ internal fun lensAbout(centre: Offset, rest: Size, growth: Size, lift: Float): R
 }
 
 /**
- * Returns how much of the platter shows under a tab bar's lens: it stays until the lens has all but lifted.
+ * Returns how much of the platter shows under a tab bar's lens: it stays until the lens has all but lifted, and goes at once.
  *
  * @param lift How far the lens has lifted.
  * @return The opacity, from 0 to 1.
  */
-internal fun platterUnder(lift: Float): Float = 1f - lift.coerceIn(0f, 1f).pow(5)
+internal fun platterUnder(lift: Float): Float = 1f - smoothstep(PlatterStays, PlatterGone, lift)
 
-/** How much larger the lens is than the pill it lifts from, before the track grows it, as the dark line about it tells on an iPhone with iOS 27. */
+/** The growth of the lens over the pill it lifts from. */
 private val LensGrowth = DpSize(16.dp, 16.dp)
+
+/** The shares of the lift between which the platter goes. */
+private const val PlatterStays = 0.66f
+private const val PlatterGone = 0.79f
+
+/** The share of the lift by which the lens has its whole height. */
+private const val LensWhole = 0.95f
 
 /** The share of the lift by which the lens has fully appeared. */
 private const val LensShown = 0.3f
@@ -187,29 +195,29 @@ private const val LensShown = 0.3f
  */
 internal class TabLens(val magnifies: Float, val material: QuvenGlassStyle) {
     companion object {
-        /** How much larger an iPhone draws the tab its lens holds. */
+        /** The scale of the tab under the lens of a phone's bar. */
         private const val PhoneMagnifies = 0.158f
 
-        // The edge of the lens over a bar 44 pt tall, that of an iPad and that of an iPhone on its side.
+        // The edge of the lens over a bar 44 pt tall.
         private val LowEdge =
             GlassLensThumb.heldEdge(fold = 8.3.dp, gathers = true).copy(bevel = 4.64.dp, parting = 4.8.dp, partingWidth = 9.9.dp, outset = 0.09.dp, partingSides = 1.45.dp)
 
         private fun glass(shines: Float, edge: QuvenGlassLens): QuvenGlassStyle =
             GlassLensThumb.LensMaterial.copy(rim = GlassLensThumb.LensMaterial.rim.copy(shines = shines), lens = edge)
 
-        /** Gets the lens of an iPhone's bar, 71 pt tall. */
+        /** Gets the lens of a phone's bar. */
         val Phone: TabLens = TabLens(
             magnifies = PhoneMagnifies,
             glass(shines = 0.57f, GlassLensThumb.heldEdge(fold = 15.4.dp, gathers = true).copy(bevel = 7.37.dp, parting = 6.37.dp, partingWidth = 13.8.dp, outset = 0.09.dp)),
         )
 
-        /** Gets the lens of the bar at the top of an iPad's window, 53.5 pt tall, read upright and on its side: it leaves the words at their size. */
+        /** Gets the lens of the bar at the top of a tablet's window, which leaves the words at their size. */
         val Tablet: TabLens = TabLens(
             magnifies = 0f,
             glass(shines = 1.18f, LowEdge),
         )
 
-        /** Gets the lens of an iPhone's bar with the phone on its side, 54 pt tall: the edge of an iPad's, over a tab drawn larger. */
+        /** Gets the lens of a phone's bar with the phone on its side. */
         val PhoneOnItsSide: TabLens = TabLens(magnifies = PhoneMagnifies, glass(shines = 0.85f, LowEdge))
     }
 }

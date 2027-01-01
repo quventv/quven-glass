@@ -100,7 +100,10 @@ private val DotSize = 7.33.dp
 private val DotGap = 10.33.dp
 private val PageControlContainer = Color(red = 49, green = 49, blue = 49).copy(alpha = 0.63f)
 
-/** What the system draws under the dots: no glass but what lies within its own bounds, blurred and held low, without a rim, a lens or a shadow. */
+/**
+ * The material under the dots: no glass but what lies within its own bounds, blurred and held low, without a rim, a lens or a
+ * shadow.
+ */
 private val ContainerMaterial: QuvenGlassStyle = QuvenGlassStyle(
     ground = PageControlContainer,
     trackTop = Color.Transparent,

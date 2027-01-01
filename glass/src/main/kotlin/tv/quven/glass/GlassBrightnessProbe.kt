@@ -43,8 +43,7 @@ internal class GlassBrightnessProbe {
     private var drawn: CompletableDeferred<Unit>? = null
 
     init {
-        // Every image is taken off the queue as it arrives, waited for or not: a full queue would stall the
-        // render thread the whole window shares.
+        // A full queue would stall the window's render thread.
         reader.setOnImageAvailableListener({ ready ->
             ready.acquireLatestImage()?.use { image -> synchronized(pixels) { read(image) } }
             drawn?.complete(Unit)
@@ -114,7 +113,7 @@ internal class GlassBrightnessProbe {
         const val NoFrame = HardwareRenderer.SYNC_LOST_SURFACE_REWARD_IF_FOUND or
             HardwareRenderer.SYNC_CONTEXT_IS_STOPPED or HardwareRenderer.SYNC_FRAME_DROPPED
 
-        // One thread for every probe of the process takes the images off their queues.
+        // One thread drains the queues of every probe in the process.
         val Consumer: Handler by lazy { Handler(HandlerThread(Name).apply { start() }.looper) }
     }
 }

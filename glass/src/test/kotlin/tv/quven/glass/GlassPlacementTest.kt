@@ -16,7 +16,7 @@ class GlassPlacementTest {
 
     @Test
     fun aStandingCapsule_keepsToItsRectangle_whereItsNodeKeepsToWholePixels() {
-        // The node of this rectangle stands at 10, 21 and is 30 by 17.
+        // The node stands at 10, 21 and is 30 by 17.
         val form = formOf(Rect(10.4f, 20.7f, 40.2f, 37.9f))!!
 
         assertEquals(0.4f, form.rect.left, Tolerance)

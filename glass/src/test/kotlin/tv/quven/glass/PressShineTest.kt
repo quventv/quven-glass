@@ -19,7 +19,7 @@ class PressShineTest {
 
     @Test
     fun aLongerPiece_shinesByItsThickness_andALittleEverywhere() {
-        // As read on an iPhone over glass of 91 levels of 255: how thick, the levels gained everywhere and at the finger, how far the light reaches.
+        // The thickness, the light everywhere, at the finger, and its reach.
         listOf(listOf(30f, 14f, 32f, 22.9f), listOf(40f, 13f, 34f, 31.8f), listOf(50f, 12.5f, 33f, 41.2f), listOf(62f, 11f, 31f, 52.3f), listOf(80f, 8.9f, 30f, 67.7f)).forEach { (thickness, everywhere, atFinger, reach) ->
             val size = DpSize(380.dp, thickness.dp)
             val shine = glass.shineOn(size)
@@ -58,7 +58,7 @@ class PressShineTest {
 
     @Test
     fun glassGrowsAsFarAsAButton_andAPanelLess() {
-        // As read on an iPhone: a piece 30 or 40 thick grows as a button does, a thicker one less.
+        // Thicker glass grows less.
         listOf(56 to 56, 380 to 30, 380 to 40).forEach { (width, height) -> assertEquals(glass.pressExpansion, glass.pressExpansionOn(DpSize(width.dp, height.dp))) }
         listOf(50 to 15.3f, 62 to 14f, 80 to 12f, 160 to 5f).forEach { (thickness, growth) ->
             assertEquals("$thickness thick", growth, glass.pressExpansionOn(DpSize(380.dp, thickness.dp)).value, 0.3f)

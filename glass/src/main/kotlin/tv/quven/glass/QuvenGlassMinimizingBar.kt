@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
  * of tabs folds into a circle at its start, carrying the held tab's glyph to its middle, and sinks a little into the bar;
  * the tabs' faces shrink and fade with it. Pressing the circle, or the content returning to its top, unfolds it again.
  * Given more room than the bar's width, as on a tablet, the resting bar stands centred in it and the minimized circle
- * travels to its start, as Apple's tab bar does on an iPad; given the bar's own width it keeps its place, as on a phone,
+ * travels to its start; given the bar's own width it keeps its place,
  * so what stands beside it does not move. An [accessory], such as a player's controls,
  * stands on its own glass above the bar, as wide as it, and comes down beside the circle while the bar is minimized,
  * narrowing before it falls and rising before it widens again.
@@ -50,6 +50,7 @@ import kotlin.math.roundToInt
  * instead; they answer no press, which belongs to the folded tabs.
  * @param heldGlyph Draws the held tab's glyph, centred in the square it is given.
  * @param accessory Draws the accessory's content in a row filling its capsule, or `null` for none.
+ * @param appearance The appearance the folding glass reports to what it draws, or `null` for one of its own.
  */
 @Composable
 public fun QuvenGlassMinimizingBar(
@@ -65,6 +66,7 @@ public fun QuvenGlassMinimizingBar(
     tabs: @Composable () -> Unit,
     tabsFace: @Composable RowScope.() -> Unit,
     heldGlyph: @Composable BoxScope.() -> Unit,
+    appearance: QuvenGlassAppearance? = null,
     accessory: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val progress = remember { Animatable(if (minimized) 1f else 0f) }
@@ -78,7 +80,7 @@ public fun QuvenGlassMinimizingBar(
         val inset = with(density) { BarSinkInset.toPx() }
         return@remember { minimizingBarFold(progress.value, minimizing = minimized, width, tall, inset) }
     }
-    // Derived, so the bar composes as it leaves its rest and as it comes back to it, and never on the way.
+    // Derived state composes at either end and never on the way.
     val atRest by remember(minimized) { derivedStateOf { progress.value == 0f && !minimized } }
     val item = remember(style) { style.forBarItems() }
     val bar = remember(style) { style.forTabBarContainers() }
@@ -103,6 +105,7 @@ public fun QuvenGlassMinimizingBar(
                     tabs = tabs,
                     tabsFace = tabsFace,
                     heldGlyph = heldGlyph,
+                    appearance = appearance,
                 )
             }
         }
@@ -169,13 +172,13 @@ public class QuvenGlassBarMinimizer(private val threshold: Float) {
     public var minimized: Boolean by mutableStateOf(false)
         private set
 
-    /** Grows the bar back, as a press on the minimized bar does. */
+    /** Expands the bar, as a press on the minimized bar does. */
     public fun expand() {
         minimized = false
         travel = 0f
     }
 
-    /** Grows the bar back and forgets how far the content has scrolled, for content that starts again at its top. */
+    /** Expands the bar and clears the distance scrolled, for content that starts again at its top. */
     public fun reset() {
         expand()
         position = 0f
@@ -214,7 +217,6 @@ public fun rememberQuvenGlassBarMinimizer(): QuvenGlassBarMinimizer {
     return remember(threshold) { QuvenGlassBarMinimizer(threshold) }
 }
 
-// Measured on the system's tab bar on an iPhone.
 private val MinimizeTravel = 20.dp
 private const val FaceHideEnd = 0.6f
 private const val FaceShowStart = 0.2f

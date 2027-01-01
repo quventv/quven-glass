@@ -69,7 +69,7 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
     }
 
     /**
-     * Attaches a source, which records its content into [layer].
+     * Adds a source, which records its content into [layer].
      *
      * @param layer The layer the source records into.
      */
@@ -79,7 +79,7 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
     }
 
     /**
-     * Detaches the source that records into [layer]; a later source that replaced it stays attached.
+     * Removes the source that records into [layer]; a later source that replaced it stays attached.
      *
      * @param layer The layer the source recorded into.
      */
@@ -132,7 +132,7 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
     }
 }
 
-/** What lies under a source and can be recorded with it: a page, or the glass a container draws. */
+/** Defines the content under a source that can be recorded with it. */
 internal interface GlassGround {
 
     /**
@@ -166,7 +166,7 @@ internal fun rememberGrounds(backdrop: QuvenGlassBackdrop?): List<GlassGround> {
 /** A surface that draws a [QuvenGlassBackdrop] again and must redraw when its source changes. */
 internal fun interface BackdropReader {
 
-    /** Called when the source attaches, detaches or moves. */
+    /** Invoked when the source attaches, detaches or moves. */
     fun onBackdropChanged()
 }
 
@@ -261,7 +261,7 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
         layer?.let(backdrop::attach)
     }
 
-    // What holds this node would draw it again into itself, so it is left out.
+    // A layer that holds this node would record itself.
     private fun findUnder() {
         under = if (isAttached) beneath.filter { it.liesUnder(this) } else emptyList()
     }
@@ -295,7 +295,7 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
         backdrop.place(coordinates.positionInRoot())
     }
 
-    // The source watches the finger without taking it, so what it records still answers the press.
+    // The source observes the pointer without consuming it.
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         if (pass != PointerEventPass.Initial) return
         val change = pointerEvent.changes.firstOrNull() ?: return
@@ -304,6 +304,9 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
     }
 
     override fun onCancelPointerInput() = backdrop.touch(null)
+
+    // What lies under the source receives the press too.
+    override fun sharePointerInputWithSiblings(): Boolean = true
 
     companion object Key
 }

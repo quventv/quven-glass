@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/** How content meets the bars standing over its edges, as Apple's scroll edge effects draw it since iOS 27. */
+/** Specifies how content meets the bars over its edges. */
 public enum class QuvenGlassScrollEdgeStyle(internal val look: ScrollEdgeLook) {
     /** The content blurs and darkens progressively towards the edge of the screen, so the bar floats over it. */
     Soft(SoftScrollEdge),
@@ -52,7 +52,7 @@ public fun Modifier.quvenGlassScrollEdge(
     style: QuvenGlassScrollEdgeStyle = QuvenGlassScrollEdgeStyle.Soft,
     color: Color = Color.Unspecified,
 ): Modifier =
-    // Kept offscreen, so glass animating over the content reads its blurred edges instead of blurring them again.
+    // Glass over the content reads the blurred edges from this layer.
     graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen) then ScrollEdgeElement(top, bottom, style.look.covered(color))
 
 private data class ScrollEdgeElement(val top: Dp, val bottom: Dp, val look: ScrollEdgeLook) : ModifierNodeElement<ScrollEdgeNode>() {
@@ -132,7 +132,7 @@ private fun barredEdges(top: Dp, bottom: Dp, look: ScrollEdgeLook): List<BarredE
     listOf(BarredEdge(look, top.value, isTop = true), BarredEdge(look, bottom.value, isTop = false)).filter { it.bar > 0f }
 
 /**
- * One edge of the content under its bar, which keeps its shades from frame to frame.
+ * Represents one edge of the content under its bar, whose shades are kept from frame to frame.
  *
  * @property look What the edge makes of the content.
  * @property bar The height of the bar, in dp.
@@ -148,7 +148,7 @@ private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, priva
         val band = layers.bandOf(isTop)
         val reach = shades.reach
         val from = if (isTop) 0f else size.height - reach
-        // Made before the band is recorded: a density read inside a recording asks for itself without end.
+        // Reading the density while recording would invalidate the recording.
         val blurs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) blursOf(layers.blurs, shades) else emptyList()
         band.compositingStrategy = LayerCompositingStrategy.Offscreen
         band.colorFilter = look.tone
@@ -164,7 +164,7 @@ private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, priva
         }
     }
 
-    // Each blur is made of the content, or of the one before it where it is far wider.
+    // A far wider blur is made of the one before it.
     private fun DrawScope.blursOf(shared: LayerBlurs, shades: EdgeShades): List<SharedBlur> = with(shared) {
         val made = mutableListOf<SharedBlur>()
         look.blurs.forEachIndexed { index, blur ->
@@ -194,13 +194,13 @@ private class BarredEdge(private val look: ScrollEdgeLook, val bar: Float, priva
  * @property density The density they are made for.
  */
 private class EdgeShades(look: ScrollEdgeLook, bar: Float, private val isTop: Boolean, val density: Float) {
-    /** How deep the edge reaches, in pixels. */
+    /** The depth the edge reaches, in pixels. */
     val reach: Float = look.reach(bar) * density
 
-    /** How much black lies over each row. */
+    /** The black over each row. */
     val dimmed: Brush = shade { look.dimmed(it, bar) }
 
-    /** How much of each row the look's blurs cover, in their order. */
+    /** The share of each row covered by the look's blurs, in their order. */
     val blurs: List<Brush> = look.blurs.map { blur -> shade { blur.share(it, bar) } }
 
     private fun shade(opacity: (Float) -> Float): Brush {
@@ -220,6 +220,6 @@ private class EdgeShades(look: ScrollEdgeLook, bar: Float, private val isTop: Bo
  */
 private class SharedBlur(val picture: BlurredPicture, val mask: Brush)
 
-// How many times wider than the blur before it a blur is made of that one, which holds all it needs.
+// The ratio from which a blur is made of the previous one.
 private const val FarWider = 4f
 private const val ShadeStops = 16

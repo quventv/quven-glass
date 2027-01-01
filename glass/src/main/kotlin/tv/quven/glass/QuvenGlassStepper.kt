@@ -59,7 +59,7 @@ public fun QuvenGlassStepper(
     }
 }
 
-// Half of the capsule. Held, its fill turns black for as much as it was light, at once and back, as read on an iPhone with iOS 27.
+// Half of the capsule; held, its fill turns from light to black.
 @Composable
 private fun StepPress(onClick: () -> Unit, label: String, enabled: Boolean, fill: Color, color: Color, plus: Boolean, modifier: Modifier) {
     val presses = remember { MutableInteractionSource() }

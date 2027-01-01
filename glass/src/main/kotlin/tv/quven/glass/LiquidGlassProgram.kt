@@ -11,10 +11,10 @@ internal const val MaxGlassSurfaces = 4
  * @property live Whether the form answers presses and draws pills, wedges and glass over a see-through backdrop.
  */
 internal enum class LiquidGlassForm(val surfaces: Int, val live: Boolean) {
-    /** One surface that never moves nor answers a finger. */
+    /** A single surface that neither moves nor answers a finger. */
     Still(1, live = false),
 
-    /** One surface that does. */
+    /** A single surface that moves or answers a finger. */
     Live(1, live = true),
 
     /** The surfaces of a container. */
@@ -177,14 +177,14 @@ const float PILL_MAGNIFY = 0.25;
 const float PILL_FOLD_DP = 17.6;
 const float PILL_CURVE = 2.5;
 const float MIN_SPREAD_PX = 0.5;
-// How much further a lens gathers for its shorter side, read on three from 38 to 73 pt tall.
+// How much further a lens gathers along its shorter side.
 const float SPREAD_BY_SIDE = 0.0152;
-// How far apart the three places a pixel of a lens is the mean of stand on the screen: together they cover two pixels.
+// The spacing of the three samples of a lens's pixel.
 const float FOOTPRINT_PX = 0.667;
-// How fast what a lens gathers turns outward along its length, for the angle about its middle in the lens's own proportions.
+// How fast the gathering turns outward along a lens's length.
 const float LEAN = 0.74;
 const float QUARTER_TURNS = 0.63662;
-// The shade of a lens's rim: its outline drawn in by the first, dropped by the second and blurred by the third.
+// The inset, drop and blur of a lens's shade.
 const float SHADE_INSET_DP = 2.75;
 const float SHADE_DROP_DP = 7.95;
 const float SHADE_BLUR_DP = 3.7;
@@ -203,17 +203,16 @@ const float LINE_FALL = 0.21;
 const float SHEEN_GAIN = 0.075;
 const float SHEEN_DP = 2.6;
 const float LINE_SPREAD = 0.6;
-// Apple's continuous corner, read from fringes under clear glass on an iPhone with iOS 27: it reaches 1.528665 times the radius it is given
-// along both sides, |x|^3.61 + |y|^3.61 about the point that far in.
+// A continuous corner: its reach, in radii, and its exponent.
 const float CORNER_POWER = 3.61;
 const float CORNER_REACH = 0.528665;
-// A capsule's end starts to turn as far in, so it stands inside a half circle by up to this share of its radius, most at its shoulder.
+// How far a capsule's end stands inside a half circle.
 const float SHOULDER_INSET = 0.0172;
-// The line outside keeps this much of the page, and more of what is bright.
+// What the outer line keeps of the page, dark and bright.
 const half LINE_KEEPS = 0.1;
 const half LINE_SPARES = 0.6;
 const half LINE_BRIGHT = 0.55;
-// How dark the line about glass is where it is drawn over what it cannot read: what the line takes of a middle grey.
+// The opacity of the outer line where the page cannot be read.
 const half SEEN_THROUGH_LINE = 0.6;
 const half TINT_SHARPNESS = 0.44;
 const half TINT_SHINE = 0.38;
@@ -224,8 +223,8 @@ half luma(half3 c) {
     return dot(c, LUMA);
 }
 
-// How far a capsule's outline stands inside its half circles, d being its place from the end's centre and n which way its edge faces: a
-// share of the radius r, most at the shoulder, where the straight side starts to turn. A circle has no straight side and no shoulder.
+// How far a capsule's outline stands inside its half circle.
+// d is the offset from the end's centre, n the edge's normal.
 float shoulderInset(float2 d, float2 halves, float2 n, float r) {
     float room = clamp(abs(halves.x - halves.y) / max(CORNER_REACH * r, EPSILON), 0.0, 1.0);
     bool lies = halves.x > halves.y;
@@ -234,19 +233,19 @@ float shoulderInset(float2 d, float2 halves, float2 n, float r) {
     return SHOULDER_INSET * r * room * smoothstep(0.42, 0.86, from) * pow(1.0 - falls, 1.6) * abs(lies ? n.y : n.x);
 }
 
-// A rounded rectangle: which way its edge faces from p, and p's signed distance from it.
+// The normal and the signed distance of a rounded rectangle at p.
 float3 roundBox(float2 p, float4 rect, float4 radii) {
     float2 q = p - 0.5 * (rect.xy + rect.zw);
     float2 halves = 0.5 * (rect.zw - rect.xy);
     float2 side = float2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);
     float r = q.x < 0.0 ? (q.y < 0.0 ? radii.x : radii.w) : (q.y < 0.0 ? radii.y : radii.z);
-    // A corner with straight sides beside it runs into them; one that meets the next, as a capsule's does, is a circle.
+    // A corner without a straight side beside it is a circle.
     float runs = clamp((min(halves.x, halves.y) - r) / max(CORNER_REACH * r, EPSILON), 0.0, 1.0);
     r *= 1.0 + CORNER_REACH * runs;
     float2 d = abs(q) - halves + r;
     float3 box = d.x > d.y ? float3(side.x, 0.0, d.x - r) : float3(0.0, side.y, d.y - r);
     if (min(d.x, d.y) > 0.0) {
-        // Light bends towards the corner's centre, and lines of equal depth are the outline drawn smaller about it.
+        // Lines of equal depth are the outline scaled about the corner's centre.
         float bend = mix(2.0, CORNER_POWER, runs);
         float away = runs == 0.0 ? length(d) : pow(pow(d.x, bend) + pow(d.y, bend), 1.0 / bend);
         box = float3(side * d / max(length(d), EPSILON), away - r);
@@ -255,7 +254,7 @@ float3 roundBox(float2 p, float4 rect, float4 radii) {
     return box;
 }
 
-// The union of two outlines, rounded where they come within k of each other, its direction blended as its distance is.
+// The union of two outlines, rounded within k of each other.
 float3 joined(float3 a, float3 b, float k) {
     float h = max(k - abs(a.z - b.z), 0.0) / max(k, EPSILON);
     float3 near = a.z < b.z ? a : b;
@@ -263,14 +262,13 @@ float3 joined(float3 a, float3 b, float k) {
     return float3(mix(near.xy, far.xy, 0.5 * h), near.z - h * h * k * 0.25);
 }
 
-// How much of the container's blend rounds the union of two surfaces where their edges look these ways: all of it between edges that face each
-// other, none between edges that look the same way. The necks of an iPhone's glass follow it at every distance.
+// The share of the blend between edges: full facing, none parallel.
 float facingShare(float2 a, float2 b) {
     return 0.5 - 0.5 * dot(a, b) / max(length(a) * length(b), EPSILON);
 }
 
-// The signed distance from p to an isosceles wedge filling rect, its apex in the middle of the bottom edge for a positive
-// apex and of the top edge for a negative one, its tip rounded by tip.
+// The signed distance from p to the wedge filling rect.
+// A positive apex points down, a negative one up.
 float wedgeBox(float2 p, float4 rect, float apex, float tip) {
     float2 q = float2(0.5 * (rect.z - rect.x), rect.w - rect.y);
     float2 d = float2(abs(p.x - 0.5 * (rect.x + rect.z)), apex > 0.0 ? rect.w - tip - p.y : p.y - rect.y - tip);
@@ -281,13 +279,13 @@ float wedgeBox(float2 p, float4 rect, float apex, float tip) {
     return -sqrt(m.x) * sign(m.y) - tip;
 }
 
-// A surface's outline: its rounded rectangle, turned as far as its wedge into a wedge.
+// A surface's outline, from rounded rectangle to wedge.
 float3 outlineOf(float2 p, float4 rect, float4 radii, float wedge) {
     float3 box = roundBox(p, rect, radii);
     if (!LIVE || wedge == 0.0) {
         return box;
     }
-    // A wedge that looks to a side is one that looks down or up with its axes changed over.
+    // A wedge facing sideways is one facing down with its axes swapped.
     bool lies = abs(wedge) > 1.0;
     float2 at = lies ? p.yx : p;
     float4 room = lies ? rect.yxwz : rect;
@@ -298,14 +296,13 @@ float3 outlineOf(float2 p, float4 rect, float4 radii, float wedge) {
     return mix(box, float3(lies ? rises.yx : rises, here), abs(apex));
 }
 
-// How far in from a pixel at a depth inside the edge the backdrop it shows lies.
+// How far inward the backdrop shown at a depth lies.
 float foldAt(float depth, float2 bevel) {
     float across = 1.0 - depth / bevel.x;
     return bevel.y * (1.0 - sqrt(1.0 - across * across));
 }
 
-// The way a lens wider than it is tall gathers: along the outline's normal `n`, and outward along its length too, by the angle about its middle in the
-// lens's own proportions: a quarter turn, as much as along the normal, on the line halfway down it, and less again the further its end has turned.
+// The direction a wide lens gathers in, n the outline's normal.
 float2 leaning(float2 n, float2 coord, float4 rect) {
     float2 halves = 0.5 * (rect.zw - rect.xy);
     float2 q = coord - 0.5 * (rect.xy + rect.zw);
@@ -315,7 +312,7 @@ float2 leaning(float2 n, float2 coord, float4 rect) {
     return n + lean * float2(sign(q.x) * abs(n.y), -sign(n.y) * abs(n.x));
 }
 
-// How far the furthest of a lens's spectrum is gathered along its edge, `n` the edge's normal: red this way, blue the other.
+// The offset along the edge of a lens's outermost colour, red first.
 float2 spectrumReach(float2 n) {
     return float2(dot(parting.xy, n), dot(parting.zw, n));
 }
@@ -326,7 +323,7 @@ half3 pictureAt(float2 at) {
     return rgb * half(1.0 - backdropDim);
 }
 
-// A blur of the backdrop at a point, from its place beside the picture, never past its edge.
+// A blurred sample of the backdrop, clamped to its picture.
 half3 blurAt(float2 around, float4 place, float4 edge) {
     return content.eval(clamp(place.xy + around * place.z, edge.xy, edge.zw)).rgb * half(1.0 - backdropDim);
 }
@@ -335,8 +332,7 @@ half3 auraAt(float2 around) {
     return blurAt(around, aura, auraEdge);
 }
 
-// What large glass gains of the light that lies farther about it than its aura h: as far as the one is brighter than the other, more of its colour
-// than of its light, and the less of both the brighter the glass stands.
+// The light large glass takes from beyond its aura h.
 half3 hazeOver(half3 h, float2 around) {
     half3 more = blurAt(around, haze, hazeEdge) - h;
     half own = luma(more);
@@ -348,12 +344,12 @@ bool glows() {
     return auraEdge.z > auraEdge.x;
 }
 
-// What the glass is worked out of where the picture x stands over the aura h: x gives way by yields wherever h is the darker, colour by colour.
+// The picture x lowered towards the aura h where h is darker.
 half3 yielding(half3 x, half3 h, half yields) {
     return x + yields * min(h - x, half3(0.0));
 }
 
-// What lies about a point: the aura, or x, what the glass shows there, for glass without one.
+// The aura about a point, or x for glass without one.
 half3 groundOf(float2 around, half3 x) {
     return glows() ? auraAt(around) : x;
 }
@@ -363,13 +359,12 @@ half3 backdropAt(float2 p) {
     return glows() ? mix(seen, auraAt(p), half(aura.w)) : seen;
 }
 
-// The colour c with its saturation scaled by saturation and its brightness by gain, as a press or a finger lights it.
+// The colour c with its saturation and its brightness scaled.
 half3 vividOf(half3 c, float saturation, float gain) {
     return mix(half3(luma(c)), c, half(saturation)) * half(gain);
 }
 
-// The backdrop about p blurred over two rings, of radius r and half of it turned between, its middle weighed twice, as a
-// pressed surface softens it; one ring alone left ghosts of a sharp edge.
+// The backdrop about p blurred over two rings; one leaves ghosts.
 half3 softBackdropAt(float2 p, float r) {
     half3 sum = backdropAt(p) * 2.0;
     for (int i = 0; i < 8; i++) {
@@ -380,7 +375,7 @@ half3 softBackdropAt(float2 p, float r) {
     return sum / 18.0;
 }
 
-// The mean luminance of the backdrop in a rectangle, read on a grid of three by three inside it.
+// The mean luminance of a rectangle of the backdrop.
 half lumaUnder(float4 rect) {
     half sum = 0.0;
     for (int x = 0; x < 3; x++) {
@@ -391,7 +386,7 @@ half lumaUnder(float4 rect) {
     return sum / 9.0;
 }
 
-// What one pixel stands on: the outline it is nearest to, and what the surfaces holding it are doing.
+// The nearest outline to a pixel, and the state of its surfaces.
 struct Ground {
     float3 edge;
     float4 rect;
@@ -460,7 +455,7 @@ Ground groundAt(float2 coord) {
             }
         }
     }
-    // A union's value falls short of the distance as far as the two directions it blends cancel out.
+    // A blended union underestimates the distance; its gradient corrects it.
     g.edge.z /= max(length(g.edge.xy), LEAST_SLOPE);
     return g;
 }
@@ -470,7 +465,7 @@ float pillCover(float2 coord, float4 rect, float4 look) {
     return look.x > 0.0 ? clamp(0.5 - roundBox(coord, rect, float4(look.z)).z, 0.0, 1.0) * look.x : 0.0;
 }
 
-// Where a lifted pill, a lens of its own, sends the ray that would have landed at a point.
+// Where a lifted pill bends the ray of a point.
 float2 throughPills(float2 coord, float2 at) {
     for (int i = 0; i < SURFACES; i++) {
         float4 look = pillLook[i];
@@ -489,8 +484,7 @@ float2 throughPills(float2 coord, float2 at) {
     return at;
 }
 
-// What the glass is worked out of about a point under a pill, blurred, with its colours weighed by their luminance: the toned glass is what is
-// blurred there, so what its tone is worked out of, the colour and its square, is.
+// The blurred picture and its square under a pill, weighted by luminance.
 void mistAt(float2 coord, float2 at, half3 h, half yields, inout half3 x, inout half3 squared) {
     for (int i = 0; i < SURFACES; i++) {
         float covered = i < shapeCount ? pillCover(coord, pillRect[i], pillLook[i]) * (1.0 - pillLook[i].w) : 0.0;
@@ -509,7 +503,7 @@ void mistAt(float2 coord, float2 at, half3 h, half yields, inout half3 x, inout 
     }
 }
 
-// The colour of still glass before its light, unclamped, from what its picture leaves and its aura h.
+// The colour of still glass before its light, unclamped.
 half3 tonedAt(Ground g, half3 x, half3 squared, half3 h, float2 around) {
     half X = luma(x);
     half3 toned = x * g.picture.x - squared * g.picture.y + g.picture.z * X + g.aura.w;
@@ -528,8 +522,7 @@ half3 tonedAt(Ground g, half3 x, half3 squared, half3 h, float2 around) {
     return toned;
 }
 
-// How much light the rim catches at a depth inside the edge, given how squarely it faces the two lights: a bright line at the edge, and a
-// sheen that fades farther in.
+// The light the rim catches at a depth, by how it faces.
 float2 rimShine(float inside, float facing) {
     if (inside >= SHEEN_END_DP) {
         return float2(0.0);
@@ -541,7 +534,7 @@ float2 rimShine(float inside, float facing) {
     return light.x * rimDark.w * mix(focused, facing, LINE_SPREAD) * float2(line, SHEEN_GAIN * exp(-inside / SHEEN_DP));
 }
 
-// The page the line at the rim mirrors, from outside the glass: all alike from MIRROR_FROM to MIRROR_TO times the distance of its middle.
+// The page outside that the rim's line mirrors.
 half3 mirroredAt(float2 coord, float2 middle) {
     half3 page = half3(0.0);
     for (int i = 0; i < $MirrorLooks; i++) {
@@ -550,10 +543,8 @@ half3 mirroredAt(float2 coord, float2 middle) {
     return page / $MirrorLooks.0;
 }
 
-// The light of the rim by the style's rim. As far as `rimLook.x` its line is a mirror laid over the glass, MIRROR_COVERS times as opaque as the line is
-// bright, which shows the page outside lifted and its colours enriched. The rest of it and its sheen are light in the colours of what the glass bends,
-// x: `rimLook.y`, how far they are taken past white; `rimDark.z`, how far their strength is the same over dark and bright; `rimLook.z`, how far
-// bright places are spared.
+// The rim's light: a mirror of the page as far as rimLook.x,
+// and light in the colours of x for the rest.
 half3 rimLightOf(float2 coord, float2 middle, float2 shine, half3 x, half3 glass) {
     half3 own = max(1.0 + half(rimLook.y) * (x - half(rimDark.z) * luma(x)), 0.0);
     half3 line = own;
@@ -567,13 +558,13 @@ half3 rimLightOf(float2 coord, float2 middle, float2 shine, half3 x, half3 glass
     return (half(shine.x) * line + half(shine.y) * own) * spared;
 }
 
-// The line outside the glass: it darkens the page it lies on, dark places the most, and takes `rimLook.w` more of a bright one.
+// The line outside the glass, which darkens the page.
 half3 outlineOver(float2 coord) {
     half3 page = pictureAt(coord);
     return page * clamp(LINE_KEEPS + LINE_SPARES * page - half(rimLook.w) * max(luma(page) - LINE_BRIGHT, 0.0), 0.0, 1.0);
 }
 
-// The glass under its pills, each a tone and a colour over it.
+// The glass under its pills, each a tone and a colour.
 half3 underPills(float2 coord, half3 rgb, float turned) {
     for (int i = 0; i < SURFACES; i++) {
         half stands = i < shapeCount ? half(pillCover(coord, pillRect[i], pillLook[i])) * (1.0 - PLATTER_CLEARING * half(pillLook[i].w)) : 0.0;
@@ -586,7 +577,7 @@ half3 underPills(float2 coord, half3 rgb, float turned) {
     return rgb;
 }
 
-// The glass lit by a press, and by the finger on interactive glass.
+// The glass lit by a press and by a finger.
 half3 answering(Ground g, half3 rgb, half3 seen, float2 at) {
     half glow = half(g.glow);
     if (g.glow > 0.0) {
@@ -599,17 +590,15 @@ half3 answering(Ground g, half3 rgb, half3 seen, float2 at) {
             rgb = mix(rgb, half3(1.0), half(max(g.white, lighten)));
         }
     }
-    // Held in range only once it is all added: a colour the light takes past full keeps the others' hue.
+    // Clamped last, so a colour past full keeps its hue.
     half3 base = rgb + half(g.everywhere) * (1.0 + half(touchDeepens) * (rgb - luma(rgb)));
     half l = luma(base);
     half3 shine = half3(g.shine) * (1.0 - half(g.spares) * l);
     return clamp(base + (base - l) * shine.x + l * shine.y + shine.z, 0.0, 1.0);
 }
 
-// How far from a point at a depth inside the edge the light it shows comes from. The rim folds inward along the edge's normal; a lens also gathers
-// what lies about its middle from `lensLook.y` further out, gone as a parabola at the depth `lensLook.x`, but nothing past the rectangle it stands
-// in: at a round end that is further than its outline. Read on an iPhone with iOS 27 and on an iPad, all colours bent alike. `shown` is the depth inside
-// the edge that shows, `detail.z` less than the lens's own.
+// How far from a point at a depth its light comes from.
+// lensLook.xy are the depth and the reach of a lens's gathering.
 float2 bentFrom(float2 coord, float shown, float2 n, Ground g) {
     float depth = shown + detail.z;
     if (depth < 0.0) {
@@ -625,7 +614,7 @@ float2 bentFrom(float2 coord, float shown, float2 n, Ground g) {
     return bent;
 }
 
-// Where the ray through a point lands, bent by so much, and which place of the aura it sees.
+// Where a point's ray lands, and its place in the aura.
 void landing(Ground g, float2 coord, float2 bent, out float2 at, out float2 around) {
     at = coord + bent;
     around = coord;
@@ -640,14 +629,13 @@ void landing(Ground g, float2 coord, float2 bent, out float2 at, out float2 arou
     }
 }
 
-// How much of the dark line just outside the edge lies `d` outside it: less where the edge faces the light, `facing` from 0 to 1, on glass that is no lens.
+// The share of the outer line at d outside the edge.
 half lineAt(float d, float facing) {
     return half(min(light.x, 1.0) * (1.0 - facing * (1.0 - rimDark.y)) * (1.0 - clamp(0.5 - d, 0.0, 1.0)) * clamp(0.5 - d + detail.w, 0.0, 1.0));
 }
 
-// The backdrop as a lens shows it at a point, or as it is outside the lens, under the lens's own dark line where that lies there.
-// Near its edge a lens shrinks what it shows, so a pixel there is the mean of three places across the edge, as a GPU with smaller copies of the
-// picture would take it: read at one alone, the rim would be all sharp grains.
+// The backdrop as a lens shows it, averaged across the edge.
+// A lens shrinks its rim, where one sample would alias.
 half3 throughLens(float2 coord) {
     Ground g = groundAt(coord);
     float2 n = g.edge.xy / max(length(g.edge.xy), EPSILON);
@@ -662,9 +650,7 @@ half3 throughLens(float2 coord) {
     return line > 0.0 ? mix(sum / 3.0, outlineOver(coord), line) : sum / 3.0;
 }
 
-// The spectrum a lens gathers from seven places in a row of what it shows, three either side of `coord`, the furthest `reach` away: red more from
-// each place ahead, blue the same behind, green most from the middle. Each place is bent on its own, so where the edge turns the copies part, and at
-// the ends of the lens its dark line shows in them too, as faint arcs of colour inside the edge.
+// The spectrum a lens gathers from seven samples along reach.
 half3 spectrumAt(float2 coord, half3 middle, float2 reach) {
     half3 gathered = half3(0.0, middle.g / 3.0, 0.0);
     for (int i = 1; i <= 3; i++) {
@@ -677,8 +663,7 @@ half3 spectrumAt(float2 coord, half3 middle, float2 reach) {
     return gathered;
 }
 
-// The colour the ray brings back from where it lands: its red and blue parted across the edge by a share of the bend, and in a lens a spectrum
-// along the edge, `lensLook.w` wide, mixed in less the deeper the point, down to nothing at the depth `lensLook.z`.
+// The colour the ray brings back, its channels parted across the edge.
 half3 broughtBack(float2 coord, float2 at, float2 n, float depth, float2 bent) {
     if (lensLook.w > 0.0 && depth < lensLook.z) {
         half3 seen = throughLens(coord);
@@ -692,15 +677,15 @@ half3 broughtBack(float2 coord, float2 at, float2 n, float depth, float2 bent) {
     return x;
 }
 
-// The tint over what lies about it, the ground: it gains `tintLift.rgb` of light as the ground brightens, and takes `tintLift.a` of the hue under it,
-// nearly half of it from the picture x the glass bends.
+// The tint over its ground: tintLift.rgb is the light it gains,
+// tintLift.a the hue it takes from below.
 half3 tintOver(half3 ground, half3 x) {
     half dark = 1.0 - clamp(luma(ground), 0.0, 1.0);
     half3 under = mix(ground, x, TINT_SHARPNESS);
     return clamp(half3(tint.rgb) + half3(tintLift.rgb) * (1.0 - dark * sqrt(dark)) + half(tintLift.a) * (under - luma(under)), 0.0, 1.0);
 }
 
-// The glass's colour under its tint, which follows the light about it, and the light its rim catches over both.
+// The glass's colour under its tint, with the light of its rim.
 half3 litUnderTint(Ground g, float2 coord, float2 n, half3 toned, half3 x, float2 around, float2 shine, float glow) {
     half covers = half(tint.a);
     half3 rgb = clamp(toned, 0.0, 1.0);
@@ -712,7 +697,7 @@ half3 litUnderTint(Ground g, float2 coord, float2 n, half3 toned, half3 x, float
     return rgb + mix(bare, half(whole) * min(TINT_SHINE + TINT_SHINE_OWN * half3(tint.rgb), 1.0), covers);
 }
 
-// What a press, a pill and a glowing rim make of the lit glass.
+// The lit glass under a press, a pill and a glowing rim.
 half3 enlivened(Ground g, float2 coord, float2 n, half3 rgb, half3 seen, float2 at, half rim) {
     if (pressTintGlow > 1.0) {
         rgb = mix(rgb, clamp(rgb * half(pressTintGlow), 0.0, 1.0), half(g.glow * tint.a));
@@ -724,7 +709,7 @@ half3 enlivened(Ground g, float2 coord, float2 n, half3 rgb, half3 seen, float2 
     return rgb;
 }
 
-// How much light the shade of a lens's rim takes, `rimDark.x` at most, in what the lens shows and on the page about it alike.
+// The light the shade of a lens's rim takes.
 half shadeAt(float2 coord) {
     float away = (groundAt(coord - float2(0.0, SHADE_DROP_DP * detail.y)).edge.z + SHADE_INSET_DP * detail.y) / (SHADE_BLUR_DP * detail.y);
     return half(rimDark.x * exp(-0.5 * away * away));
@@ -773,10 +758,10 @@ half4 main(float2 coord) {
     half shed = shade * half(1.0 - alpha);
     if (LIVE && seeThrough > 0.5) {
         half body = half(alpha) * content.eval(at).a;
-        // Where the content is clear the glass shows only its light, the shine and the rim's own light, and its shade.
+        // Clear content shows the glass's light and shade alone.
         half shown = (half(alpha) - body) * half(clamp(shine.x + shine.y + glow + float(rim) * rimLight + g.aura.w, 0.0, 1.0));
         half shaded = (half(alpha) - body - shown) * shade;
-        // The line takes the page's colours where the page was recorded with the content, and is a plain dark one where it was not.
+        // A page that was not recorded gives a plain dark line.
         half known = dark > 0.0 ? content.eval(coord).a : 0.0;
         half3 line = known > 0.0 ? outlineOver(coord) * dark * known : half3(0.0);
         return half4(rgb * body + shown + line, body + shown + shaded + max(dark * mix(SEEN_THROUGH_LINE, 1.0, known), shed));

@@ -1,7 +1,7 @@
 package tv.quven.glass
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -32,12 +32,15 @@ import kotlinx.coroutines.launch
 @Stable
 internal class FingerLight {
 
-    private val glow = Animatable(0f)
+    private val glow = TimedValue(0f)
     private var at by mutableStateOf(Offset.Zero)
     private var isLit = false
     private var scope: CoroutineScope? = null
     private var presses: Job? = null
     private var turning: Job? = null
+
+    /** Gets the finger that gathers the light. */
+    val finger: FingerTouch = FingerTouch()
 
     /**
      * Follows the presses of [source], replacing any source followed before. A finger is followed closer than its press tells: see
@@ -65,25 +68,38 @@ internal class FingerLight {
     }
 
     /**
-     * Gathers the light at a point, or carries it there while it is lit.
+     * Moves the light to a point, or glides it there while it is lit.
      *
      * @param point Where the glass is pressed, in pixels in its own coordinates.
+     * @param uptimeMillis When the finger landed there, on the clock of the frames, or `null` for a key.
      */
-    fun gather(point: Offset) {
+    fun gather(point: Offset, uptimeMillis: Long? = null) {
         at = point
         if (isLit) return
         isLit = true
-        turn { glow.animateTo(1f, Rise) }
+        uptimeMillis?.let(finger::land)
+        turn { glow.animateTo(1f, Rise, since = uptimeMillis) }
     }
 
-    /** Lets the light die away; a tap that ends before it has gathered still lights it whole first. */
-    fun fade() {
+    /**
+     * Lets the light die away; a tap that ends before it has gathered still lights it whole first.
+     *
+     * @param uptimeMillis When the finger lifted, on the clock of the frames, or `null` for a key or a finger that went elsewhere.
+     */
+    fun fade(uptimeMillis: Long? = null) {
         if (!isLit) return
         isLit = false
+        finger.leave(uptimeMillis)
         turn {
             if (glow.value < 1f) glow.animateTo(1f, Rise)
-            glow.animateTo(0f, Fade)
+            glow.animateTo(0f, Fade, since = uptimeMillis)
         }
+    }
+
+    /** Puts the light out with the panel it lies on, whether it has gathered or not. */
+    fun extinguish() {
+        isLit = false
+        turn { glow.animateTo(0f, Extinction) }
     }
 
     /**
@@ -120,14 +136,14 @@ internal class FingerLight {
     }
 
     private companion object {
-        // Measured on Apple's interactive glass on an iPhone.
-        val Rise = tween<Float>(80)
-        val Fade = tween<Float>(450, easing = FastOutSlowInEasing)
+        val Rise = tween<Float>(80, TouchAnswerMillis)
+        val Fade = tween<Float>(450, TouchAnswerMillis, FastOutSlowInEasing)
+        val Extinction = tween<Float>(50, easing = LinearEasing)
     }
 }
 
 /**
- * Carries [light] under the first finger on this node, without taking the touch.
+ * Makes [light] follow the first finger on this node, without consuming the touch.
  *
  * @param light The light.
  * @return The decorated modifier.
@@ -167,7 +183,7 @@ private class FingerCarrier(private var light: FingerLight) : DelegatingNode() {
 }
 
 /**
- * Carries a [FingerLight] under the first finger on a glass surface without consuming it.
+ * Represents the node that makes a [FingerLight] follow the first finger on a surface.
  *
  * @property light The light.
  */
@@ -176,7 +192,7 @@ internal class FingerNode(var light: FingerLight) : Modifier.Node(), PointerInpu
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         if (pass != PointerEventPass.Initial) return
         val change = pointerEvent.changes.firstOrNull() ?: return
-        if (change.pressed || change.changedToDownIgnoreConsumed()) light.gather(change.position) else light.fade()
+        if (change.pressed || change.changedToDownIgnoreConsumed()) light.gather(change.position, change.uptimeMillis) else light.fade(change.uptimeMillis)
     }
 
     override fun onCancelPointerInput() = light.fade()

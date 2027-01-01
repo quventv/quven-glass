@@ -86,7 +86,10 @@ public fun <T> QuvenGlassWheelPicker(
     }
 }
 
-/** Calls [choose] with the row a turn of the wheel ends on. Only a turn is a choice: a wheel at rest says nothing, whatever it was handed. */
+/**
+ * Invokes [choose] with the row a turn of the wheel ends on. Only a turn is a choice: a wheel at rest says nothing, whatever it
+ * was handed.
+ */
 private suspend fun LazyListState.onTurned(choose: (row: Int) -> Unit) = snapshotFlow { isScrollInProgress }
     .distinctUntilChanged()
     .drop(1)
@@ -108,7 +111,7 @@ private fun WheelRow(state: LazyListState, index: Int, chosen: Boolean, words: @
     ) { words() }
 }
 
-// Lays a row on the cylinder: its offset from the middle turns it, squashes it and fades it.
+// Turns, squashes and fades a row by its offset.
 private fun GraphicsLayerScope.turnOnWheel(state: LazyListState, index: Int) {
     val info = state.layoutInfo
     val item = info.visibleItemsInfo.firstOrNull { it.index == index }
@@ -123,7 +126,7 @@ private fun GraphicsLayerScope.turnOnWheel(state: LazyListState, index: Int) {
     alpha = wheelFade(angle)
 }
 
-// The option nearest the middle of the list, or -1 while none is laid out.
+// The option nearest the middle, or -1 before layout.
 private fun LazyListState.centredOption(): Int {
     val info = layoutInfo
     val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2f
@@ -154,7 +157,7 @@ internal fun wheelFade(angle: Double): Float {
     }
 }
 
-/** How far apart two rows stand round the cylinder, as measured on an iPhone: 20.7 degrees. */
+/** The angle between two rows round the cylinder. */
 private val RowAngle: Double = Math.toRadians(20.7)
 
 private val RowHeight = 32.dp

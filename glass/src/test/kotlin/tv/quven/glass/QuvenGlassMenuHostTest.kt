@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ class QuvenGlassMenuHostTest {
     private var expanded by mutableStateOf(false)
     private var dismissals = 0
     private var chosen = 0
+    private var entriesComposed = 0
     private val morph = QuvenGlassMorphState()
 
     @Test
@@ -60,6 +62,22 @@ class QuvenGlassMenuHostTest {
         val row = compose.onNodeWithTag(RowTag).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertEquals(746f, row.right.value, 1f)
         assertTrue(morph.isShown)
+    }
+
+    @Test
+    fun aFingerRestingOnTheControl_hasItsMenuComposed_unseen_untilItIsGoneElsewhere() {
+        render()
+
+        compose.onNodeWithTag(ControlTag).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(100)
+
+        assertEquals(1, entriesComposed)
+        compose.onNodeWithTag(RowTag).assertDoesNotExist()
+        assertFalse(morph.isShown)
+
+        compose.onNodeWithTag(ControlTag).performTouchInput { cancel() }
+        compose.waitForIdle()
+        assertEquals(0, entriesComposed)
     }
 
     @Test
@@ -124,7 +142,7 @@ class QuvenGlassMenuHostTest {
     fun aMenuOpenedFromTheKeys_focusesItsFirstRow_keepsTheFocus_andHandsItBackToItsControl() {
         var chosenRow = ""
         compose.setMenuContent {
-            // A control below the menu, first in order, where a focus left loose or let out of the menu lands.
+            // A control first in order, where a lost focus lands.
             Box(Modifier.offset(40.dp, 400.dp).size(46.dp).testTag(DecoyTag).clickable {})
             QuvenGlassMenuBox(
                 menu = {
@@ -147,7 +165,7 @@ class QuvenGlassMenuHostTest {
         compose.onNodeWithTag(SecondTag).performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithTag(SecondTag).assertIsFocused()
 
-        // The focus is back on the control two frames on, while the glass still closes over it and the rows remain.
+        // The focus returns while the glass still closes.
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag(SecondTag).performKeyInput { pressKey(Key.Enter) }
         compose.mainClock.advanceTimeByFrame()
@@ -232,7 +250,7 @@ class QuvenGlassMenuHostTest {
 
     private fun render() {
         compose.setMenuContent {
-            Box(Modifier.offset(700.dp, 40.dp).size(46.dp).quvenGlassAnchor(morph))
+            Box(Modifier.offset(700.dp, 40.dp).size(46.dp).quvenGlassAnchor(morph).testTag(ControlTag))
             QuvenGlassDropdown(
                 state = morph,
                 expanded = expanded,
@@ -242,6 +260,10 @@ class QuvenGlassMenuHostTest {
                 },
                 outsideModifier = Modifier.testTag(OutsideTag),
             ) {
+                DisposableEffect(Unit) {
+                    entriesComposed++
+                    onDispose { entriesComposed-- }
+                }
                 QuvenGlassMenuItem("Play", { chosen++ }, Modifier.testTag(RowTag))
             }
         }

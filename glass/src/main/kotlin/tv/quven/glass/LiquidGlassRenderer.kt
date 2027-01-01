@@ -42,7 +42,7 @@ public object QuvenGlass {
 
 @RequiresApi(33)
 private object LiquidGlassProbe {
-    // A driver or runtime that cannot build the program draws the static material rather than failing.
+    // A driver that cannot build the program draws the static material.
     fun builds(): Boolean = try {
         LiquidGlassShader.of(LiquidGlassForm.Joined)
         true
@@ -96,7 +96,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         screen: GlassScreen = GlassScreen(),
     ) {
         val forms = surfaces.map(GlassSurface::form)
-        // One blur serves the whole layer, so the largest surface sets it, as a panel morphing from a control frosts over.
+        // One blur serves the whole layer, set by its largest surface.
         val frost = style.frostFor(surfaces.maxOf(GlassSurface::restSide), this)
         val sigma = if (frost.glowsAlone) 0f else frost.sharpOn(this)
         val least = max(marginAround(style).toPx(), forms.maxOf { style.rim.outlook(it.rect.minDimension, this) } * MirrorFurthest)
@@ -106,7 +106,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         val regionOrigin = Offset(region.left.toFloat(), region.top.toFloat())
         val origin = sourceOffset + regionOrigin
         val blurs = softens(sigma)
-        // A blur of a pixel or two is lost at half the size, so nearly clear glass is blurred at the screen's own.
+        // A narrow blur is lost at half the size.
         val share = if (sigma * style.backdropScale < FineSigma) 1f else style.backdropScale.coerceIn(MinBackdropScale, 1f)
         if (blurs) softened.run { make(source, Rect(origin, region.size.toSize()), Blur(share, sigma), if (style.blursWithin) TileMode.Mirror else TileMode.Clamp) }
         val about = glassRegion(forms, frost.around.toPx()).toRect().translate(sourceOffset)
@@ -123,7 +123,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         }
         val shader = LiquidGlassShader.of(LiquidGlassShader.formFor(surfaces, style, seeThrough))
         layer.renderEffect = shader.effect(local, style, blend, this, aura, seeThrough, screen).asComposeRenderEffect()
-        // The program's output is unbounded; clipped, it runs over the region alone rather than the whole window.
+        // Clipped, the program runs over the region alone.
         layer.clip = true
         layer.topLeft = IntOffset(region.left, region.top)
         drawShadows(surfaces, style, outsideOnly = seeThrough)
@@ -140,7 +140,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         glow.release()
     }
 
-    // Records the picture under a region and, to its right with a gap between them, its light: the program reads one layer.
+    // Records the region and, beside it, its blurs in one layer.
     private fun DrawScope.record(size: IntSize, light: GlassLight?, picture: DrawScope.() -> Unit): GlassAura {
         val aura = light?.shelvedFrom(size.width + ShelfGap, ShelfGap) ?: GlassAura.None
         layer.record(IntSize(maxOf(size.width, aura.extent.width.toInt()), maxOf(size.height, aura.extent.height.toInt()))) {
@@ -150,7 +150,7 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         return aura
     }
 
-    // Glass that lets the page show through it casts its shadow only outside itself, or the page would darken under it.
+    // The shadow is clipped out of see-through glass.
     private fun DrawScope.drawShadows(surfaces: List<GlassSurface>, style: QuvenGlassStyle, outsideOnly: Boolean) {
         if (style.shadowRadius.value <= 0f || style.shadow.alpha <= 0f) return
         drawIntoCanvas { canvas ->
@@ -185,29 +185,29 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         return ((shorterSide - thin) / (style.largeFrostSize.toPx() - thin).coerceAtLeast(1f)).coerceIn(0f, 1f)
     }
 
-    // What the glass draws beyond its outline, whatever its size: a lens casts its shade there.
+    // The margin of what the glass draws outside its outline.
     private fun marginAround(style: QuvenGlassStyle): Dp = if (style.rimShade > 0f) ShadeReach else LeastMargin
 
     private companion object {
-        // The shape under the glass is all but transparent: only its shadow layer shows.
+        // The shape is transparent: only its shadow layer shows.
         const val ShadowFill = 0x01000000
         const val ShadowDrop = 0.33f
 
-        // The room between the picture and its blurs in the layer, in pixels.
+        // The gap between the picture and its blurs, in pixels.
         const val ShelfGap = 4f
 
-        // The shadow of thin glass, as shares of the depth and the radius of large glass's.
+        // The shadow of thin glass, as shares of large glass's.
         const val ThinShadow = 0.12f
         const val ThinShadowRadius = 0.37f
         val LeastMargin = 4.dp
 
-        // How far below a lens the shade of its rim is still seen.
+        // The reach of the shade under a lens.
         val ShadeReach = 17.dp
         const val FineSigma = 4f
 
         const val MinBackdropScale = 0.25f
 
-        // The margin a frost reads beyond the glass, in standard deviations; [glassMargin] doubles it.
+        // The margin of a frost in standard deviations, which [glassMargin] doubles.
         const val MarginPerSigma = 1.25f
     }
 }

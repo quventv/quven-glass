@@ -169,7 +169,7 @@ private fun FoldingFace(
         val sunk = shown.tabs.top
         val faces = measurables[0].measure(fixed(shown.facesSize.width, shown.facesSize.height))
         val glyph = measurables[1].measure(Constraints.fixed(tall, tall))
-        // The glyph leaves the held tab where the faces stand, scaled with them, for the circle at the capsule's start.
+        // The glyph travels from the held tab to the circle's middle.
         val p = progress()
         val scale = shown.facesScale
         val facesMiddle = shown.facesSize.height / 2f
@@ -191,7 +191,6 @@ private fun FoldingFace(
  */
 internal fun fixed(width: Float, height: Float): Constraints = Constraints.fixed(width.roundToInt(), height.roundToInt())
 
-// Measured on the system's tab bar on an iPhone.
 internal val BarMorphSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 380f)
 internal val BarSinkInset = 7.dp
 private val FacesOrigin = TransformOrigin(0f, 0.5f)

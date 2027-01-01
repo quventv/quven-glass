@@ -62,7 +62,7 @@ public fun QuvenGlassDisclosureGroup(
                 .heightIn(min = RowHeight)
                 .clickable(role = Role.Button) { onExpandedChange(!expanded) }
                 .semantics {
-                    // The action offered is what tells a screen reader whether the group is open.
+                    // The action tells a screen reader whether the group is open.
                     if (expanded) collapse { onExpandedChange(false); true } else expand { onExpandedChange(true); true }
                     stateLabel?.let { stateDescription = it(expanded) }
                 },
@@ -77,12 +77,11 @@ public fun QuvenGlassDisclosureGroup(
     }
 }
 
-// As tall as the system's; a finger still finds it in the 48 dp Compose gives a smaller control.
+// Compose extends the touch target of a smaller control to 48 dp.
 private val RowHeight = 28.dp
 private val ChevronInset = 1.61.dp
 private val ContentDrop = 0.67.dp
 
-// The system turns its chevron about a point off its middle, so an open one stands a little to the side and lower: on whole pixels, two lower than
-// a closed one on an iPhone and one on an iPad.
+// The chevron turns about a point off its middle.
 private fun Density.chevronDrift(turned: Float) = IntOffset((-1 * turned).dp.roundToPx(), (0.33f + 0.87f * turned).dp.roundToPx())
 private const val TurnMillis = 250

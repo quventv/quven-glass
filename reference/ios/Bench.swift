@@ -444,8 +444,8 @@ struct BenchScene: View {
                     case "fields": BenchFields()
                     case "across": BenchAcross()
                     case "selections": BenchSelections()
-        case "readings": BenchReadings()
-        case "wheel": BenchWheel()
+                    case "readings": BenchReadings()
+                    case "wheel": BenchWheel()
                     case "calendar": BenchCalendar()
                     case "menus": BenchMenus()
                     case "menuplaces": BenchMenuPlaces()
@@ -470,6 +470,8 @@ struct BenchScene: View {
                 }
                 .inter(17)
             }
+            // A scene taller than the window keeps its top; centred, its controls would leave their places.
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
         }
     }

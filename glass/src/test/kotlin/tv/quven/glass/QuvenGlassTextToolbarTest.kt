@@ -64,7 +64,7 @@ class QuvenGlassTextToolbarTest {
         assertEquals(Above, sideOf(field = 175f, ipadTyping))
     }
 
-    // On which side of a word in a field 34 tall that begins at a height the menu stands: how far its top is from the word's.
+    // The distance of the menu from a word at a height.
     private fun sideOf(field: Float, clear: ClosedFloatingPointRange<Float>): Float {
         val word = Rect(32f, field + 6f, 80f, field + 28f)
         val place = EditMenuPlace(word, Offset.Zero, IntSize(420, 912), clear, EditMenuSides.Phone, Density(1f))
@@ -92,7 +92,7 @@ class QuvenGlassTextToolbarTest {
         assertEquals("a provider inside the window", middleOf(word = 331f, menu = 321f), middleOf(word = 331f, menu = 321f, origin = 24f), 0.01f)
     }
 
-    // The middle of a menu of a width across the window, for a word whose middle stands at a place.
+    // The middle of a menu for a word at a place.
     private fun middleOf(word: Float, menu: Float, window: Int = 420, sides: EditMenuSides = EditMenuSides.Phone, origin: Float = 0f): Float {
         val bounds = Rect(word - origin - 16f, 260f, word - origin + 16f, 282f)
         val place = EditMenuPlace(bounds, Offset(origin, 0f), IntSize(window, 912), 68f..878f, sides, Density(1f))

@@ -2,7 +2,7 @@ package tv.quven.glass
 
 import kotlin.math.exp
 
-/** Smooths the brightness behind a glass surface and turns its appearance with hysteresis. */
+/** Represents a low-pass filter of the brightness behind a surface, which switches its appearance with hysteresis. */
 internal class GlassBrightnessFilter {
 
     /** Gets the smoothed brightness, from 0 to 1, or NaN before the first sample. */

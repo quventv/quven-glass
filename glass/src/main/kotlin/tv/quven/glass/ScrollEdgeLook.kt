@@ -15,8 +15,8 @@ import kotlin.math.pow
 internal class EdgeBlur(val sigma: Float, val share: (depth: Float, bar: Float) -> Float)
 
 /**
- * What one style of scroll edge makes of the content under a bar, row by row: a row's depth is its distance from the screen's edge, in dp.
- * Blurs lie over the content one on another, the result takes a tone and black is laid over it.
+ * Defines what one style of scroll edge makes of the content under a bar, row by row: a row's depth is its distance from the
+ * screen's edge, in dp. Blurs lie over the content one on another, the result takes a tone and black is laid over it.
  */
 internal abstract class ScrollEdgeLook {
 
@@ -62,7 +62,7 @@ internal abstract class ScrollEdgeLook {
  */
 internal object SoftScrollEdge : ScrollEdgeLook() {
     override val blurs: List<EdgeBlur> = listOf(
-        // A veil of blur first, so no line turns from sharp to deep at once.
+        // The blur begins shallow, so no line changes at once.
         EdgeBlur(1.2f) { depth, bar -> 1f - smoothstep(75f, Reach, at(depth, bar)) },
         EdgeBlur(3f) { depth, bar -> 1f - smoothstep(10f, 75f, at(depth, bar)) },
         EdgeBlur(EdgeHaze) { depth, bar -> 0.52f * (1f - smoothstep(0f, 100f, at(depth, bar))) },
@@ -73,13 +73,12 @@ internal object SoftScrollEdge : ScrollEdgeLook() {
 
     override fun dimmed(depth: Float, bar: Float): Float = MostBlack * (1f - smoothstep(0f, 1f, (at(depth, bar) / Reach).coerceAtLeast(0f).pow(DimCurve)))
 
-    // Where a depth stands in the shade of a bar tall enough for all of it.
+    // The place of a depth in the shade of a tall bar.
     private fun at(depth: Float, bar: Float): Float = (depth - wholeUnder(bar)) * Reach / reachPast(bar)
 
-    // Read under eight bars of an iPad, from 10 to 160 pt, within 0.3 pt.
     private fun reachPast(bar: Float): Float = minOf(Reach, ShortestReach + ReachByBar * bar)
 
-    // How deep the shade stays whole: nothing under the system's own bars, half of what a taller one adds.
+    // The depth at which the shade stays whole.
     private fun wholeUnder(bar: Float): Float = TallShare * max(0f, bar - NavigationBar)
 
     private const val Reach = 115.4f
@@ -98,7 +97,6 @@ internal object SoftScrollEdge : ScrollEdgeLook() {
  */
 internal class HardScrollEdge(override val cover: Color = Color.Unspecified) : ScrollEdgeLook() {
     override val blurs: List<EdgeBlur> = listOf(
-        // Read on an iPhone and an iPad from waves of 24, 48 and 96 pt under the band, which both leave alike.
         EdgeBlur(2f) { _, _ -> 1f },
         EdgeBlur(4.54f) { depth, bar -> smoothstep(12f, 58f, bar - depth) },
         EdgeBlur(30f) { _, _ -> 0.49f },

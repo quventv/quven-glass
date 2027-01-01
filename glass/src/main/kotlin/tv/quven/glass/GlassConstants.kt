@@ -25,7 +25,7 @@ internal class GlassBevel(val width: Float, val reach: Float, val mirrored: Floa
 }
 
 /**
- * How one of the two copies of the backdrop, the picture or its aura, weighs in the glass's colour.
+ * Specifies the weights of one copy of the backdrop, the picture or its aura, in the glass's colour.
  *
  * @property own The weight of the copy's own colour.
  * @property loss How much of that colour is lost for each part of its luminance.
@@ -49,8 +49,8 @@ internal class GlassWeights(val own: Float, val loss: Float, val light: Float) {
 }
 
 /**
- * What the Liquid Glass program needs to know of one surface, the same for all its pixels, so it is worked out here once and
- * not again for each of them: the lens of its edge and the weights of the picture and of its glow in its colour.
+ * Represents the constants of one surface, the same for all its pixels, computed once per surface: the lens of its edge and the
+ * weights of the picture and of its glow in its colour.
  *
  * @param style The material.
  * @param shorterSide The surface's shorter side, in pixels.
@@ -95,7 +95,7 @@ internal class GlassConstants(style: QuvenGlassStyle, shorterSide: Float, light:
             val still = lerpTone(lerpTone(style.thinTone, style.thickTone, thickness), style.largeTone, largeness)
             val tone = lerpTone(still, style.lightTone, this@GlassConstants.light)
             val frost = style.frostFor(shorterSide, density)
-            // A tone loses colour by its luminance: taken of a mixture, it loses by each copy's own and by the two together.
+            // Desaturating a mixture takes each copy's luminance and their common one.
             shared = frost.contrast - frost.together * tone.depth * frost.share * (1f - frost.share)
             picture = tone.weighed(colour = 1f - frost.colour, shade = 1f - frost.shade, share = 1f - frost.share, shared)
             aura = tone.weighed(frost.colour, frost.shade, frost.share, shared)

@@ -19,7 +19,7 @@ Liquid Glass opacity, and its motion and controls on an iPad and an iPhone.
 At the left an iPhone Air with iOS 27, at the right this library on a Moto g73. Both draw the same controls at the same places over the
 same picture. The figure is the share of a control's pixels that match the iPhone's: a pixel matches
 when a colour within a CIEDE2000 difference of 5 lies at the same place or up to two pixels, two thirds of a point, away.
-[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 195 controls, open and held states 195 score at least 96%. The lowest is at 96.5% and the average at 99.0%.
+[`fidelity.py`](reference/bench/fidelity.py) takes it. Of 193 controls, open and held states 193 score at least 96%. The lowest is at 96.5% and the average at 99.0%.
 
 **Glass from 28 to 170 dp**, 98.5% to 100.0%
 
@@ -96,7 +96,7 @@ Recorded on the Moto g73.
 | | |
 |---|---|
 | Liquid Glass | Android 13 (API 33). Android 8 to 12, and any device that cannot build the shader, draw a static frosted material with the same API |
-| Toolchain | Kotlin 2.4, Compose BOM 2026.06, Java 17 |
+| Toolchain | Kotlin 2.4, Compose BOM 2026.09, Java 17 |
 | `compileSdk` of your app | 37 or later |
 
 ## Install
@@ -112,7 +112,7 @@ cd quven-glass
 Add `mavenLocal()` to your repositories, then:
 
 ```kotlin
-implementation("tv.quven.glass:glass:4.1.21")
+implementation("tv.quven.glass:glass:4.1.22")
 ```
 
 To commit the artefact to your app instead, publish with

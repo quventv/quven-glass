@@ -13,7 +13,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = Application::class, sdk = [34])
 class LiquidGlassShaderBuildTest {
 
-    // A program that does not build leaves every surface on the static material, with nothing else failing.
+    // A program that does not build fails nothing else.
     @Test
     fun everyFormOfTheGlassProgram_builds() {
         LiquidGlassForm.entries.forEach { form -> RuntimeShader(inTestRuntime(form.source)) }

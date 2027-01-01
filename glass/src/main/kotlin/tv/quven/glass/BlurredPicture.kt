@@ -17,7 +17,7 @@ import kotlin.math.ceil
 import kotlin.math.sqrt
 
 /**
- * How far a picture of a page is blurred, and at which size.
+ * Represents a blur of a page's picture and the size it is made at.
  *
  * @property share Its size as a share of the page's.
  * @property sigma The standard deviation of its blur, in the page's pixels.
@@ -68,7 +68,7 @@ internal data class Blur(val share: Float, val sigma: Float) {
          */
         const val Widest: Float = 4f
 
-        // How much of the way the first of several blurs goes: enough to leave nothing finer than the next one's pixels.
+        // The share of the way the first of several blurs goes.
         private const val FirstStep = 0.25f
     }
 }

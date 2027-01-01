@@ -8,14 +8,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -80,6 +84,20 @@ class QuvenGlassSubmenuTest {
     }
 
     @Test
+    fun aPressOutsideBothMenus_closesThem_andChoosesNothing() {
+        render(backdrop = QuvenGlassBackdrop())
+        compose.onNodeWithText("Share").performClick()
+        compose.waitForIdle()
+
+        compose.onRoot().performTouchInput { click(bottomLeft + Offset(20f, -20f)) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Message").assertDoesNotExist()
+        assertEquals("", chosen)
+        assertTrue(!expanded)
+    }
+
+    @Test
     fun aMenuUnderItsSubmenu_recedesTowardsItsControl_andComesBack() {
         render()
         val before = boundsOf("Download")
@@ -118,7 +136,7 @@ class QuvenGlassSubmenuTest {
         assertEquals("the first menu's rows", 0.989f * rows, middleOf(boundsOf("Share")) - middleOf(boundsOf("Download")), 0.1f)
         assertEquals("the second's", 0.989f * rows, middleOf(boundsOf("Mail")) - middleOf(boundsOf("Message")), 0.1f)
         assertEquals(middleOf(boundsOf("Share")), middleOf(boundsOf("Message")), 1f)
-        // Both names stand as far into their rows, so they part by the menu's width less what the two overlap.
+        // The names part by the menu's width less the overlap.
         assertEquals(224f, boundsOf("Message").left.value - boundsOf("Share").left.value, 1f)
     }
 
@@ -154,8 +172,13 @@ class QuvenGlassSubmenuTest {
 
     private fun middleOf(bounds: DpRect): Float = (bounds.top.value + bounds.bottom.value) / 2f
 
-    private fun render(top: Float = 40f, metrics: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics.Phone, left: Float = 700f) {
-        compose.setMenuContent(metrics) {
+    private fun render(
+        top: Float = 40f,
+        metrics: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics.Phone,
+        left: Float = 700f,
+        backdrop: QuvenGlassBackdrop? = null,
+    ) {
+        compose.setMenuContent(metrics, backdrop) {
             Box(Modifier.offset(left.dp, top.dp).size(46.dp).quvenGlassAnchor(morph))
             QuvenGlassDropdown(state = morph, expanded = expanded, onDismissRequest = { expanded = false }) {
                 QuvenGlassMenuItem("Download", {})

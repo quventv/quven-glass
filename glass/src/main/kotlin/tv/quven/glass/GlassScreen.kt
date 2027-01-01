@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
  * The screen glass is drawn on, which Apple's glass follows in the way it lies and in how its edge is drawn.
  *
  * @property isOnItsSide Whether it is wider than it is tall: red and blue change places there at the edge of a lens.
- * @property isTablet Whether it is a tablet's: an iPad lights the rims of its glass less than an iPhone, and draws a wider line about a lens.
+ * @property isTablet Whether it is a tablet's, where the rims of glass are dimmer and the line about a lens wider.
  */
 @Immutable
 internal data class GlassScreen(val isOnItsSide: Boolean = false, val isTablet: Boolean = false) {
@@ -19,7 +19,7 @@ internal data class GlassScreen(val isOnItsSide: Boolean = false, val isTablet: 
         get() = if (isTablet) 1.dp else 0.6.dp
 
     companion object {
-        // From this width of its shorter side on, Android calls a device a tablet.
+        // The smallest width at which Android calls a device a tablet.
         private const val TabletWidth = 600
 
         /**

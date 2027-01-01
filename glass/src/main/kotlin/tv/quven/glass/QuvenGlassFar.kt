@@ -4,8 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
 
 /**
- * Describes the light glass takes from the whole screen about it, over its picture and its glow: the sidebar of an iPad with iPadOS 27 turns the
- * colour of what lies far from it where it stands over something dark.
+ * Describes the light glass takes from the whole screen about it, over its picture and its glow, as a docked sidebar does over something dark.
  *
  * @property sigma The standard deviation of the blur the light is taken from.
  * @property light How much of its luminance the glass adds.

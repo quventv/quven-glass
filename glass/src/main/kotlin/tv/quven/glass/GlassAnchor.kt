@@ -1,14 +1,20 @@
 package tv.quven.glass
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
 
 /**
- * Tells the glass inside a control which opening the control belongs to.
+ * Tells the glass inside a control which opening the control belongs to, and the opening when a finger is on its control.
  *
  * @property state The opening.
  */
@@ -16,7 +22,7 @@ internal data class GlassAnchorElement(val state: QuvenGlassMorphState) : Modifi
     override fun create(): GlassAnchorNode = GlassAnchorNode(state)
 
     override fun update(node: GlassAnchorNode) {
-        node.state = state
+        node.follow(state)
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -26,12 +32,43 @@ internal data class GlassAnchorElement(val state: QuvenGlassMorphState) : Modifi
 }
 
 /**
- * The control an opening belongs to.
+ * The control an opening belongs to. It watches the finger without taking it from the control.
  *
- * @property state The opening.
+ * @param state The opening.
  */
-internal class GlassAnchorNode(var state: QuvenGlassMorphState) : Modifier.Node(), TraversableNode {
+internal class GlassAnchorNode(state: QuvenGlassMorphState) : Modifier.Node(), TraversableNode, PointerInputModifierNode {
     override val traverseKey: Any = Key
+
+    /** Gets the opening. */
+    var state: QuvenGlassMorphState = state
+        private set
+
+    /**
+     * Sets the opening this node belongs to.
+     *
+     * @param state The opening.
+     */
+    fun follow(state: QuvenGlassMorphState) {
+        if (this.state === state) return
+        this.state.touch.leave()
+        this.state = state
+    }
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        if (pass != PointerEventPass.Initial) return
+        val change = pointerEvent.changes.firstOrNull() ?: return
+        when {
+            change.changedToDownIgnoreConsumed() -> state.touch.land(coroutineScope)
+            change.changedToUpIgnoreConsumed() -> state.touch.lift(coroutineScope, change.uptimeMillis)
+        }
+    }
+
+    override fun onCancelPointerInput() = state.touch.leave()
+
+    override fun onDetach() = state.touch.leave()
+
+    // The marked control and what lies under it both receive the press.
+    override fun sharePointerInputWithSiblings(): Boolean = true
 
     companion object Key
 }

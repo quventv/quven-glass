@@ -43,7 +43,7 @@ public fun QuvenGlassContainer(
         return
     }
     val state = remember(backdrop) { GlassContainerState(backdrop) }
-    // The surfaces inside stand over the container's backdrop unless they name another, so they join its glass.
+    // Surfaces inside join the container's glass unless they name another backdrop.
     CompositionLocalProvider(LocalGlassContainer provides state, LocalQuvenGlassBackdrop provides backdrop) {
         Box(modifier.then(GlassContainerElement(state, style, spacing)), content = content)
     }
@@ -95,7 +95,7 @@ internal class GlassContainerState(val backdrop: QuvenGlassBackdrop) : GlassGrou
         node?.run { drawGlassAgain(at) }
     }
 
-    /** Redraws the surfaces. */
+    /** Invalidates the surfaces. */
     fun invalidate() {
         node?.takeIf { it.isAttached }?.invalidateDraw()
     }

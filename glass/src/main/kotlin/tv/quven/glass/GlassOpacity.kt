@@ -4,8 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * The tones and frosts of regular glass at one of the levels of Apple's Liquid Glass opacity, measured on an iPhone with
- * iOS 27.
+ * The tones and frosts of regular glass at one level of the glass's opacity.
  *
  * @property at The level, from 0, fully translucent, to 1, fully opaque.
  */
@@ -19,15 +18,15 @@ internal data class GlassOpacityLevel(
     val largeFrost: QuvenGlassFrost,
 )
 
-/** How far the glow of what lies around a point spreads, the same whatever the glass's size, as measured. */
+/** The standard deviation of the glow around a point, whatever the glass's size. */
 private val Glow = 15.dp
 
-/** How far about it glass of a hundred points takes its glow from, and how far large glass does, as measured; thinner glass keeps to 16. */
+/** The reach of the glow of large glass; thinner glass keeps to 16. */
 private val ThickAround = 36.dp
 private val LargeAround = 90.dp
 
 /**
- * Returns the frost of regular glass, whose picture and glow are mixed before the glass tones them, as measured.
+ * Returns the frost of regular glass, whose picture and glow are mixed before the glass tones them.
  *
  * @param sharp The standard deviation of the picture's blur.
  * @param glow How much of the mixture is the glow's.
@@ -39,7 +38,7 @@ private val LargeAround = 90.dp
 private fun mixed(sharp: Dp, glow: Float, yields: Float, around: Dp = 16.dp, haze: Float = 0f): QuvenGlassFrost =
     QuvenGlassFrost(sharp = sharp, wide = Glow, share = glow, haze = haze, around = around, yields = yields, together = 1f)
 
-/** The measured levels, from the most translucent. */
+/** The levels, from the most translucent. */
 internal val GlassOpacityLevels: List<GlassOpacityLevel> = listOf(
     GlassOpacityLevel(
         at = 0f,
@@ -71,9 +70,9 @@ internal val GlassOpacityLevels: List<GlassOpacityLevel> = listOf(
 )
 
 /**
- * Returns the level of regular glass at [opacity], between the two measured levels it falls between.
+ * Returns the level of regular glass at [opacity], interpolated between the two nearest levels.
  *
- * @param opacity The level of Apple's opacity, from 0 to 1.
+ * @param opacity The opacity, from 0 to 1.
  * @return The level.
  */
 internal fun glassOpacityAt(opacity: Float): GlassOpacityLevel {

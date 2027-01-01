@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 
 /**
- * Scales what this node draws about a point.
+ * Applies a scale about a point to what this node draws.
  *
  * @param times Reads how many times larger it stands.
  * @param about Reads the point, in pixels in this node's coordinates.
@@ -23,7 +23,7 @@ internal fun Modifier.scaledAbout(times: () -> Float, about: Density.() -> Offse
 }
 
 /**
- * How a pressed track grows about its middle, everything on it alike.
+ * Represents the growth of a pressed track about its middle, everything on it alike.
  *
  * @property span The room its options take together.
  * @property scale Reads how many times larger than at rest it stands.

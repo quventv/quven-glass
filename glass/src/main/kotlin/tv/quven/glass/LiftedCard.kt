@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.util.lerp
 
 /**
- * Where a card stands once lifted.
+ * Represents the placement of a lifted card.
  *
  * @property bounds Its bounds, which its menu is placed beside.
  * @property shift How far it has moved to stand whole inside the room, before its menu moves it.
@@ -39,7 +39,7 @@ internal class LiftedCard(val bounds: Rect, val shift: Offset, val fit: Float, v
             val layout = LiftedLayout.of(stage, density)
             val room = layout.roomFor(stage, density)
             val full = preview.lifted(control, lift)
-            // A card too tall to leave its menu room shrinks as it lifts, as the system's preview does, never the menu.
+            // The card shrinks to leave its menu room.
             val fit = liftedFit(full.height, layout.heightOfCard(room.height, density))
             val held = full.scaledAboutCentre(fit)
             val shift = Offset(shiftInside(held.left, held.right, room.left, room.right), liftedInside(held, room.top, room.bottom))
@@ -70,7 +70,7 @@ internal fun LiftedPreview(preview: GlassMenuPreview, anchor: Rect, shift: Offse
                 val shown = progress().coerceIn(0f, 1f)
                 val dim = ScreenDim * shown
                 val over = dim * (1f - ((shown - CardClearsFrom) / (1f - CardClearsFrom)).coerceIn(0f, 1f))
-                // The veil lies in two parts, under the card and over it, which darken the screen together as one.
+                // The veil lies under the card and over it; both add up.
                 drawRect(Color.Black, alpha = 1f - (1f - dim) / (1f - over))
                 val image = preview.imageSize(anchor)
                 translate(anchor.center.x - image.width / 2f + shift.x * shown, anchor.center.y - image.height / 2f + shift.y * shown) {
@@ -137,7 +137,7 @@ private const val MinimumFit = 0.35f
 internal fun liftedFit(height: Float, most: Float): Float =
     if (height <= 0f) 1f else (most / height).coerceIn(MinimumFit, 1f)
 
-// The rectangle grown or shrunk to a share of its size about its centre.
+// The rectangle scaled about its centre.
 private fun Rect.scaledAboutCentre(share: Float): Rect {
     val halfWidth = width * share / 2f
     val halfHeight = height * share / 2f

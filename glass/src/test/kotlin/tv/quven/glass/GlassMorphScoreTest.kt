@@ -5,23 +5,32 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Holds the menu's movement to the frames of an iPhone with iOS 27: a menu hanging from its button and one rising from it. */
+/** Holds the menu's movement to the reference bounds: a menu hanging from its button and one rising from it. */
 class GlassMorphScoreTest {
 
     @Test
-    fun opening_passesWhereTheSystemsMenuDoes_whetherItHangsOrRises() {
-        // Milliseconds of the recording, then the body's left, top, width and height; the rising one was read 8 ms later.
-        val hanging = listOf(
-            Frame(142, 37f, 108f, 74f, 106f), Frame(175, 34f, 111f, 174f, 130f), Frame(208, 29f, 108f, 214f, 142f),
-            Frame(258, 25f, 100f, 247f, 147f), Frame(333, 24f, 92f, 255f, 147f), Frame(500, 24f, 89f, 250f, 147f),
+    fun opening_passesWhereTheSystemsMenuDoes_shortOrTall() {
+        // The time in milliseconds, then the body's bounds.
+        val short = listOf(
+            Frame(117, 37f, 102f, 85f, 79f), Frame(134, 38f, 106f, 107f, 94f), Frame(167, 36f, 109f, 154f, 121f), Frame(184, 35f, 110f, 177f, 129f),
+            Frame(217, 32f, 108f, 216f, 141f), Frame(250, 25f, 100f, 247f, 147f), Frame(333, 24f, 92f, 255f, 147f), Frame(500, 24f, 89f, 250f, 147f),
         )
-        val rising = listOf(
-            Frame(142, 34f, 330f, 95f, 134f), Frame(175, 30f, 301f, 194f, 160f), Frame(208, 28f, 292f, 225f, 177f),
-            Frame(250, 25f, 294f, 247f, 188f), Frame(333, 24f, 304f, 255f, 192f), Frame(500, 24f, 308f, 250f, 189f),
-        )
+        val tall = listOf(Frame(134, 275f, 127f, 105f, 134f), Frame(167, 234f, 144f, 151f, 191f), Frame(217, 168f, 134f, 223f, 302f))
 
-        hanging.forEach { it.isPassedBy(MorphScore.MenuOpening, Button, Rect(24f, 90f, 274f, 236f), later = -8) }
-        rising.forEach { it.isPassedBy(MorphScore.MenuOpening, LowButton, Rect(24f, 308f, 274f, 496f), later = 0) }
+        short.forEach { it.isPassedBy(MorphScore.MenuOpening, Button, ShortMenu) }
+        tall.forEach { it.isPassedBy(MorphScore.MenuOpening, Rect(340f, 90f, 396f, 146f), Rect(143f, 90f, 393f, 442f)) }
+    }
+
+    @Test
+    fun aRisingMenu_opensAsAHangingOneDoes_turnedOver() {
+        for (time in 0..500 step 25) {
+            val pose = MorphScore.MenuOpening.at(time.toFloat())
+            val hanging = pose.bodyBetween(Button, ShortMenu, swellPx = 0f)
+            val rising = pose.bodyBetween(Button.turnedOver(), ShortMenu.turnedOver(), swellPx = 0f).turnedOver()
+
+            listOf(hanging.left to rising.left, hanging.top to rising.top, hanging.right to rising.right, hanging.bottom to rising.bottom)
+                .forEach { (one, other) -> assertEquals("at $time ms", one, other, 0.01f) }
+        }
     }
 
     @Test
@@ -29,6 +38,27 @@ class GlassMorphScoreTest {
         assertEquals(MorphPose.Open, MorphScore.MenuOpening.at(10_000f))
         assertEquals(MorphPose.Open, MorphScore.MenuClosing.at(0f))
         assertEquals(MorphPose.Closed, MorphScore.MenuClosing.at(10_000f))
+    }
+
+    @Test
+    fun aMenuDrawnLate_entersItsMovementWhereTheSystemsMenuIsByThen_whileItStillStandsOnItsControl() {
+        val score = MorphScore.MenuOpening
+
+        assertEquals("no finger asked for it", 42f, score.entry(null), 0f)
+        assertEquals("drawn sooner, it waits as the system's does", 10f, score.entry(10f), 0f)
+        assertEquals(80f, score.entry(80f), 0f)
+        assertEquals("far too late to leap in", 117f, score.entry(240f), 0f)
+        assertTrue(score.at(75f).height < 0.05f)
+    }
+
+    @Test
+    fun aClosingMenu_standsOpenAsTheFingerLeaves_andIsJoinedOnItsWayByAFrameThatComesLate() {
+        val score = MorphScore.MenuClosing
+
+        assertEquals(MorphPose.Open, score.at(score.entry(null)))
+        assertEquals(56f, score.entry(56f), 0f)
+        assertEquals("a late frame leaps no further", 72f, score.entry(200f), 0f)
+        assertTrue(score.at(56f).width < 0.95f)
     }
 
     @Test
@@ -41,8 +71,8 @@ class GlassMorphScoreTest {
     }
 
     private class Frame(val millis: Int, val left: Float, val top: Float, val width: Float, val height: Float) {
-        fun isPassedBy(score: MorphScore, control: Rect, panel: Rect, later: Int) {
-            val body = score.at((millis + later).toFloat()).bodyBetween(control, panel, 0f)
+        fun isPassedBy(score: MorphScore, control: Rect, panel: Rect) {
+            val body = score.at(millis.toFloat()).bodyBetween(control, panel, 0f)
             val apart = maxOf(kotlin.math.abs(body.left - left), kotlin.math.abs(body.top - top), kotlin.math.abs(body.width - width), kotlin.math.abs(body.height - height))
             assertTrue("at $millis ms the body stands at $body, $apart away", apart <= 10f)
         }
@@ -50,6 +80,8 @@ class GlassMorphScoreTest {
 
     private companion object {
         val Button = Rect(24f, 90f, 80f, 146f)
-        val LowButton = Rect(24f, 440f, 80f, 496f)
+        val ShortMenu = Rect(24f, 90f, 274f, 236f)
+
+        fun Rect.turnedOver(): Rect = Rect(left, -bottom, right, -top)
     }
 }

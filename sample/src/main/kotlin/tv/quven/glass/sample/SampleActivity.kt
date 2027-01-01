@@ -71,7 +71,7 @@ class SampleActivity : ComponentActivity() {
         if (window > 0f) recordWindow(window)
     }
 
-    // The top-left corner, where the gear's menu opens, half a pixel per dp.
+    // The top-left corner, at half a pixel per dp.
     private fun recordWindow(seconds: Float) {
         recordWindowAfterLaunch(RectF(0f, 0f, RecordedWidth.value, RecordedHeight.value), RecordedPixelsPerDp, seconds)
     }

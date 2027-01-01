@@ -103,13 +103,13 @@ internal class GlassLensThumb(
     fun thumbBlur(lift: Float): Dp = ThumbFrost * smoothstep(0f, ThumbGone, lift)
 
     companion object {
-        /** How far the frosted lens blurs the track while the thumb turns into it. */
+        /** The blur of the track under the lens as the thumb turns into it. */
         val LensFrost: Dp = 4.dp
 
-        /** The shadow of the thumb at rest, measured on Apple's slider over a light card. */
+        /** The shadow of the thumb at rest. */
         val RestingShadow: Shadow = Shadow(radius = 8.dp, color = Color.Black, offset = DpOffset(0.dp, 2.dp), alpha = 0.12f)
 
-        /** How far the thumb blurs as it fades into the lens. */
+        /** The blur of the thumb as it fades into the lens. */
         val ThumbFrost: Dp = 5.dp
 
         /** The share of the lift by which the thumb has gone. */
@@ -120,8 +120,7 @@ internal class GlassLensThumb(
 
         /**
          * Returns the edge of a held lens, whatever its size: a narrow fold at the rim and, in a lens that gathers what lies about it, a spread
-         * towards its middle, the same in all of them. Fitted at once to where every pixel of four lenses takes its light from on an iPhone
-         * with iOS 27, within 0.1 of a point.
+         * towards its middle, the same in all of them.
          *
          * @param fold How far in the rim shows.
          * @param gathers Whether the lens gathers what lies about it.
@@ -130,14 +129,14 @@ internal class GlassLensThumb(
         fun heldEdge(fold: Dp, gathers: Boolean): QuvenGlassLens =
             QuvenGlassLens(bevel = 6.6.dp, bevelShare = 1f, reach = fold, reachShare = 1f, spread = if (gathers) 5.47.dp else 0.dp, spreadWidth = 30.9.dp)
 
-        // The lens of a switch or a slider veils what it shows a little.
+        // The veil over what the lens of a switch or slider shows.
         private val ThumbTone = QuvenGlassTone(lift = 0.098f, depth = 0f, gain = 0.9f, saturation = 0.9f)
 
         /** The clear glass of a held lens, which every control's is made from. */
         val LensMaterial: QuvenGlassStyle = QuvenGlassStyle.Clear.copy(
             backdropScale = 1f,
             brighten = 0f,
-            // A held lens catches the light of any glass, and clear glass at rest catches more.
+            // The light of a held lens, and of clear glass.
             specular = QuvenGlassStyle.Standard.specular,
             rim = QuvenGlassRim.Frosted.copy(mirrors = 0f, bites = 0f, rings = 0.65f),
             shadow = Color.Transparent,

@@ -43,7 +43,7 @@ class MenuPaletteTest {
         }
 
         val glyph = compose.onAllNodesWithTag(PaletteGlyphTag, useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
-        // The menu's inset of 8 above the palette, then the glyph centred 16.75 down, as on an iPad.
+        // The menu's inset of 8, then the glyph centred 16.75 down.
         assertEquals(8f + 16.75f - 11f, glyph.top.value, 0.5f)
         assertEquals(22f, glyph.height.value, 0.5f)
         assertEquals(22f, glyph.width.value, 0.5f)

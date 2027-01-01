@@ -1,72 +1,73 @@
 package tv.quven.glass
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
- * How far a control's thumb has lifted into its lens: up while the thumb is held or dragged, and back down once it is let go, as
- * Apple's switches and sliders lift theirs.
+ * Represents the lift of a control's thumb into its lens: up while the thumb is held or dragged, and down once it is released.
  *
  * @param motion The springs it rises and settles on.
  */
 @Stable
 internal class LensLift(private val motion: LensMotion = LensMotion.Control) {
 
-    private val lift = Animatable(0f)
-    private var isAsked = false
-    private var liftedAt: Long? = null
+    private val lift = TimedValue(0f)
+    private var risenAt: Long? = null
 
     /** Gets how far the thumb has lifted into its lens, from 0 to 1, past 1 while its spring swings. */
     val value: Float
         get() = lift.value
 
     /**
-     * Lifts the thumb into its lens when [lifted], or lets it settle back, no sooner than [LensMotion.leastMillis] after it lifted, so the
-     * shortest tap still shows its lens; cancelled when [lifted] changes, which keeps a thumb that is lifted again from settling.
+     * Lifts the thumb into its lens while [isLifted], and lets it settle back after, no sooner than [LensMotion.leastMillis] after it lifted,
+     * so the shortest tap still shows its lens; a thumb lifted again before then never settles. Runs until cancelled.
      *
-     * @param lifted Whether the thumb is held, dragged or travelling.
+     * @param finger The finger on the control, which the lift is counted from.
+     * @param isLifted Reads whether the thumb is held, dragged or travelling.
      */
-    suspend fun follow(lifted: Boolean) {
-        if (lifted) {
-            isAsked = true
-            liftedAt = withFrameMillis { it }
-            lift.animateTo(1f, motion.rise)
-        } else if (isAsked) {
-            coroutineScope {
-                val now = withFrameMillis { it }
-                val shown = now - (liftedAt ?: now)
-                // A finger gone at once leaves the lens to finish rising by itself.
-                if (shown < motion.leastMillis) {
-                    launch { lift.animateTo(1f, motion.rise) }
-                    delay(motion.leastMillis - shown)
-                }
-                isAsked = false
-                liftedAt = null
-                lift.animateTo(0f, motion.settle)
-            }
+    suspend fun follow(finger: FingerTouch, isLifted: () -> Boolean): Unit =
+        snapshotFlow(isLifted).distinctUntilChanged().collectLatest { lifted -> if (lifted) rise(finger) else settle(finger) }
+
+    private suspend fun rise(finger: FingerTouch) {
+        val landed = finger.landedAt.takeIf { finger.isDown }
+        risenAt = landed ?: withFrameMillis { it }
+        lift.animateTo(1f, motion.rise, since = landed)
+    }
+
+    private suspend fun settle(finger: FingerTouch): Unit = coroutineScope {
+        val due = (risenAt ?: return@coroutineScope) + motion.leastMillis
+        val now = withFrameMillis { it }
+        // A finger already lifted leaves the lens to finish rising.
+        if (now < due) {
+            launch { lift.animateTo(1f, motion.rise) }
+            delay(due - now)
         }
+        risenAt = null
+        lift.animateTo(0f, motion.settle, since = maxOf(due, finger.leftAt ?: due))
     }
 }
 
 /**
- * The springs a lens rises and settles on.
+ * Specifies how a lens rises and settles.
  *
- * @property rise The spring it rises on.
- * @property settle The spring it settles on.
+ * @property rise The animation it rises on.
+ * @property settle The animation it settles on.
  * @property leastMillis How long it stands at least, from the moment it starts to rise.
  */
-internal class LensMotion(val rise: SpringSpec<Float>, val settle: SpringSpec<Float>, val leastMillis: Long) {
+internal class LensMotion(val rise: AnimationSpec<Float>, val settle: AnimationSpec<Float>, val leastMillis: Long) {
     companion object {
-        /** Gets the lens of a switch, a slider or segments, read on an iPhone with iOS 27, on a switch held and on one tapped. */
-        val Control: LensMotion = LensMotion(spring(dampingRatio = 0.55f, stiffness = 670f), spring(dampingRatio = 1f, stiffness = 340f), 230L)
+        /** Gets the lens of a switch, a slider or segments. */
+        val Control: LensMotion = LensMotion(spring<Float>(dampingRatio = 0.55f, stiffness = 670f).after(24), spring<Float>(dampingRatio = 1f, stiffness = 340f).after(28), 230L)
 
         /** Gets the lens of a tab bar, which swings past its rest as it settles. */
-        val TabBar: LensMotion = LensMotion(spring(dampingRatio = 1f, stiffness = 1200f), spring(dampingRatio = 0.35f, stiffness = 300f), 210L)
+        val TabBar: LensMotion = LensMotion(spring(dampingRatio = 1f, stiffness = 1200f), spring<Float>(dampingRatio = 0.35f, stiffness = 300f).after(30), 210L)
     }
 }

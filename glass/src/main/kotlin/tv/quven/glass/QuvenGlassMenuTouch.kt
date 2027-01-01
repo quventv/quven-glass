@@ -31,8 +31,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * What a finger does on a glass menu: the rows it can reach, how many of them are pressed, the row a sliding finger
- * lights, and whether the menu is taller than its room and scrolls.
+ * Represents the touch on a glass menu: the rows it can reach, the row pressed, the row a sliding finger lights, and whether the
+ * menu is taller than its room and scrolls.
  *
  * @param scroll The menu's scrolling.
  */
@@ -137,7 +137,6 @@ internal class RowCapsule {
         if (light.value > 0f) drawRowLight(metrics, color, light.value, Rect(0f, top.value, size.width, top.value + height))
     }
 
-    // Read on an iPhone with iOS 27: a held row's light by itself, and a finger sliding over three rows.
     private companion object {
         const val RestMillis = 150
         const val GatherMillis = 220
@@ -175,8 +174,8 @@ internal class MenuRow(val action: () -> Unit) {
 }
 
 /**
- * How many of a menu's entries carry a check or a glyph or open a second menu, and how many sections a title, which set where the names stand,
- * how wide the menu is and the order the entries are listed in.
+ * Represents the tally of a menu's checks, glyphs, submenus and titled sections, which set where the names stand, how wide the
+ * menu is and the order the entries are listed in.
  */
 internal class MenuContents {
 

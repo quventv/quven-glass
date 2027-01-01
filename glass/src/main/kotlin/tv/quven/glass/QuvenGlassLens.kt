@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
  * under the glass. A point at a depth `d` inside the edge, within the bevel's width `w`, shows the backdrop
  * `reach * (1 - sqrt(1 - (1 - d / w)^2))` further in; past the bevel the backdrop stands where it is.
  *
- * Small glass keeps its proportions as it grows, up to [bevel] and [reach], as measured on Apple's regular glass.
+ * Small glass keeps its proportions as it grows, up to [bevel] and [reach].
  *
  * @property bevel The greatest width of the bevel.
  * @property bevelShare The width of the bevel as a share of the glass's shorter side, up to [bevel].
@@ -55,7 +55,7 @@ public data class QuvenGlassLens(
      * Returns which way red is gathered for a normal of the edge, blue going the other: two rows of a matrix, what it goes across and what it goes
      * down.
      *
-     * Read all round the lenses of an iPhone with iOS 27, upright and on its side, and of an iPad: along the long edges by [parting], along the short
+     * Along the long edges by [parting], along the short
      * ones by [partingSides], by [partingAgainst] of the first against the normal at the short ones, and by half a point along it at the long ones.
      * On a screen that lies on its side red and blue change places.
      *

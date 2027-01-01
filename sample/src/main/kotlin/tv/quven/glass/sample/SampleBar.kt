@@ -72,7 +72,7 @@ internal val ReferenceBarLook = BarLook(SampleColors.Accent, 34.dp, 12.sp, 2.5.d
  */
 internal fun systemBarLook(tablet: Boolean): BarLook = if (tablet) TabletSystemBarLook else PhoneSystemBarLook
 
-// Measured on the system's tab bar on an iPad: a chosen tab's glyph reads (33, 179, 255).
+// The ink of a chosen tab.
 private val SystemBarAccent = Color(0xFF21B3FF)
 private val PhoneSystemBarLook = BarLook(SystemBarAccent, 25.dp, 10.sp, 1.dp)
 private val TabletSystemBarLook = BarLook(SystemBarAccent, 31.dp, 10.sp, 1.dp)

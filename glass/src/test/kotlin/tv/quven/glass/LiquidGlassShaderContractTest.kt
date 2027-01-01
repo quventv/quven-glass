@@ -19,7 +19,7 @@ class LiquidGlassShaderContractTest {
         assertTrue(LiquidGlassForm.Joined.source.contains("i < $MaxGlassSurfaces;"))
     }
 
-    // The tests' Skia takes words a phone's refuses, where the glass then falls back to its static material with nothing else failing.
+    // Skia on the JVM accepts words a device refuses.
     @Test
     fun noForm_usesAWordTheShadingLanguageReserves() {
         LiquidGlassForm.entries.forEach { form ->
@@ -46,7 +46,7 @@ class LiquidGlassShaderContractTest {
     }
 
     private companion object {
-        // The words GLSL ES 1.00 and 3.00 keep for later, which SkSL refuses as names.
+        // The words GLSL ES reserves, which SkSL refuses.
         val ReservedWords: Set<String> = """
             asm atomic_uint attribute buffer active cast class coherent common double enum extern external filter fixed flat fvec2 fvec3 fvec4 goto
             hvec2 hvec3 hvec4 image1D image2D image3D imageBuffer imageCube input interface invariant iimage2D uimage2D long namespace noinline

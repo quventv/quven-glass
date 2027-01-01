@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.util.lerp
 
 /**
- * What a tint makes of the glass it covers: a colour that follows the light about it.
+ * Represents the effect of a tint on glass: a colour that follows the light about it.
  *
  * @property base The colour over a black page, as red, green and blue, which may lie below 0.
  * @property lift The light each of them gains over a white page.
@@ -15,7 +15,7 @@ internal class GlassTint private constructor(val base: FloatArray, val lift: Flo
 
     companion object {
         /**
-         * Returns what a tint makes of glass, read on an iPhone with iOS 27 over eighteen tints and eight pages. A colour covers the page and gains
+         * Returns what a tint makes of glass. A colour covers the page and gains
          * a part of its own luminance, so a dark one stays dark; an exact grey is taken for no colour at all, and lets the page through.
          *
          * @param color The tint.

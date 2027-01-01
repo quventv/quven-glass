@@ -34,7 +34,7 @@ internal data class GlassPill(val rect: Rect, val radius: Float, val alpha: Floa
 }
 
 /**
- * One surface a glass layer draws.
+ * Represents one surface of a glass layer.
  *
  * @property form The surface's form, already swollen by its press.
  * @property glow How brightly the surface lights under the finger, from 0 to 1; as far as it is pressed unless a press
@@ -83,7 +83,7 @@ internal data class TouchLight(val at: Offset, val sigma: Float, val shine: Pres
 }
 
 /**
- * Where a recorded layer keeps a blur of its backdrop, beside the picture.
+ * Represents the place of a blur of the backdrop beside the picture in a recorded layer.
  *
  * @property origin Where the picture's own origin falls in the blur, in the layer.
  * @property bounds The part of the layer the blur fills.
@@ -119,7 +119,7 @@ internal class GlassAura(val glow: BlurShelf, val haze: BlurShelf, val far: Blur
 }
 
 /**
- * Binds a [QuvenGlassStyle] and a set of [GlassSurface]s to one form of the Liquid Glass program and builds its effect.
+ * Represents one form of the Liquid Glass program, bound to a [QuvenGlassStyle] and a set of [GlassSurface]s.
  *
  * @param form The form.
  */
@@ -200,7 +200,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.BackdropDim.uniform, style.backdropDim)
     }
 
-    // Read half a pixel inside its bounds, a blur never mixes with what stands beside it in the layer.
+    // The half-pixel inset keeps a blur off its neighbour in the layer.
     private fun bindShelf(place: LiquidGlassUniform, edge: LiquidGlassUniform, shelf: BlurShelf, look: Float) = with(shader) {
         setFloatUniform(place.uniform, shelf.origin.x, shelf.origin.y, shelf.scale, look)
         with(shelf.bounds) { setFloatUniform(edge.uniform, left + 0.5f, top + 0.5f, right - 0.5f, bottom - 0.5f) }
@@ -229,7 +229,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
     private fun bindPress(style: QuvenGlassStyle, dp: Float) = with(shader) {
         setFloatUniform(LiquidGlassUniform.PressGlow.uniform, style.pressGlow)
         setFloatUniform(LiquidGlassUniform.PressTintGlow.uniform, style.pressTintGlow)
-        // Glass that turns towards white under a press has that for its light.
+        // Glass that whitens under a press takes that as its light.
         setFloatUniform(LiquidGlassUniform.PressLight.uniform, if (style.pressLighten > 0f) 0f else style.pressLight)
         setFloatUniform(LiquidGlassUniform.PressLighten.uniform, style.pressLighten)
         setFloatUniform(LiquidGlassUniform.PressSaturation.uniform, style.pressSaturation)
@@ -239,10 +239,10 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.TouchDeepens.uniform, style.touchDeepens)
     }
 
-    // Writes a surface's own values from [at] in the arrays of four floats and at [index] in the others.
+    // Writes a surface's own values into the uniform arrays.
     private fun bind(at: Int, index: Int, surface: GlassSurface, largest: Float, style: QuvenGlassStyle, density: Density) {
         val form = surface.form
-        // A wedge is the point of the panel it is joined to, and wears that panel's glass.
+        // A wedge wears the glass of the panel it joins.
         val constants = GlassConstants(style, if (form.wedge == 0f) surface.restSide else largest, surface.light, density)
         rects.put(at, form.rect.left, form.rect.top, form.rect.right, form.rect.bottom)
         radii.put(at, form.topLeft, form.topRight, form.bottomRight, form.bottomLeft)

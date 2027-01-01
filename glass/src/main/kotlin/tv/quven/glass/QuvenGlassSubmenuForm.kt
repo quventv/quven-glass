@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 import kotlin.math.roundToInt
 
-/** How the menu a [QuvenGlassSubmenu] opens stands to the one it opens from. */
+/** Defines how the menu a [QuvenGlassSubmenu] opens stands to the one it opens from. */
 @Immutable
 public sealed class QuvenGlassSubmenuForm {
 
@@ -63,13 +63,12 @@ public sealed class QuvenGlassSubmenuForm {
     internal abstract fun Head(submenu: SubmenuRequest, onClose: () -> Unit)
 
     /**
-     * Over the entry's row and as wide as the first menu, headed by the entry's own name, as on an iPhone. Over a menu that rises from its control it
-     * rises too, as far as leaves its last entry a little above the menu's own.
+     * The submenu stands over the entry's row, as wide as the first menu and headed by the entry's own name. Over a menu that
+     * rises from its control it rises too, as far as leaves its last entry a little above the menu's own.
      */
     public data object OverRow : QuvenGlassSubmenuForm() {
         internal override val covers: Boolean get() = true
 
-        // Read on an iPhone with iOS 27.
         internal override val retreat: MenuRetreat = MenuRetreat(scale = 0.9725f, light = 0.4f, opacity = 0.4f)
 
         internal override val ownRetreat: MenuRetreat get() = MenuRetreat.None
@@ -93,19 +92,19 @@ public sealed class QuvenGlassSubmenuForm {
             SubmenuHeadDivider()
         }
 
-        // Read on an iPhone with iOS 27: how far the head stands above its row's middle, and the foot above that of a menu that rises.
+        // How far the head stands above its row, and a rising foot.
         private val HeadAboveRow = 2.dp
         private val FootAboveMenus = 12.dp
     }
 
     /**
-     * Beside the first menu, its first entry level with the one it opens from, as on an iPad: past the menu's end, or before its start where the
-     * end leaves no room.
+     * The submenu stands beside the first menu, its first entry level with the one it opens from: past the menu's end, or before
+     * its start where the end leaves no room.
      */
     public data object Beside : QuvenGlassSubmenuForm() {
         internal override val covers: Boolean get() = false
 
-        // Read on an iPad with iPadOS 27: the rows of both menus stand 37.6 pt apart where those of a menu alone stand 38.
+        // The height of a row while two menus are open.
         internal override val retreat: MenuRetreat = MenuRetreat(scale = 0.989f)
 
         internal override val ownRetreat: MenuRetreat get() = retreat
@@ -134,8 +133,7 @@ public sealed class QuvenGlassSubmenuForm {
         @Composable
         internal override fun Head(submenu: SubmenuRequest, onClose: () -> Unit) = Unit
 
-        // Read on an iPad with iPadOS 27: how far the second menu starts inside the first at its own size, what it leaves over the bar at the
-        // window's foot, and what it grows from.
+        // The overlap, the foot's gap and the initial scale.
         private val Overlap = 10.5.dp
         private val FootRoom = 29.dp
         private val SeedWidth = 105.dp
@@ -144,7 +142,7 @@ public sealed class QuvenGlassSubmenuForm {
 }
 
 /**
- * What a second menu has to stand in.
+ * Represents the room a second menu stands in.
  *
  * @property metrics The layout of both menus.
  * @property bottom The bottom edge of the room the system bars leave, in pixels.
@@ -168,7 +166,10 @@ internal class BesideOrigin(private val row: Rect, private val width: Float, pri
     }
 
     private companion object {
-        // Read on an iPad with iPadOS 27, from 13 frames of a menu of four entries, within a point; it leaves much faster than it came.
-        val BesideMotion = ArrivalMotion(spring(dampingRatio = 0.83f, stiffness = 1160f), closing = tween(durationMillis = 67, easing = FastOutLinearInEasing))
+        // The springs of the second menu; it leaves faster than it comes.
+        val BesideMotion = ArrivalMotion(
+            opening = spring<Float>(dampingRatio = 0.83f, stiffness = 1160f).after(65),
+            closing = tween(durationMillis = 67, easing = FastOutLinearInEasing),
+        )
     }
 }

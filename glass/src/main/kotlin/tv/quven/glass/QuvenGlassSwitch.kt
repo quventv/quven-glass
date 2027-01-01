@@ -1,6 +1,5 @@
 package tv.quven.glass
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
@@ -103,19 +102,19 @@ internal fun GlassSwitch(
     val currentChecked by rememberUpdatedState(checked)
     val currentChange by rememberUpdatedState(onCheckedChange)
     val motion = remember { SwitchThumbMotion(checked) }
-    val pressed by interactions.collectIsPressedAsState()
+    val pressed = interactions.collectIsPressedAsState()
     val active = enabled && onCheckedChange != null
 
     LaunchedEffect(checked, motion.isDragging, reduceMotion) { motion.settle(checked, reduceMotion) }
     LaunchedEffect(motion) { motion.followTone() }
-    val lifted = liquid && !reduceMotion && (pressed || motion.isTouched || motion.isDragging)
-    LaunchedEffect(lifted) { motion.lens.follow(lifted) }
+    val lifts = liquid && !reduceMotion
+    LaunchedEffect(motion, lifts) { motion.lens.follow(motion.finger) { lifts && (pressed.value || motion.finger.isDown || motion.isDragging) } }
     val dragState = rememberDraggableState { delta -> motion.dragBy((if (rtl) -delta else delta) / travel) }
 
     Box(
         modifier
             .size(SwitchSize)
-            .then(if (active) Modifier.touchedBy { motion.isTouched = it } else Modifier)
+            .then(if (active) Modifier.touchedBy(motion.finger) else Modifier)
             .draggable(
                 state = dragState,
                 orientation = Orientation.Horizontal,
@@ -139,7 +138,7 @@ internal fun GlassSwitch(
     }
 }
 
-// A passive switch offers no action of its own, so its state merges into the parent that changes it.
+// A passive switch merges its state into its parent's semantics.
 private fun Modifier.switchState(checked: Boolean, enabled: Boolean, interactions: MutableInteractionSource, onChange: ((Boolean) -> Unit)?): Modifier =
     if (onChange != null) {
         toggleable(checked, interactions, indication = null, enabled = enabled, role = Role.Switch, onValueChange = onChange)
@@ -151,23 +150,23 @@ private fun Modifier.switchState(checked: Boolean, enabled: Boolean, interaction
     }
 
 /**
- * Where a switch's thumb stands and how it moves: it slides to the side the switch is turned to, follows a drag, and is
- * let go to the side it stands nearer.
+ * Represents the position of a switch's thumb and its motion: it slides to the side the switch is turned to, follows a drag, and
+ * is released to the side it stands nearer.
  *
  * @param checked Whether the switch is on when the motion begins.
  */
 @Stable
 internal class SwitchThumbMotion(checked: Boolean) {
 
-    private val settled = Animatable(if (checked) 1f else 0f)
-    private val tone = Animatable(if (checked) 1f else 0f)
+    private val settled = TimedValue(if (checked) 1f else 0f)
+    private val tone = TimedValue(if (checked) 1f else 0f)
     private var dragged by mutableFloatStateOf(0f)
 
     /** Gets how far the thumb lifts into its lens. */
     val lens: LensLift = LensLift()
 
-    /** Gets or sets a value indicating whether a finger is on the switch. */
-    var isTouched: Boolean by mutableStateOf(false)
+    /** Gets the finger on the switch. */
+    val finger: FingerTouch = FingerTouch()
 
     /** Gets a value indicating whether a drag carries the thumb. */
     var isDragging: Boolean by mutableStateOf(false)
@@ -185,12 +184,12 @@ internal class SwitchThumbMotion(checked: Boolean) {
         get() = (if (isDragging) dragged else settled.targetValue) >= Halfway
 
     /**
-     * Fades the track to the colour of the side the thumb heads for, as soon as a slide sets off or a drag crosses the middle; runs
-     * until cancelled.
+     * Animates the track to the colour of the side the thumb heads for, as soon as a slide sets off or a drag crosses the middle;
+     * runs until cancelled.
      */
     suspend fun followTone() {
         snapshotFlow { headsForOn }.collectLatest { on ->
-            tone.animateTo(if (on) 1f else 0f, ToneSpring)
+            tone.animateTo(if (on) 1f else 0f, ToneSpring, since = finger.leftAt)
         }
     }
 
@@ -201,7 +200,7 @@ internal class SwitchThumbMotion(checked: Boolean) {
     }
 
     /**
-     * Carries a dragged thumb by [share] of its travel, no further than either side.
+     * Moves a dragged thumb by [share] of its travel, no further than either side.
      *
      * @param share The distance, as a share of the thumb's travel; positive towards the on side.
      */
@@ -222,22 +221,21 @@ internal class SwitchThumbMotion(checked: Boolean) {
     }
 
     /**
-     * Slides the thumb to the side [checked] names, unless a drag carries it.
+     * Animates the thumb to the side [checked] names, unless a drag moves it.
      *
      * @param checked Whether the switch is on.
      * @param reduceMotion Whether motion is reduced, which turns the spring into a short slide.
      */
     suspend fun settle(checked: Boolean, reduceMotion: Boolean) {
         if (isDragging) return
-        settled.animateTo(if (checked) 1f else 0f, if (reduceMotion) tween(ReducedMotionFadeMillis) else SlideSpring)
+        settled.animateTo(if (checked) 1f else 0f, if (reduceMotion) tween(ReducedMotionFadeMillis) else SlideSpring, since = finger.leftAt)
     }
 
     private companion object {
         const val Halfway = 0.5f
-        // Read on an iPhone with iOS 27: the thumb sets off as the finger lifts, whatever its lens does meanwhile.
-        val SlideSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f)
+        val SlideSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f).after(28)
         // The track turns its colour a little behind its thumb.
-        val ToneSpring = spring<Float>(dampingRatio = 1f, stiffness = 300f)
+        val ToneSpring = spring<Float>(dampingRatio = 1f, stiffness = 300f).after(28)
     }
 }
 
@@ -254,6 +252,6 @@ internal val SwitchSize = DpSize(63.dp, 28.dp)
 private val SwitchInset: Dp = 2.dp
 
 
-/** How far the thumb travels from one side to the other. */
+/** The distance the thumb travels from one side to the other. */
 private val SwitchTravel: Dp = SwitchSize.width - SwitchInset * 2 - GlassLensThumb.Switch.thumb.width
 

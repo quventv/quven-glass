@@ -27,7 +27,10 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,13 +59,52 @@ class QuvenGlassSliderTest {
     }
 
     @Test
-    fun aDragFromTheThumb_movesItByTheShareOfTheTrackTheFingerTravels() {
+    fun aDragFromTheThumb_movesItALittleLessThanTheFinger_onceItHasSetOff() {
         var value by mutableFloatStateOf(0.5f)
         render { slider(value = value, onValueChange = { value = it }) }
 
         drag(from = thumbCentre(0.5f), by = Travel / 4f)
 
-        compose.runOnIdle { assertEquals(0.75f, value, 0.01f) }
+        compose.runOnIdle { assertEquals(0.5f + shareOf(Travel / 4f), value, 0.01f) }
+    }
+
+    @Test
+    fun aDragShortOfTheThumbsHold_leavesItWhereItStands() {
+        var value by mutableFloatStateOf(0.5f)
+        render { slider(value = value, onValueChange = { value = it }) }
+
+        drag(from = thumbCentre(0.5f), by = 19f)
+
+        compose.runOnIdle { assertEquals(0.5f, value, 0f) }
+    }
+
+    @Test
+    fun aThumbThrown_runsOnPastTheFinger_andSaysOnceThatItIsOver() {
+        var value by mutableFloatStateOf(0.2f)
+        var finished = 0
+        render { slider(value = value, onValueChange = { value = it }, onFinished = { finished++ }) }
+
+        drag(from = thumbCentre(0.2f), by = Travel / 4f, rests = false)
+
+        compose.runOnIdle {
+            assertTrue("$value", value > 0.2f + shareOf(Travel / 4f) + 0.05f)
+            assertEquals(1, finished)
+        }
+    }
+
+    @Test
+    fun aThumbCaughtOnItsRun_staysUnderTheFinger() {
+        var value by mutableFloatStateOf(0.2f)
+        render { slider(value = value, onValueChange = { value = it }) }
+        compose.mainClock.autoAdvance = false
+        drag(from = thumbCentre(0.2f), by = Travel / 4f, rests = false)
+        compose.mainClock.advanceTimeBy(HeldMillis / 4)
+
+        compose.onNodeWithTag(SliderTag).performTouchInput { down(Offset(thumbCentre(value), height / 2f)) }
+        val caught = value
+        compose.mainClock.advanceTimeBy(HeldMillis)
+
+        assertEquals(caught, value, 0f)
     }
 
     @Test
@@ -80,7 +122,7 @@ class QuvenGlassSliderTest {
         var value by mutableFloatStateOf(2f)
         render { slider(value = value, onValueChange = { value = it }, range = 0f..5f, steps = 4) }
 
-        drag(from = thumbCentre(0.4f), by = Travel * 0.17f)
+        drag(from = thumbCentre(0.4f), by = Travel * 0.4f)
 
         compose.runOnIdle { assertEquals(3f, value, 0f) }
     }
@@ -92,7 +134,7 @@ class QuvenGlassSliderTest {
 
         drag(from = Width - thumbCentre(0.5f), by = -Travel / 4f)
 
-        compose.runOnIdle { assertEquals(0.75f, value, 0.01f) }
+        compose.runOnIdle { assertEquals(0.5f + shareOf(Travel / 4f), value, 0.01f) }
     }
 
     @Test
@@ -184,14 +226,22 @@ class QuvenGlassSliderTest {
         liquid = true,
     )
 
-    private fun drag(from: Float, by: Float) {
+    // A finger that rests before it lifts throws nothing.
+    private fun drag(from: Float, by: Float, rests: Boolean = true) {
         compose.onNodeWithTag(SliderTag).performTouchInput {
             down(Offset(from, height / 2f))
-            moveTo(Offset(from + by / 2f, height / 2f))
-            moveTo(Offset(from + by, height / 2f))
+            val steps = (abs(by) / FingerStep).roundToInt()
+            for (step in 1..steps) moveTo(Offset(from + by * step / steps, height / 2f))
+            if (rests) advanceEventTime(RestMillis)
             up()
         }
-        compose.waitForIdle()
+        if (compose.mainClock.autoAdvance) compose.waitForIdle()
+    }
+
+    // The finger's first step takes it past the thumb's hold.
+    private fun shareOf(finger: Float): Float {
+        val step = finger / (finger / FingerStep).roundToInt()
+        return (finger - step) * 0.926f / Travel
     }
 
     private fun thumbCentre(share: Float): Float = ThumbWidth / 2f + Travel * share
@@ -207,5 +257,7 @@ class QuvenGlassSliderTest {
         const val ThumbWidth = 37f
         const val Travel = Width - ThumbWidth
         const val HeldMillis = 400L
+        const val FingerStep = 25f
+        const val RestMillis = 200L
     }
 }

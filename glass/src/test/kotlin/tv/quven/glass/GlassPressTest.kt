@@ -41,7 +41,7 @@ class GlassPressTest {
         assertTrue("The tap still rose ${press.value} of the way", press.value < 0.5f)
     }
 
-    // A surface tapped for less than its press takes to rise, read once it would have risen.
+    // A tap shorter than the press takes to rise.
     private fun tapped(completesRise: Boolean): GlassPress {
         val source = MutableInteractionSource()
         val press = GlassPress()

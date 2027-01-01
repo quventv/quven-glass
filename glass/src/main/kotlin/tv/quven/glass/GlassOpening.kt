@@ -31,14 +31,16 @@ import kotlin.math.min
 import kotlinx.coroutines.flow.first
 
 /**
- * What a screen opens out of one of its controls in its [QuvenGlassMenuHost]: a menu, a context menu or a popover, each of which
- * draws itself on the stage the host gives it. The host rules what they share: one stands open at a time, a press elsewhere or Back
- * closes it, and the focus returns to its control.
+ * Represents what a screen opens out of a control in its [QuvenGlassMenuHost]: a menu, a context menu or a popover. The host
+ * rules what they share: one stands open at a time, a press elsewhere or Back closes it, and the focus returns to its control.
  *
  * @property morph The opening, whose control the glass grows from.
  */
 @Stable
 internal abstract class GlassOpening(val morph: QuvenGlassMorphState) {
+
+    /** Gets a value indicating whether it is composed while a finger rests on its control, before it is asked for. */
+    abstract val isReadiedByTouch: Boolean
 
     /** Gets or sets a value indicating whether it is open. */
     var expanded: Boolean by mutableStateOf(false)
@@ -93,7 +95,7 @@ internal class OpeningLook(
 }
 
 /**
- * Where a host draws what it opens.
+ * Represents the space a host gives an opening to draw in.
  *
  * @property origin Where the host stands in the window.
  * @property size The host's size, in pixels.
@@ -142,6 +144,8 @@ internal class OpeningStage(
 /** A menu that takes the place of its control, whose glass it is made of. */
 internal class MenuOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) {
 
+    override val isReadiedByTouch: Boolean get() = true
+
     /** Gets or sets the control's face, drawn inside the glass while it starts to grow. */
     var face: @Composable () -> Unit by mutableStateOf({})
 
@@ -153,7 +157,7 @@ internal class MenuOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) {
                 state = morph,
                 expanded = expanded,
                 anchor = stage.controlOf(morph),
-                // The side is the one the window gives the control, bars and all; the menu is only held clear of them.
+                // The window chooses the side; the insets only bound the menu.
                 placement = placement.heldIn(stage.roomOffTheSides(look.metrics.windowInset)),
                 modifier = Modifier.fillMaxSize(),
                 style = look.menuGlass.style,
@@ -202,7 +206,12 @@ internal fun PresentOpening(
         if (expanded) host.open(opening)
     }
     DisposableEffect(host, opening) {
-        onDispose { host.release(opening) }
+        val touch = opening.morph.touch
+        if (opening.isReadiedByTouch) touch.onAwaited = { host.ready(opening) }
+        onDispose {
+            touch.onAwaited = null
+            host.release(opening)
+        }
     }
 }
 
@@ -276,7 +285,7 @@ private fun OpenSubmenu(
     }
     SideEffect { submenu.morph.retreat = { form.ownRetreat } }
     if (expanded) BackHandler(onBack = slot::close)
-    // The row as it stood when it was pressed, before its menu receded.
+    // The row's bounds when it was pressed.
     val row = remember(submenu) { (submenu.morph.anchorInWindow ?: Rect.Zero).translate(-stage.origin) }
     ArrivingPanel(
         state = submenu.morph,

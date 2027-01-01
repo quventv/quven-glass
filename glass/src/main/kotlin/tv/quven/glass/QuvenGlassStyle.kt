@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
  * @property thinSize The shorter side at and below which a surface is thin glass.
  * @property thickSize The shorter side at and above which a surface is thick glass.
  * @property lightTone The tone of thin glass turned light over a bright backdrop.
- * @property adaptation When thin glass turns light over a bright backdrop and back, or `null`, as Apple's glass in its
- * dark appearance never does since iOS 27.
+ * @property adaptation When thin glass turns light over a bright backdrop and back, or `null` for glass that
+ * never does.
  * @property tint The colour laid over the toned backdrop, by its alpha; [tinted] sets it at the material's own strength.
  * @property tintStrength How much of a tint [tinted] lays over the glass, from 0 to 1.
  * @property far The light the glass takes from the whole screen about it, or `null` for none.
@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
  * @property backdropScale The resolution the backdrop is recorded and blurred at, as a share of the screen's, from 0.25
  * to 1; the outline, the fold and the rim are always drawn at full resolution.
  * @property lens The lens the glass makes of its edge, which bends the backdrop towards the rim.
- * @property dispersion The share of the bend by which red and blue part along the edge, from 0, as Apple's glass since iOS 27,
+ * @property dispersion The share of the bend by which red and blue part along the edge, from 0,
  * to 1.
  * @property rimShade How much light the rim of a lens takes at most, from 0 to 1, in the soft shade of its outline: under its upper edge inside the
  * lens and under its foot on the page.
@@ -75,17 +75,15 @@ import androidx.compose.ui.unit.dp
  * @property rimLight The share of white the rim turns all the way round, from 0 to 1, as a glass button's rim catches the
  * light; 0 leaves the rim to [specular].
  * @property pressLighten How far a pressed surface turns towards white, the whole surface alike, as a multiple of the
- * mean luminance of what lies under it, as Apple's glass buttons did on iPadOS 26: barely over dark content, to
+ * mean luminance of what lies under it: barely over dark content, to
  * white over bright content; 0 leaves it to [pressGlow].
  * @property pressWhite The share of white a pressed surface turns towards at least, whatever lies under it, from 0 to 1, as
  * the items of Apple's tab bar light under the finger even over black; 0 leaves it to [pressLighten].
  * @property pressLight How much light a pressed surface adds everywhere, from 0 to 1, whatever gathers about the finger.
  * @property pressSaturation How saturated a pressed surface shows its backdrop as [pressGlow] lights it: 1 keeps its
  * colours, more deepens them, as Apple's glass buttons deepen what lies under them while they light.
- * @property pressZoom How much further from its centre a pressed surface reads its backdrop, as Apple's glass buttons
- * did on iPadOS 26; 1 reads it where it lies.
- * @property pressBlur How much further a pressed surface blurs its backdrop as [pressGlow] lights it, as the radius it
- * softens it over, as Apple's glass buttons did on iPadOS 26.
+ * @property pressZoom How much further from its centre a pressed surface reads its backdrop; 1 reads it where it lies.
+ * @property pressBlur How much further a pressed surface blurs its backdrop as [pressGlow] lights it, as the radius it softens it over.
  * @property pressBrighten How much light a pressed surface adds to its backdrop as [pressGlow] lights it, from 0 to 1,
  * the same whatever lies under it, so it lights even over black, as Apple's glass buttons do.
  * @property touchLight How much white light gathers under the finger on interactive glass and follows it, at its middle,
@@ -180,7 +178,6 @@ public data class QuvenGlassStyle(
     val largeTone: QuvenGlassTone = QuvenGlassTone.Large,
     val largeFromSize: Dp = 70.dp,
     val largeSize: Dp = 102.dp,
-    // Measured on the system's tab bar on an iPhone with iOS 27, over pictures and flat colours, within 2 levels of 255.
     val tabTone: QuvenGlassTone = QuvenGlassTone(lift = -0.0738f, depth = 0f, gain = 0.887f, saturation = 1.148f),
     val tabMist: Dp = 2.dp,
     val platterTone: QuvenGlassTone = QuvenGlassTone.None,
@@ -332,7 +329,7 @@ public data class QuvenGlassStyle(
     )
 
     /**
-     * Returns this material as a panel that is no menu draws it, such as a popover: a menu's glass, whose rim an iPad lights more than a menu's.
+     * Returns this material as a panel that is no menu draws it, such as a popover: a menu's glass, with a brighter rim on a tablet.
      *
      * @return The panel's material.
      */
@@ -355,7 +352,7 @@ public data class QuvenGlassStyle(
     )
 
     /**
-     * Returns this material as a split view's sidebar draws it, as iPadOS draws its own: blurring what lies around it so
+     * Returns this material as a split view's sidebar draws it: blurring what lies around it so
      * deeply that the detail beside it glows in from its edge, its rim lit.
      *
      * @return The sidebar's material.
@@ -363,7 +360,7 @@ public data class QuvenGlassStyle(
     internal fun forSidebars(): QuvenGlassStyle = withBlur(SidebarBlur).copy(rimLight = SidebarRimLight)
 
     /**
-     * Returns this material as a sidebar flush with the screen's edges draws it, as iPadOS 27 draws its own: a dark glass that keeps the hue of
+     * Returns this material as a sidebar flush with the screen's edges draws it: a dark glass that keeps the hue of
      * what passes under it and little of its shapes, without a rim of light or a shadow.
      *
      * @return The sidebar's material.
@@ -372,14 +369,13 @@ public data class QuvenGlassStyle(
         withFrost(DockedFrost).withTone(DockedTone).copy(far = DockedFar, specular = 0f, rimLight = 0f, shadow = Color.Transparent)
 
     /**
-     * Returns this material as a sheet draws it: that of a panel over a dimmed screen, which alone among large glass takes none of the light that lies
-     * farther about it, on an iPhone and on an iPad.
+     * Returns this material as a sheet draws it: that of a panel over a dimmed screen, which alone among large glass takes none of the light that lies farther about it.
      *
      * @return The material.
      */
     internal fun forSheets(): QuvenGlassStyle = overDimmedScreen().let { it.copy(largeFrost = it.largeFrost.copy(haze = 0f)) }
 
-    // A panel over a dimmed screen, lit about a finger wherever it rests on it, less than a menu is.
+    // The finger's light on a panel over a dimmed screen.
     private fun overDimmedScreen(): QuvenGlassStyle = forPanels().dimmed(ScreenDim).copy(
         touchGlow = PanelTouchGlow,
         touchSaturation = PanelTouchSaturation,
@@ -476,8 +472,7 @@ public data class QuvenGlassStyle(
             shadow = Color.Transparent,
             specular = 1.67f,
             rim = QuvenGlassRim.Clear,
-            // Clear glass blurs less the larger it is: from its middle, where every size reads 1.38 dp, the blur falls towards the rim, and farther on
-            // a large piece. One blur serves a surface, so it takes what its rim, where the glass bends most, reads.
+            // Clear glass takes the blur of its rim, where it bends most.
             thinFrost = QuvenGlassFrost.uniform(1.3.dp),
             thickFrost = QuvenGlassFrost.uniform(1.24.dp),
             largeFrost = QuvenGlassFrost.uniform(1.18.dp),
@@ -487,41 +482,38 @@ public data class QuvenGlassStyle(
         ).withTone(QuvenGlassTone.Clear)
 
         private const val BarItemPressWhite = 0.41f
-        // Read on an iPhone with iOS 27, a control held against the same at rest over ten flat colours, within 2 levels of 255: the glass keeps its bend
-        // and its tone, and its own colours light about the finger as a Gaussian.
+        // The finger's light on a control.
         private const val TouchGlow = 2.11f
         private const val TouchSaturation = 1.664f
         private const val TouchLightAdded = 0.129f
         private val TouchSpread = 59.dp
 
-        // Read the same way on prominent buttons of six tints, within 3 levels on average: a light tint takes less of the light than a dark one, and a
-        // long button turns deeper in its own colour all over.
+        // The finger's light on a prominent button, by its tint.
         private const val TintTouchGlow = 1.588f
         private const val TintTouchSaturation = 1.826f
         private const val TintTouchLight = 0.148f
         private val TintTouchSpread = 55.dp
         private const val TintTouchSpares = 0.789f
 
-        // One for tinted glass and for plain: read on long buttons, and on a tab bar held over green, red and blue pages.
+        // The press of a long surface, tinted or plain.
         private const val TouchDeepens = 4f
         private val ToolbarTouchSpread = 43.dp
         private val BarItemPressExpansion = 9.dp
         private const val MenuPressGlow = 3.6f
 
-        // Read on an iPhone with iOS 27, a row held in a menu of 146 pt and in one of 352 against the same menus at rest, within half a level of 255.
+        // The finger's light on a menu's row.
         private const val MenuTouchGlow = 1.59f
         private const val MenuTouchSaturation = 1.245f
         private val MenuTouchSpread = 90.dp
 
-        // Read the same way on an alert, either of its buttons held, and on a sheet held at two places, over dark pages and light ones: 0.36 and 0.38 of
-        // the colour, 0.20 and 0.23 of the luminance, over 100 and 88 pt.
+        // The finger's light on an alert and on a sheet.
         private const val PanelTouchGlow = 1.21f
         private const val PanelTouchSaturation = 1.13f
         private const val PanelTouchLight = 0.012f
         private val PanelTouchSpread = 95.dp
         private val ButtonPressExpansion = 16.dp
 
-        // Measured on a split view's sidebar on an iPad: what lies around it blurs by σ about 145 pt.
+        // The light a sidebar takes from the screen around it.
         private val DockedFrost = QuvenGlassFrost(sharp = 6.dp, wide = 15.dp, share = 0.766f, colour = 0.755f, shade = 0f)
         private val DockedTone = QuvenGlassTone(lift = 0.13f, depth = 0f, gain = 0.303f, saturation = 0.458f)
         private val DockedFar = QuvenGlassFar(sigma = 100.dp, light = 0.055f, colour = 0.454f, sparing = 0.415f)
@@ -529,10 +521,10 @@ public data class QuvenGlassStyle(
         private const val SidebarRimLight = 0.2f
         private const val AlertRimLight = 0.03f
 
-        // Read over black on five panels of an iPhone and four of an iPad: beside small glass the line at their rims is as much dimmer on both.
+        // The rim of a panel, as a share of small glass's.
         private const val PanelShine = 0.86f
 
-        // Read over black on the menus of an iPad, which are the least lit of its panels; on an iPhone all are alike.
+        // The rim of a menu on a tablet.
         private const val MenuShareOnTablet = 0.6f
     }
 }
@@ -545,15 +537,12 @@ public data class QuvenGlassStyle(
  */
 internal fun QuvenGlassStyle.dimmed(dim: Float): QuvenGlassStyle = copy(backdropDim = dim)
 
-/** How dark the screen turns behind a context menu's lifted control or an alert, as measured on the system's. */
+/** The darkness of the screen behind a context menu's lifted control or an alert. */
 internal const val ScreenDim = 0.48f
 
-/** The shorter side past which glass takes in some haze, and the one from which it takes all of it: a disc of 70 shows none yet on an iPhone Air. */
+/** The shorter side past which glass takes in some haze, and the one from which it takes all of it. */
 private val HazeStarts = 70.dp
 private val HazeWhole = 140.dp
 
-/**
- * How far the haze of glass reaches, as a share of its shorter side: read on an iPhone Air over pages of two colours and of one, under glass 100, 140,
- * 200 and 260 pt tall, within two levels of 255 on the whole.
- */
+/** The reach of the haze, as a share of the glass's shorter side. */
 private const val HazeReach = 0.4f

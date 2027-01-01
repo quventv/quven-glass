@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 
 /**
- * The sizes of a [QuvenGlassActivityIndicator], measured on an iPhone.
+ * The sizes of a [QuvenGlassActivityIndicator].
  *
  * @property diameter The indicator's width and height.
  * @property spokeLength The length of each of its eight spokes.
@@ -124,9 +124,9 @@ internal const val SpokeCount: Int = 8
 internal const val StrongestSpoke = 0.764f
 private const val WeakestSpoke = 0.242f
 
-// How many spokes behind the leading one still fade; the rest stand at the weakest.
+// How many spokes behind the leading one still fade.
 private const val FadingSpokes = 4f
 private const val StepsPerSpoke = 2f
 
-// Sixteen steps of three frames at 60 a second.
+// The time of one turn.
 private const val RevolutionMillis = 800

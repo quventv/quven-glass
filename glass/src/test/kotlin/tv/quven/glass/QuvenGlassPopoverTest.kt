@@ -193,7 +193,7 @@ class QuvenGlassPopoverTest {
         const val PanelTag = "panel"
     }
 
-    // Where a popover stands in the window of an iPhone Air, whose bars take twice as much at the top as at the foot.
+    // A phone's window, its top bar twice its bottom one.
     private fun onIphone(size: IntSize, control: IntRect): IntOffset =
         PointingPlacement(Rect(27f, 68f, 393f, 878f)).place(size, control, IntSize(420, 912), Density(1f))
 }

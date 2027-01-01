@@ -3,10 +3,7 @@ package tv.quven.glass
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.dp
 
-/**
- * How a [QuvenGlassSegmentedTrack] answers a press and a move to another option: as Apple's tab bar does, or as a
- * selector standing in a page does.
- */
+/** Defines how a [QuvenGlassSegmentedTrack] answers a press and a move to another option. */
 public abstract class QuvenGlassTrackFeel internal constructor() {
 
     /** Gets how the pill moves. */
@@ -45,7 +42,7 @@ public abstract class QuvenGlassTrackFeel internal constructor() {
         public val TabBar: QuvenGlassTrackFeel = TabBarFeel(TabLens.Phone, damping = 0.96f, stiffness = 324f)
 
         /**
-         * Gets the feel of the tab bar at the top of an iPad's window: that of [TabBar], with a lens that leaves the words under it at their
+         * Gets the feel of the tab bar at the top of a tablet's window: that of [TabBar], with a lens that leaves the words under it at their
          * size and crosses sooner, a bar that grows as a button does, and an option that wears its held look as soon as a finger asks for it.
          */
         public val TopTabBar: QuvenGlassTrackFeel = TabBarFeel(TabLens.Tablet, damping = 1f, stiffness = 900f, dressesAtOnce = true)
@@ -68,7 +65,7 @@ public abstract class QuvenGlassTrackFeel internal constructor() {
  * The feel of a tab bar.
  *
  * @param damping The damping of the spring the lens crosses on.
- * @param stiffness Its stiffness, read from the frames of a tap across three tabs.
+ * @param stiffness Its stiffness.
  */
 private class TabBarFeel(
     override val lens: TabLens,
@@ -77,8 +74,6 @@ private class TabBarFeel(
     override val dressesAtOnce: Boolean = false,
 ) : QuvenGlassTrackFeel() {
 
-    // Measured on the system's tab bar on an iPad: the track grows on a spring with damping 0.7 and stiffness 625 and shrinks back on one with 0.71
-    // and 400.
     override val dynamics = PillDynamics(
         damping = damping,
         stiffness = stiffness,
@@ -88,15 +83,13 @@ private class TabBarFeel(
 
     override fun material(style: QuvenGlassStyle): QuvenGlassStyle = style.forTracks()
 
-    // A row's selection lifts into a lens of its own; a lone option, or a row where motion is reduced, within the glass.
+    // A lone option, or reduced motion, lights the glass instead.
     override fun lifting(lens: PillLifting.IntoLens, liquid: Boolean, reduceMotion: Boolean, count: Int): PillLifting =
         if (liquid && !reduceMotion && count > 1) lens else PillLifting.WithinGlass
 }
 
 private object SelectorFeel : QuvenGlassTrackFeel() {
 
-    // Measured on the reference's density selector, which Quven's iOS client draws alike: a pill on a spring with response
-    // 0.28 s and damping 0.62.
     override val dynamics = PillDynamics(
         damping = 0.62f,
         stiffness = 502f,

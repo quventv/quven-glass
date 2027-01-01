@@ -9,7 +9,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * How a lifted card and its menu share the window.
+ * Specifies how a lifted card and its menu share the window.
  *
  * @property gap The room between the two.
  * @property placement Where the menu stands, measured from the lifted card.
@@ -66,7 +66,7 @@ internal sealed class LiftedLayout(val gap: Dp, val placement: QuvenGlassMorphPl
         override fun follow(card: Rect, menu: Rect, room: Rect, density: Density): Float = liftedShift(card, menu, with(density) { gap.toPx() }, room.top, room.bottom)
     }
 
-    /** The menu at the side of its card, their tops level: each has the whole height of the window, as on an iPhone on its side. */
+    /** The menu at the side of its card, their tops level: each has the whole height of the window. */
     data object SideBySide : LiftedLayout(SideGap, BesideTheCard) {
 
         override fun roomFor(stage: OpeningStage, density: Density): Rect {
@@ -104,7 +104,6 @@ private val BesideTheCard = QuvenGlassMorphPlacement { size, anchor, space, dens
 
 private val StackedGap = 22.dp
 
-// Read on an iPhone on its side with iOS 27.
 private val SideGap = 20.dp
 
 /** The least height a context menu keeps under its lifted card: about three rows between its edges. */

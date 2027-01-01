@@ -22,7 +22,7 @@ import kotlin.math.abs
 
 /**
  * Opens a popover out of the control [state] marks with [quvenGlassAnchor], in the [QuvenGlassMenuHost] the screen
- * provides through [LocalQuvenGlassMenuHost], as Apple's popovers open since iOS 27: a panel of
+ * provides through [LocalQuvenGlassMenuHost]: a panel of
  * [content] grows, whole, out of the edge of the control it points at, centred on it, and shrinks back there on close. It opens above the control,
  * or else below it, after it or before it, wherever it moves least to stay in the window.
  * The control stays where it stands; a press elsewhere or Back invokes [onDismissRequest].
@@ -42,11 +42,33 @@ public fun QuvenGlassPopover(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    PresentOpening(remember(state) { PopoverOpening(state) }, expanded, onDismissRequest, modifier, outsideModifier = Modifier, content = content)
+    PointingPanel(state, expanded, onDismissRequest, modifier, PointedOrigin.PopoverMotion, content)
 }
 
+/**
+ * Opens a panel that points at the control [state] marks, as [QuvenGlassPopover] does, on a movement of its own.
+ *
+ * @param state The opening, whose control the panel points at.
+ * @param expanded Whether the panel is open.
+ * @param onDismissRequest Invoked when the viewer closes the panel.
+ * @param modifier Modifier applied to the panel.
+ * @param motion How it arrives and leaves.
+ * @param content The panel.
+ */
+@Composable
+internal fun PointingPanel(
+    state: QuvenGlassMorphState,
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier,
+    motion: ArrivalMotion,
+    content: @Composable ColumnScope.() -> Unit,
+) = PresentOpening(remember(state, motion) { PointingOpening(state, motion) }, expanded, onDismissRequest, modifier, outsideModifier = Modifier, content = content)
+
 /** A panel of its own that points at the control it belongs to, which stays where it stands. */
-private class PopoverOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) {
+private class PointingOpening(morph: QuvenGlassMorphState, private val motion: ArrivalMotion) : GlassOpening(morph) {
+
+    override val isReadiedByTouch: Boolean get() = true
 
     @Composable
     override fun Draw(stage: OpeningStage) {
@@ -54,7 +76,7 @@ private class PopoverOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) 
         ArrivingPanel(
             state = morph,
             expanded = expanded,
-            origin = PointedOrigin(PointTarget(control), LocalDensity.current),
+            origin = PointedOrigin(PointTarget(control), LocalDensity.current, motion),
             anchor = control,
             placement = PointingPlacement(stage.roomOffTheSides(if (standsInTabletWindow()) TabletSides else PhoneSides)),
             modifier = Modifier.fillMaxSize(),
@@ -66,7 +88,7 @@ private class PopoverOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) 
 }
 
 /**
- * What a panel points at.
+ * Represents what a panel points at.
  *
  * @property control Its bounds, in pixels.
  * @property whenAbove Where the tip stands when the panel is above it.
@@ -75,19 +97,19 @@ private class PopoverOpening(morph: QuvenGlassMorphState) : GlassOpening(morph) 
 internal class PointTarget(val control: Rect, val whenAbove: Float = control.top, val whenBelow: Float = control.bottom)
 
 /**
- * How the edge of a panel that carries its point runs.
+ * Specifies the orientation of the edge that carries a panel's point.
  *
  * @property reluctance How much further another panel has to move before one of this kind stands in its place.
  */
 internal enum class PointedEdge(val reluctance: Dp) {
-    /** From side to side, over or under the control. */
+    /** A horizontal edge, over or under the control. */
     Level(0.dp) {
         override fun along(way: IntOffset) = way.x
 
         override fun across(way: IntOffset) = way.y
     },
 
-    /** From top to foot, beside it. */
+    /** A vertical edge, beside the control. */
     Upright(16.dp) {
         override fun along(way: IntOffset) = way.y
 
@@ -113,13 +135,13 @@ internal enum class PointedEdge(val reluctance: Dp) {
 }
 
 /**
- * Which way the point of a panel looks, the ways the system tries first before the others.
+ * Specifies the direction a panel's point looks in, in the order the placements are tried.
  *
  * @property wedge How [GlassForm.wedge] writes it.
  * @property edge How the edge it stands on runs.
  */
 internal enum class PointLooks(val wedge: Float, val edge: PointedEdge) {
-    /** At something under the panel. */
+    /** The point looks down, at a control under the panel. */
     Down(1f, PointedEdge.Level) {
         override fun tip(target: PointTarget) = Offset(target.control.center.x, target.whenAbove)
 
@@ -128,7 +150,7 @@ internal enum class PointLooks(val wedge: Float, val edge: PointedEdge) {
         override fun bounds(tip: Offset, open: Rect, halfBase: Float, root: Float) = Rect(tip.x - halfBase, open.bottom - root, tip.x + halfBase, tip.y)
     },
 
-    /** At something over it. */
+    /** The point looks up, at a control over the panel. */
     Up(-1f, PointedEdge.Level) {
         override fun tip(target: PointTarget) = Offset(target.control.center.x, target.whenBelow)
 
@@ -137,7 +159,7 @@ internal enum class PointLooks(val wedge: Float, val edge: PointedEdge) {
         override fun bounds(tip: Offset, open: Rect, halfBase: Float, root: Float) = Rect(tip.x - halfBase, tip.y, tip.x + halfBase, open.top + root)
     },
 
-    /** At something to its left. */
+    /** The point looks left. */
     Left(-2f, PointedEdge.Upright) {
         override fun tip(target: PointTarget) = Offset(target.control.right, target.control.center.y)
 
@@ -146,7 +168,7 @@ internal enum class PointLooks(val wedge: Float, val edge: PointedEdge) {
         override fun bounds(tip: Offset, open: Rect, halfBase: Float, root: Float) = Rect(tip.x, tip.y - halfBase, maxOf(open.left + root, tip.x), tip.y + halfBase)
     },
 
-    /** At something to its right. */
+    /** The point looks right. */
     Right(2f, PointedEdge.Upright) {
         override fun tip(target: PointTarget) = Offset(target.control.left, target.control.center.y)
 
@@ -194,7 +216,7 @@ internal enum class PointLooks(val wedge: Float, val edge: PointedEdge) {
          * @return The way: to a side where the panel stands beside the target, and up or down elsewhere.
          */
         fun from(target: PointTarget, open: Rect): PointLooks {
-            // A panel held in the window may stand over the end of the control beside it.
+            // A panel held in the window may overlap the control.
             val level = target.control.center.y in open.top..open.bottom
             return when {
                 level && open.left >= target.control.center.x -> Left
@@ -211,12 +233,11 @@ internal enum class PointLooks(val wedge: Float, val edge: PointedEdge) {
  *
  * @param target What it points at.
  * @param density The density the point is measured in.
+ * @property motion How the panel arrives and leaves.
  */
-internal class PointedOrigin(private val target: PointTarget, density: Density) : GlassOrigin {
+internal class PointedOrigin(private val target: PointTarget, density: Density, override val motion: ArrivalMotion = PopoverMotion) : GlassOrigin {
     private val halfBase = with(density) { PointBase.toPx() } / 2f
     private val root = with(density) { PointRoot.toPx() }
-
-    override val motion: ArrivalMotion get() = PopoverMotion
 
     override fun seed(open: Rect): Rect = Rect(PointLooks.from(target, open).tip(target), Size.Zero)
 
@@ -232,8 +253,17 @@ internal class PointedOrigin(private val target: PointTarget, density: Density) 
         // How far the point reaches inside the panel.
         private val PointRoot = 9.dp
 
-        // Read on an iPhone with iOS 27, whose popover keeps to this spring within three thousandths of its way.
-        private val PopoverMotion = ArrivalMotion(spring(dampingRatio = 0.81f, stiffness = 340f))
+        /** Gets the movement of a popover. */
+        val PopoverMotion: ArrivalMotion = ArrivalMotion(
+            opening = spring<Float>(dampingRatio = 0.84f, stiffness = 400f).after(72),
+            closing = spring<Float>(dampingRatio = 0.7f, stiffness = 290f).after(43),
+        )
+
+        /** Gets the movement of a confirmation, which sets off later. */
+        val ConfirmationMotion: ArrivalMotion = ArrivalMotion(
+            opening = spring<Float>(dampingRatio = 0.79f, stiffness = 310f).after(72),
+            closing = spring<Float>(dampingRatio = 0.97f, stiffness = 390f).after(36),
+        )
     }
 }
 
@@ -244,13 +274,12 @@ private val TabletSides = 11.5.dp
 /** The room between a popover's panel and its control, which its point spans. */
 internal val PopoverGap = 13.dp
 
-// Read on an iPad from the outline of a confirmation, which an iPhone's follows as well. Their menus have corners of their own.
+// The corners of a popover and a confirmation.
 internal val PanelCornerRadius = 34.dp
 
 /**
  * Stands a popover above its control, below it, after it or before it, centred on it: whichever of the four moves it least to keep it in the window,
  * the first of them where two are alike. A place that puts its point on the round of a corner gives way to one that does not, or that does less.
- * iOS and iPadOS 27 stand their popovers and confirmations so.
  *
  * @param room The room it stands in, in pixels.
  */
@@ -279,7 +308,7 @@ internal class PointingPlacement(room: Rect) : QuvenGlassMorphPlacement {
     private class Stand(val at: IntOffset, val pastCorner: Float, val cost: Float)
 
     private companion object {
-        // Read with the reluctance of an upright edge on 17 buttons of an iPhone and 14 of an iPad: a move towards the control takes from the gap first.
+        // The cost of a move towards the control against one aside.
         const val AcrossCost = 0.5f
     }
 }

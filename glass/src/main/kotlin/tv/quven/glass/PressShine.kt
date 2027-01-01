@@ -7,7 +7,8 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 
 /**
- * What a press adds to the colours glass shows: about the finger, shares of them and light of its own, and light over the whole surface.
+ * Represents what a press adds to the colours of glass: shares of them and light about the finger, and light over the whole
+ * surface.
  *
  * @property saturation The share added of what parts each colour from its own luminance.
  * @property gain The share added of its luminance.
@@ -74,7 +75,7 @@ private fun QuvenGlassStyle.pressSharesOn(size: DpSize): PressShares {
 private val ControlLength = 118.dp
 
 /**
- * What a press makes of a piece of glass, as shares of what its material asks for a control.
+ * Specifies the press of a piece of glass, as shares of what its material asks for a control.
  *
  * @property thickness The shorter side of the piece.
  * @property saturation The share of what the light adds to the colours.
@@ -117,8 +118,7 @@ private data class PressShares(
         /** Gets what a press makes of a control. */
         val Control: PressShares = PressShares(thickness = 0.dp)
 
-        // Read with iOS 27: the first four on seven pieces from 30 to 80 thick, buttons and interactive glass alike, the same on an iPhone and on an
-        // iPad, among which their tab bars stand too; the others on interactive glass 100, 130, 160 and 260 thick of an iPhone.
+        // The share of the press by the glass's thickness, in points.
         private val Readings = listOf(
             PressShares(30.dp, saturation = 0.21f, gain = 0.317f, light = 0f, everywhere = 0.055f, reach = 0.388f),
             PressShares(44.dp, saturation = 0.21f, gain = 0.335f, light = 0f, everywhere = 0.05f, reach = 0.6f),

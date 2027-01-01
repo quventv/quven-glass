@@ -90,7 +90,7 @@ public data class QuvenGlassMenuMetrics(
         get() = verticalInset + rowHeight / 2
 
     public companion object {
-        /** Gets the layout of a menu on a tablet, as iPadOS lays out its system menus. */
+        /** Gets the layout of a menu on a tablet. */
         public val Tablet: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics(
             width = 224.dp,
             maxWidth = 320.dp,
@@ -123,7 +123,7 @@ public data class QuvenGlassMenuMetrics(
             paletteLabelSize = 11.sp,
         )
 
-        /** Gets the layout of a menu on a phone, as iOS lays out its system menus. */
+        /** Gets the layout of a menu on a phone. */
         public val Phone: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics(
             width = 250.dp,
             maxWidth = 250.dp,
@@ -155,7 +155,6 @@ public data class QuvenGlassMenuMetrics(
             windowInset = 27.dp,
         )
 
-        // Measured on the system's context menus: an iPhone and an iPad with iOS 27 lift the card alike.
         private const val PreviewLift = 1.133f
     }
 }

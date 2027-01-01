@@ -61,7 +61,7 @@ class BlurredPictureTest {
         assertEquals("six make 90", 90f, picture.layer.size.height / picture.scale.scaleY, 0.001f)
     }
 
-    // Runs [check] inside a drawing, where a picture can be made, over a page of 160 pixels each way.
+    // Runs [check] while drawing, over a page of 160 pixels.
     private fun drawing(check: DrawScope.(graphics: GraphicsContext, page: GraphicsLayer) -> Unit) {
         lateinit var graphics: GraphicsContext
         compose.setContent { graphics = LocalGraphicsContext.current }

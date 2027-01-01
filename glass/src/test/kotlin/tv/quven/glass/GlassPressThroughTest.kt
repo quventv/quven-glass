@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// The legacy graphics build the glass program, so these surfaces are drawn by the glass node and take its pointer.
+// Legacy graphics draw these surfaces with the glass node.
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34], qualifiers = "w400dp-h400dp")
 class GlassPressThroughTest {

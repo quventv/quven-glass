@@ -44,5 +44,5 @@ internal data class StandingCapsule(private val rect: Density.() -> Rect) : Shap
     }
 }
 
-// The pixels a rectangle's node takes: its size and its corner, each rounded on its own.
+// The pixel bounds of a node, its size and corner rounded apart.
 private fun Rect.onWholePixels(): IntRect = IntRect(topLeft.round(), IntSize(width.roundToInt(), height.roundToInt()))

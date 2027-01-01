@@ -4,7 +4,8 @@ import XCTest
 ///
 /// Steps are separated by `;` and their fields by `|`, with coordinates in points from the top-left corner:
 /// `launch|bundle|KEY=VALUE...`, `activate|bundle`, `tap|label`, `heldby|label|seconds|name`, `tapat|x|y`, `press|x|y|seconds`,
-/// `drag|x1|y1|x2|y2|hold`, `turn|way` with a way of `portrait`, `left`, `right` or `down`, `wait|seconds`, `shot|name`, `dump|name`.
+/// `drag|x1|y1|x2|y2|hold`, `pulled|x1|y1|x2|y2|hold|name|points a second`, the speed the system's own where it is left out,
+/// `turn|way` with a way of `portrait`, `left`, `right` or `down`, `wait|seconds`, `shot|name`, `dump|name`.
 final class Driver: XCTestCase {
     private var app: XCUIApplication!
 
@@ -47,8 +48,10 @@ final class Driver: XCTestCase {
         case "held":
             photograph(fields[3], after: numbers[2] * 0.75) { at(numbers[0], numbers[1]).press(forDuration: numbers[2]) }
         case "pulled":
-            photograph(fields[5], after: 0.6 + numbers[4] * 0.75) {
-                at(numbers[0], numbers[1]).press(forDuration: 0.05, thenDragTo: at(numbers[2], numbers[3]), withVelocity: .default, thenHoldForDuration: numbers[4])
+            let velocity = fields.count > 6 ? XCUIGestureVelocity(rawValue: CGFloat(Double(fields[6])!)) : .default
+            let drag = fields.count > 6 ? hypot(numbers[2] - numbers[0], numbers[3] - numbers[1]) / velocity.rawValue : 0
+            photograph(fields[5], after: 0.6 + drag + numbers[4] * 0.75) {
+                at(numbers[0], numbers[1]).press(forDuration: 0.05, thenDragTo: at(numbers[2], numbers[3]), withVelocity: velocity, thenHoldForDuration: numbers[4])
             }
         case "twice":
             at(numbers[0], numbers[1]).doubleTap()

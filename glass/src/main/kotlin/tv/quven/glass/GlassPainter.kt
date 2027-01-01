@@ -18,8 +18,8 @@ import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.requireView
 
 /**
- * Paints glass surfaces for the node that owns it: Liquid Glass over the backdrop once both stand in place, and the
- * static material while they do not or where the node lies inside the backdrop's own source.
+ * Represents the painter of a node's glass surfaces: Liquid Glass over the backdrop once both are placed, and the static material
+ * otherwise or where the node lies inside the backdrop's own source.
  *
  * @param node The node the painter draws for, whose graphics context holds its layer.
  */
@@ -38,7 +38,7 @@ internal class GlassPainter(private val node: DelegatableNode) {
         private set
 
     /**
-     * Attaches the painter to [backdrop].
+     * Adds the painter to the observers of [backdrop].
      *
      * @param backdrop The backdrop the node stands over.
      */
@@ -68,7 +68,7 @@ internal class GlassPainter(private val node: DelegatableNode) {
     }
 
     /**
-     * Paints [surfaces] over [backdrop].
+     * Draws [surfaces] over [backdrop].
      *
      * @param surfaces The surfaces, in the coordinates of this scope.
      * @param backdrop The backdrop the surfaces stand over.
@@ -122,7 +122,7 @@ internal abstract class GlassPaintingNode : DelegatingNode(), DrawModifierNode, 
         if (painter.place(coordinates)) onMoved()
     }
 
-    /** Called when the node has moved; redraws it. */
+    /** Invalidates the drawing after the node has moved. */
     protected open fun onMoved() {
         invalidateDraw()
     }

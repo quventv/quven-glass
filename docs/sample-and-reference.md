@@ -76,7 +76,8 @@ whose selected words open a menu. `readings` does the same with words that canno
 of both. `reference/bench/tools/frames.swift` cuts a recording into the frames about each touch.
 
 `motion.py` scores movement by the same measure, on films of both benches under one finger. The iOS bench writes the path of every
-touch to `touches.txt` in its documents, as the script `--es script` takes, so the Android bench performs the same gesture. Every frame the
+touch to `touches.txt` in its documents, as the script `--es script` takes, so the Android bench performs the same gesture. The same path,
+kept beside each film, tells when a motion begins: a busy application draws the mark of a touch up to 60 ms late. Every frame the
 Apple device shows while a control moves is compared with the frames the other shows within a sixtieth of a second of it. Two films of one
 Apple device scored against each other give the most a comparison can reach.
 

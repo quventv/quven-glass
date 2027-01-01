@@ -38,7 +38,7 @@ import tv.quven.glass.rememberQuvenGlassSheetHostState
  */
 private data class ProbePiece(val x: Dp, val y: Dp, val width: Dp, val height: Dp, val radius: Dp)
 
-// The iOS reference's pieces, each centred on a corner of the cells as there, laid out within the tablet's window.
+// Pieces centred on the corners of the cells.
 private val ProbePieces = listOf(
     ProbePiece(58.dp, 98.dp, 44.dp, 44.dp, 22.dp),
     ProbePiece(132.dp, 92.dp, 56.dp, 56.dp, 28.dp),
@@ -55,12 +55,12 @@ private val ProbePieces = listOf(
     ProbePiece(1040.dp, 580.dp, 80.dp, 120.dp, 28.dp),
 )
 
-// Capsules of thin glass, each along a row of the palette's cells, three to a row over six rows, as the reference's.
+// Capsules of thin glass, three to a row over six rows.
 private val ThinProbePieces = listOf(80, 200, 320, 440, 560, 680).flatMap { y ->
     listOf(200, 600, 960).map { x -> ProbePiece((x - 150).dp, (y - 28).dp, 300.dp, 56.dp, 28.dp) }
 }
 
-// A system menu's panel where the reference's menu probe opens it, so the menu's blur is read over the same cells.
+// A menu's panel over the same cells.
 private val MenuProbePiece = ProbePiece(72.dp, 72.dp, 223.5.dp, 252.dp, 34.dp)
 
 /** The side of the probe's checkerboard cells. */
@@ -136,7 +136,7 @@ private fun DrawScope.drawCheckers() = forEachCell { row, column, at, cell ->
     if ((row + column) % 2 == 0) drawRect(Color.White, at, cell)
 }
 
-// Along a row the colour steps by one, down a column by three; a piece of glass is centred on a cell.
+// The colour steps by one across, by three down.
 private fun DrawScope.drawPalette(scale: Float) = forEachCell { row, column, at, cell ->
     val base = ProbePalette[(row * 3 + column) % ProbePalette.size]
     drawRect(Color(base.red * scale, base.green * scale, base.blue * scale), at - Offset(cell.width / 2, cell.height / 2), cell)

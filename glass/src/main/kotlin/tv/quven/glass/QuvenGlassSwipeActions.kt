@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 public class QuvenGlassSwipeAction(public val label: String, public val color: Color, public val onClick: () -> Unit)
 
 /**
- * Lets a row be swiped towards its start to show its actions, as Apple's lists do since iOS 27: the row lifts off the page, its
+ * Lets a row be swiped towards its start to show its actions: the row lifts off the page, its
  * ground lighter and its end rounding as it goes, and each action grows out of its own middle once the row has cleared it. A swipe
  * past half their width holds them open, one less closes them, and choosing one closes the row. The actions are offered to
  * accessibility services without the swipe.
@@ -97,7 +97,7 @@ public fun QuvenGlassSwipeActions(
     }
 }
 
-/** Where a swiped row stands, and whether it is on its way back over its actions. */
+/** Represents the position of a swiped row, and whether it is on its way back over its actions. */
 @Stable
 internal class RowSwipe {
 
@@ -154,7 +154,7 @@ private fun SwipedRow(actions: List<QuvenGlassSwipeAction>, swipe: RowSwipe, ena
     Box(
         Modifier
             .fillMaxWidth()
-            // The offset is mirrored by the layout itself, so it takes the place towards the start as it stands.
+            // The layout mirrors the offset for right to left.
             .offset { IntOffset(-swipe.moved.roundToInt(), 0) }
             .draggable(
                 orientation = Orientation.Horizontal,
@@ -162,7 +162,7 @@ private fun SwipedRow(actions: List<QuvenGlassSwipeAction>, swipe: RowSwipe, ena
                 state = rememberDraggableState { delta -> scope.launch { swipe.drag(delta * sign) } },
                 onDragStopped = { swipe.settle() },
             )
-            // The row is what a screen reader stands on, so it carries the actions itself.
+            // The row carries its actions for accessibility services.
             .semantics(mergeDescendants = true) {
                 customActions = actions.map { action -> CustomAccessibilityAction(action.label) { action.onClick(); true } }
             }
@@ -187,7 +187,7 @@ private fun SwipedActions(
     modifier: Modifier,
     onChosen: (QuvenGlassSwipeAction) -> Unit,
 ) {
-    // The actions under a closed row are covered, so they are kept from accessibility until the row is swiped open.
+    // A closed row hides its covered actions from accessibility.
     val open by remember(swipe) { derivedStateOf { swipe.moved != 0f } }
     Box(modifier.then(if (open) Modifier else Modifier.clearAndSetSemantics {}), Alignment.CenterEnd) {
         Row(
@@ -254,7 +254,6 @@ internal fun swipedTo(shift: Float, delta: Float, reveal: Float): Float {
  */
 internal fun settledSwipe(shift: Float, reveal: Float): Float = if (shift < -reveal / 2f) -reveal else 0f
 
-// Read on an iPhone with iOS 27.
 private val ActionText = TextStyle(color = Color.White, fontSize = 13.sp)
 private val ActionShape = RoundedCornerShape(16.dp)
 private val ActionWidth = 63.dp
@@ -263,13 +262,13 @@ private val ActionInset = 4.33.dp
 private val ActionGap = 10.17.dp
 private val ActionEnd = 10.33.dp
 
-/** How far past an action's middle the row goes before the action grows. */
+/** The distance the row travels past an action's middle before the action grows. */
 private val ActionClearance = 8.dp
 private const val GrowMillis = 280
 private const val ShrinkMillis = 200
 private val GrowEasing = CubicBezierEasing(0.39f, 0.575f, 0.565f, 1f)
 
-/** What a row lifted off the page adds to its ground, and how round its end becomes, in hundredths of its height. */
+/** The light a row lifted off the page adds to its ground, and the roundness of its end, in hundredths of its height. */
 private val LiftedGround = Color(0xFF2C2C2E)
 private const val HalfCircle = 50
 private const val Resistance = 0.3f

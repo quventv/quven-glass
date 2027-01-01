@@ -111,7 +111,7 @@ public fun QuvenGlassButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.(ink: Color) -> Unit,
 ) {
-    // A prominent button that answers nothing trades its tint for a grey, as the system's does.
+    // A disabled prominent button trades its tint for a grey.
     val worn = if (enabled) tint else Color.Unspecified
     val glass = remember(style, tint, enabled) {
         val dressed = style.forButtons(worn)
@@ -158,15 +158,16 @@ internal fun GlassButton(
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     val ownAppearance = rememberQuvenGlassAppearance()
     val reported = appearance ?: ownAppearance
-    // Under the finger the whole button grows, glass and content alike; where motion is reduced it only lights.
+    // The button and its content scale together; reduced motion only lights it.
     val glass = remember(material, reduceMotion) { material.growingUnless(reduceMotion) }
+    val finger = remember { FingerTouch() }
     val press = remember { GlassPress() }
-    // The light comes up at once and dies away slowly, long after the button has shrunk back, as Apple's does.
+    // The light outlasts the press.
     val glow = remember { GlassPress() }
     LaunchedEffect(interactions, reduceMotion) {
-        // A tap turns the button back at once, as the system's does, while its light still comes up whole.
-        press.follow(this, interactions, completesRise = false) { held -> ButtonSprings.spec(held, reduceMotion) }
-        glow.follow(this, interactions) { held -> if (held) ButtonGlowRise else ButtonGlowFade }
+        // A tap shrinks the button back at once; its light still peaks.
+        press.follow(this, interactions, finger, completesRise = false) { held -> ButtonSprings.spec(held, reduceMotion) }
+        glow.follow(this, interactions, finger) { held -> if (held) ButtonGlowRise else ButtonGlowFade }
     }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val shownInk = if (prominent) ink else reported.contentColor(onDark = ink, onLight = lightInk)
@@ -184,25 +185,27 @@ internal fun GlassButton(
                 appearance = reported.takeUnless { prominent },
                 glow = remember(glow) { GlassLiftSource { glow.value } },
             )
-            .then(
-                if (onClick == null) {
-                    Modifier
-                } else {
-                    Modifier.clickable(interactionSource = interactions, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-                },
-            )
+            .touchedBy(finger)
+            .answering(onClick, interactions, enabled)
             .padding(contentPadding)
-            .graphicsLayer {
-                val grown = pressScale(press.value, glass.pressExpansion.toPx(), max(size.width, size.height).toFloat())
-                scaleX = grown
-                scaleY = grown
-            }
+            .grownBy(press, glass.pressExpansion) { size }
             .then(if (enabled) Modifier else Modifier.graphicsLayer(alpha = DisabledInk, blendMode = BlendMode.Plus)),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         content(shownInk)
     }
+}
+
+// Leaves the touch to what holds a button without a press.
+private fun Modifier.answering(onClick: (() -> Unit)?, interactions: MutableInteractionSource, enabled: Boolean): Modifier =
+    if (onClick == null) this else clickable(interactionSource = interactions, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+
+// Scales the content as much as the glass around it grows.
+private fun Modifier.grownBy(press: GlassPress, expansion: Dp, button: () -> IntSize): Modifier = graphicsLayer {
+    val grown = pressScale(press.value, expansion.toPx(), max(button().width, button().height).toFloat())
+    scaleX = grown
+    scaleY = grown
 }
 
 /**
@@ -324,30 +327,29 @@ private val QuvenGlassButtonSize.padding: PaddingValues
 private val NoPadding = PaddingValues(0.dp)
 
 /**
- * The springs a glass button grows on under the finger, passing its size a little, and shrinks back on once it lifts,
- * passing below its size and back, as measured on an iPad.
+ * The springs a glass button grows on under the finger, passing its size a little, and shrinks back on once it lifts, passing below its size and back.
  */
 internal val ButtonSprings = PressSprings(
-    rise = spring(dampingRatio = 0.6f, stiffness = 685f),
-    fall = spring(dampingRatio = 0.375f, stiffness = 250f),
+    rise = spring<Float>(dampingRatio = 0.6f, stiffness = 685f).after(TouchAnswerMillis),
+    fall = spring<Float>(dampingRatio = 0.375f, stiffness = 250f).after(TouchAnswerMillis),
 )
 
-/** How a glass button's light comes up under the finger, as measured on Apple's. */
-private val ButtonGlowRise = tween<Float>(70, easing = LinearOutSlowInEasing)
+/** The rise of a glass button's light under the finger. */
+private val ButtonGlowRise = tween<Float>(70, TouchAnswerMillis, LinearOutSlowInEasing)
 
-/** How a glass button's light dies away once the finger lifts, as measured on Apple's. */
-private val ButtonGlowFade = tween<Float>(450, easing = CubicBezierEasing(0.26f, 0.2f, 0.2f, 0.88f))
+/** The fall of a glass button's light once the finger lifts. */
+private val ButtonGlowFade = tween<Float>(450, TouchAnswerMillis, CubicBezierEasing(0.26f, 0.2f, 0.2f, 0.88f))
 
-/** The opacity of a control that cannot be used, as Apple dims one. */
+/** The opacity of a control that cannot be used. */
 private const val DisabledAlpha = 0.5f
 
 /**
- * Dims a control that answers nothing, as the system dims its switches and sliders.
+ * Dims a control that answers nothing.
  *
  * @param enabled Whether the control answers.
  * @return The decorated modifier.
  */
 internal fun Modifier.dimmedUnless(enabled: Boolean): Modifier = if (enabled) this else alpha(DisabledAlpha)
 
-/** How much light the ink of a button that answers nothing adds to its glass, as measured on the system's. */
+/** The light the ink of a disabled button adds to its glass. */
 private const val DisabledInk = 0.2f

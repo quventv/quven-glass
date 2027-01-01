@@ -40,8 +40,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Turns a tab bar into a search field and back, as Apple's tab bar did on an iPhone with iOS 26, where iOS 27 draws Search as one more tab: the
- * capsule of tabs folds into a circle at the start, carrying the held tab's glyph to its centre, while the Search circle
+ * Turns a tab bar into a search field and back, for an application that keeps Search apart from its tabs: the capsule of tabs folds into a circle at the start, carrying the held tab's glyph to its centre, while the Search circle
  * stretches into a field across the rest of the bar, and both sink a little into the bar's height; ending the search
  * unfolds them again. The Search circle is a glass button throughout, so the light of the press that opens the field
  * dies away on the field itself, and the folded circle is one too.
@@ -111,7 +110,7 @@ public fun QuvenGlassSearchMorph(
     val item = remember(style) { style.forBarItems() }
     val bar = remember(style) { style.forTabBarContainers() }
     BarWithAccessory(
-        // The accessory comes down between the folded tabs and the sunken Search circle.
+        // The accessory stands between the folded tabs and the Search circle.
         BarAccessory(style, backdrop, reduceMotion, endReserve = height - BarSinkInset * 2 + AccessoryInlineGap, content = accessory),
         height,
         // Only while the bar minimizes; a search keeps it above the bar.
@@ -135,7 +134,7 @@ public fun QuvenGlassSearchMorph(
                     appearance = appearance,
                 )
                 BarItemButton(onSearch, item, backdrop, reduceMotion, searchModifier, appearance) {
-                    // At rest the field is not there to take the press, which opens the search instead.
+                    // The resting field leaves the press to the circle.
                     SearchCapsule(searchGlyph, field.takeIf { motion.isSearch }) { frame().fieldAlpha }
                 }
             }
@@ -159,7 +158,7 @@ private fun SearchCapsule(glyph: @Composable BoxScope.() -> Unit, field: (@Compo
 }
 
 /**
- * How far a bar has turned into a search field and how far it has minimized.
+ * Represents the motion of a bar that turns into a search field and minimizes.
  *
  * @param searching Whether it starts as a field.
  * @param shrinking Whether it starts minimized.
@@ -176,10 +175,10 @@ private class SearchBarMotion(searching: Boolean, shrinking: Boolean) {
     private var searching by mutableStateOf(searching)
     private var shrinking by mutableStateOf(shrinking)
 
-    // A search opened from the minimized bar opens from its folded circle, and ends on the whole bar.
+    // A search opened from the minimized bar ends on the whole bar.
     private var foldedAtStart by mutableStateOf(false)
 
-    // Derived, so what reads them composes as they change and never on the way.
+    // Derived state composes at either end and never on the way.
 
     /** Gets a value indicating whether the bar is a search field, or on its way to or from one. */
     val isSearch: Boolean by derivedStateOf { this.searching || progress.value > 0f }
@@ -238,7 +237,7 @@ private fun rememberSearchBarMotion(searching: Boolean, shrinking: Boolean, redu
 internal class SearchMorphSizes(val tabsWidth: Float, val height: Float, val gap: Float, val inset: Float, val nearGap: Float)
 
 /**
- * One frame of a [QuvenGlassSearchMorph], in the morph's own pixels.
+ * Represents one frame of a [QuvenGlassSearchMorph], in the morph's own pixels.
  *
  * @property fold The capsule of tabs, folding or folded.
  * @property field The Search circle, stretching or stretched into the field.
@@ -330,8 +329,7 @@ private fun SearchMorphLayout(frame: () -> SearchMorphFrame, content: @Composabl
 }
 
 /**
- * Pads the start of the content by half of what its height leaves around [room], so a glyph that wide stays centred in a
- * circle.
+ * Adds a start padding of half of what the content's height leaves around [room], so a glyph that wide stays centred in a circle.
  *
  * @param room The width of the glyph at the content's start.
  * @return The padded modifier.
@@ -342,7 +340,6 @@ private fun Modifier.startPaddingFromHeight(room: Dp): Modifier = layout { measu
     layout(placeable.width + pad, placeable.height) { placeable.placeRelative(pad, 0) }
 }
 
-// Measured on the system's tab bar on an iPhone.
 private val NearGap = 4.dp
 private val JoinSpacing = 6.dp
 private val GlyphRoom = 24.dp
@@ -356,5 +353,5 @@ private const val FieldHideEnd = 0.35f
 private const val GapCollapseEnd = 0.15f
 private const val GapRestoreStart = 0.6f
 
-// The share of the way to minimized past which a bar counts as folded when the search opens.
+// The share past which a minimizing bar counts as folded.
 private const val FoldedShare = 0.5f

@@ -1,5 +1,8 @@
 package tv.quven.glass
 
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -14,7 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -30,8 +32,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.disabled
@@ -44,6 +50,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Draws a slider as Apple's: a thin track filled up to the thumb, whose white thumb lifts into a lens of glass while it
@@ -117,8 +126,8 @@ internal fun GlassSlider(
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val motion = remember { SliderThumbMotion() }
-    val lifted = liquid && !reduceMotion && motion.isHeld
-    LaunchedEffect(lifted) { motion.lens.follow(lifted) }
+    val lifts = liquid && !reduceMotion
+    LaunchedEffect(motion, lifts) { motion.lens.follow(motion.finger) { lifts && motion.finger.isDown } }
     val currentValue by rememberUpdatedState(value)
     val currentChange by rememberUpdatedState(onValueChange)
     val currentFinished by rememberUpdatedState(onValueChangeFinished)
@@ -130,7 +139,7 @@ internal fun GlassSlider(
             .sliderValue(value, handle, enabled)
             .focusable(enabled, interactions)
             .sliderKeys(handle, enabled, rtl)
-            .sliderDrag(handle, motion, enabled, rtl)
+            .sliderDrag(handle, motion, enabled, rtl, glides = !reduceMotion)
             .dimmedUnless(enabled),
     ) {
         LensTrack(
@@ -143,7 +152,7 @@ internal fun GlassSlider(
 }
 
 /**
- * What moves a slider's value, whichever hand is on it.
+ * Represents a slider's value and the ways of moving it.
  *
  * @property scale The values the slider spans.
  * @property value Reads the value it stands at.
@@ -186,30 +195,68 @@ private fun Modifier.sliderKeys(handle: SliderHandle, enabled: Boolean, rtl: Boo
 }
 
 // Only a drag that starts on the thumb moves it.
-private fun Modifier.sliderDrag(handle: SliderHandle, motion: SliderThumbMotion, enabled: Boolean, rtl: Boolean): Modifier = pointerInput(handle, enabled, rtl) {
-    if (!enabled) return@pointerInput
-    val scale = handle.scale
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val travel = size.width - GlassLensThumb.Slider.thumb.width.toPx()
-        if (abs(down.position.x - sliderThumbCentre(size.width.toFloat(), scale.shareOf(handle.value()), rtl)) > ThumbReach.toPx() / 2f) return@awaitEachGesture
-        val carry: (Float) -> Unit = { by -> handle.change(scale.valueAt(motion.dragBy((if (rtl) -by else by) / travel))) }
-        motion.hold(scale.shareOf(handle.value()))
-        try {
-            // Past the slop the thumb catches up with the finger, which it follows from then on.
-            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
-                change.consume()
-                carry(change.position.x - down.position.x)
-            } ?: return@awaitEachGesture
-            horizontalDrag(start.id) { change ->
-                val by = change.positionChange().x
-                change.consume()
-                carry(by)
+private fun Modifier.sliderDrag(handle: SliderHandle, motion: SliderThumbMotion, enabled: Boolean, rtl: Boolean, glides: Boolean): Modifier =
+    pointerInput(handle, enabled, rtl, glides) {
+        if (!enabled) return@pointerInput
+        val scale = handle.scale
+        coroutineScope {
+            var glide: Job? = null
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val travel = size.width - GlassLensThumb.Slider.thumb.width.toPx()
+                if (abs(down.position.x - sliderThumbCentre(size.width.toFloat(), scale.shareOf(handle.value()), rtl)) > ThumbReach.toPx() / 2f) return@awaitEachGesture
+                glide?.cancel()
+                val carry: (Float) -> Unit = { by -> handle.change(scale.valueAt(motion.dragBy((if (rtl) -by else by) * FingerShare / travel))) }
+                motion.hold(scale.shareOf(handle.value()), down.uptimeMillis)
+                val speed = try {
+                    followDrag(down, ThumbHold.toPx(), carry)
+                } finally {
+                    motion.release(currentEvent.changes.firstOrNull()?.uptimeMillis)
+                } ?: return@awaitEachGesture
+                glide = launch {
+                    try {
+                        if (glides) glide(speed, carry)
+                    } finally {
+                        handle.finish()
+                    }
+                }
             }
-            handle.finish()
-        } finally {
-            motion.release()
         }
+    }
+
+/**
+ * Carries the thumb along with the finger that went [down], once it has gone [hold], until it lifts.
+ *
+ * @param down The change the finger went down with.
+ * @param hold The way the finger goes before the thumb sets off, in pixels; what lies short of the touch slop is no drag.
+ * @param carry Moves the thumb by a distance of the finger's, in pixels.
+ * @return The finger's speed as it lifted, in pixels a second, 0 where it was taken away, or `null` where it never dragged.
+ */
+private suspend fun AwaitPointerEventScope.followDrag(down: PointerInputChange, hold: Float, carry: (Float) -> Unit): Float? {
+    val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return null
+    val tracker = VelocityTracker().apply {
+        addPointerInputChange(down)
+        addPointerInputChange(start)
+    }
+    fun hasGone(change: PointerInputChange) = abs(change.position.x - down.position.x) >= hold
+    var follows = hasGone(start)
+    val lifted = horizontalDrag(start.id) { change ->
+        tracker.addPointerInputChange(change)
+        if (follows) carry(change.positionChange().x) else follows = hasGone(change)
+        change.consume()
+    }
+    if (!lifted) return 0f
+    // A finger that rested before it lifted throws nothing.
+    currentEvent.changes.firstOrNull { it.id == start.id }?.let(tracker::addPointerInputChange)
+    return tracker.calculateVelocity().x
+}
+
+// Lets a thumb thrown run on until it has spent its speed.
+private suspend fun glide(speed: Float, carry: (Float) -> Unit) {
+    var gone = 0f
+    AnimationState(initialValue = 0f, initialVelocity = speed).animateDecay(exponentialDecay(GlideFriction)) {
+        carry(value - gone)
+        gone = value
     }
 }
 
@@ -284,8 +331,8 @@ internal data class SliderScale(val range: ClosedFloatingPointRange<Float>, val 
 }
 
 /**
- * How a slider's thumb is held: whether a finger holds it, and where a drag has carried it, before the value it stands
- * at is snapped to a step.
+ * Represents the hold on a slider's thumb: the finger that holds it, and the place a drag has moved it to, before the value it
+ * stands at is snapped to a step.
  */
 @Stable
 internal class SliderThumbMotion {
@@ -295,22 +342,22 @@ internal class SliderThumbMotion {
     /** Gets how far the thumb lifts into its lens. */
     val lens: LensLift = LensLift()
 
-    /** Gets a value indicating whether a finger holds the thumb. */
-    var isHeld: Boolean by mutableStateOf(false)
-        private set
+    /** Gets the finger that holds the thumb. */
+    val finger: FingerTouch = FingerTouch()
 
     /**
      * Holds the thumb where it stands.
      *
      * @param share Where the thumb stands, as a share of the track.
+     * @param uptimeMillis When the finger landed on it.
      */
-    fun hold(share: Float) {
+    fun hold(share: Float, uptimeMillis: Long) {
         dragged = share
-        isHeld = true
+        finger.land(uptimeMillis)
     }
 
     /**
-     * Carries the held thumb by [share] of the track, no further than either end.
+     * Moves the held thumb by [share] of the track, no further than either end.
      *
      * @param share The distance, as a share of the track; positive towards the end.
      * @return Where the thumb stands now, as a share of the track.
@@ -320,10 +367,12 @@ internal class SliderThumbMotion {
         return dragged
     }
 
-    /** Lets the thumb go. */
-    fun release() {
-        isHeld = false
-    }
+    /**
+     * Lets the thumb go.
+     *
+     * @param uptimeMillis When the finger left it, or `null` where that is not known.
+     */
+    fun release(uptimeMillis: Long?) = finger.leave(uptimeMillis)
 }
 
 /** The colour of an Apple slider's track up to the thumb, in its dark appearance. */
@@ -337,6 +386,15 @@ internal val SliderHeight: Dp = 31.dp
 
 /** The height of an Apple slider's track. */
 private val SliderTrackHeight: Dp = 6.dp
+
+/** The distance the thumb goes for each point of the finger's. */
+private const val FingerShare = 0.926f
+
+/** The friction a thrown thumb runs out under, as a multiple of the platform's own. */
+private const val GlideFriction = 2.38f
+
+/** The way a finger goes before the thumb it holds sets off. */
+private val ThumbHold: Dp = 20.dp
 
 /** The width around the thumb's centre a finger takes the thumb from. */
 private val ThumbReach: Dp = 44.dp

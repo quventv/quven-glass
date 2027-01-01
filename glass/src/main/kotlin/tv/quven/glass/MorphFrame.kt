@@ -31,10 +31,7 @@ import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 
-/**
- * Where a panel's glass stands at this frame, written by the layout and read, observed, by the glass's placement and shape and by
- * the panel's clip, so all of them follow the glass as it grows.
- */
+/** Represents the placement of a panel's glass at the current frame, which the layout writes and the drawing observes. */
 @Stable
 internal class MorphFrame {
 
@@ -104,7 +101,7 @@ internal fun Density.panelConstraints(width: Dp, space: IntSize): Constraints = 
 }
 
 /**
- * How a menu stands back while a submenu is open over it: a little smaller, about the corner nearest its control.
+ * Represents how far a menu stands back while a submenu is open over it.
  *
  * @property scale How large it stands, as a share of its own size.
  * @property about The point it keeps.
@@ -134,7 +131,7 @@ internal class Recession(val scale: Float, private val about: Offset) {
 }
 
 /**
- * What a menu gives up while another is open from it.
+ * Specifies what a menu gives up while another is open from it.
  *
  * @property scale How large it stands, as a share of its own size.
  * @property light What is left of the light from below on its rim.

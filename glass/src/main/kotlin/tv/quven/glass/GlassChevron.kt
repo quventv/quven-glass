@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
- * A chevron of the system's, measured on an iPhone.
+ * Describes a chevron.
  *
  * @property size The room its bent line spans, from the ends of its arms to its tip.
  * @property stroke How thick the line is.
@@ -39,7 +39,7 @@ internal class ChevronLook(val size: DpSize, val stroke: Dp) {
 }
 
 /**
- * Draws the chevron Apple's controls point with: two strokes with round ends, forward in the layout's direction.
+ * Draws a chevron: two strokes with round ends, forward in the layout's direction.
  *
  * @param look Its size and stroke.
  * @param color Its colour.

@@ -128,7 +128,7 @@ private fun TurningWheel(modifier: Modifier, isAsked: Boolean) {
 }
 
 /**
- * How far a page has been pulled down, which it follows from the scrolling its content leaves over.
+ * Represents the distance a page is pulled down, taken from the scrolling its content leaves over.
  *
  * @property threshold The distance that asks for a reading, in pixels.
  * @property rest The distance the page rests at while it is read, in pixels.
@@ -147,7 +147,7 @@ private class PagePull(
 
     private val pulled = Animatable(0f)
 
-    // How far the finger that holds the page has pulled it: 0 where none does.
+    // The distance the finger has pulled the page, or 0.
     private var dragged = 0f
 
     /** Gets a value indicating whether the finger that holds the page has asked for its reading. */
@@ -166,7 +166,7 @@ private class PagePull(
         get() = pulled.value
 
     /**
-     * Brings the page to where it stands while it is read, or back to its place, unless a finger holds it.
+     * Animates the page to its place while it refreshes, or back to rest, unless a finger holds it.
      *
      * @param reading Whether the reading runs.
      */
@@ -240,7 +240,6 @@ internal fun pulledSpokeLight(share: Float, spoke: Int): Float {
  */
 internal fun turningSpokeLight(lead: Float, spoke: Int): Float = LeadingSpoke - SpokeStep * (floor(lead).toInt() - spoke).mod(SpokeCount)
 
-// Read on an iPhone with iOS 27, frame by frame through a pull held past its threshold and on eight held short of it.
 private val PullThreshold = 181.5.dp
 private val PullRest = 60.dp
 private const val PullGive = 0.7f
@@ -260,7 +259,7 @@ private val HandOverSpring = spring<Float>(dampingRatio = 1f, stiffness = 21f, v
 private val WheelSize = QuvenGlassActivityIndicatorSize.Medium
 private val WheelColor = Color(0xFF9898A5)
 
-// The system's spokes stand half a pixel round from the eight points of the wheel.
+// The spokes stand half a pixel round from the wheel's axes.
 private const val SpokeTurn = 0.9f
 private val WaitSize = 30.dp
 private val WaitTop = 20.1.dp

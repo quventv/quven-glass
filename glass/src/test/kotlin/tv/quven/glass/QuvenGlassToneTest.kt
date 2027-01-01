@@ -6,7 +6,7 @@ import org.junit.Test
 
 class QuvenGlassToneTest {
 
-    // What the program computes for a grey of luminance [l] under a tone.
+    // The program's result for a grey of luminance [l].
     private fun shown(tone: QuvenGlassTone, l: Float): Float = (tone.lift + tone.gain * l - tone.depth * l * l).coerceIn(0f, 1f)
 
     @Test

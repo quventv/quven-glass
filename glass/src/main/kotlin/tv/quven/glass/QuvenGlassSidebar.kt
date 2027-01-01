@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
- * Draws a sidebar of glass over the content at the start of its parent, as Apple's split views draw theirs on an iPad: glass that slides in
+ * Draws a sidebar of glass over the content at the start of its parent: glass that slides in
  * from the start edge while [shown] and out to it otherwise. The content under it stays where it is, seen blurred through the glass; lay the
  * content beside the sidebar instead with [QuvenGlassSplitView].
  *
@@ -76,7 +76,7 @@ private class SplitScope(box: BoxScope, private val density: Density, private va
 }
 
 /**
- * Draws a sidebar of glass beside its detail, as Apple's split view lays them out on an iPad: a [QuvenGlassSidebarForm.Floating] sidebar
+ * Draws a sidebar of glass beside its detail: a [QuvenGlassSidebarForm.Floating] sidebar
  * stands inset from the parent's edges with the detail beside it, a [QuvenGlassSidebarForm.Docked] one flush with them over a detail that
  * fills the parent. Hiding the sidebar slides it out past the start edge while the detail widens, on the same
  * spring; showing it again does the reverse. The sidebar's glass reads what lies under it in the split view, the parent's
@@ -111,7 +111,7 @@ public fun QuvenGlassSplitView(
     val split = rememberQuvenGlassBackdrop()
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
-    // How much of the parent the sidebar takes at this moment of its slide.
+    // The share of the sidebar in view.
     val covered = {
         val extent = with(density) { (form.inset + sidebarWidth).roundToPx() } + sidebarInsets.startOf(density, direction)
         detailStart(if (reduceMotion) (if (sidebarShown) 1f else 0f) else presence.value, extent)
@@ -152,7 +152,7 @@ private fun rememberSidebarPresence(shown: Boolean, reduceMotion: Boolean): Anim
 }
 
 /**
- * What a sidebar is drawn with.
+ * Specifies the look of a sidebar.
  *
  * @property style The material.
  * @property backdrop The backdrop the glass stands over, or `null` to draw the static material.
@@ -191,15 +191,14 @@ private fun SidebarPane(
             .padding(form.inset)
             .width(width + if (form.coversInsets) with(LocalDensity.current) { insets.startOf(this, direction).toDp() } else 0.dp)
             .fillMaxHeight()
-            // The glass reads what lies under where it stands, so it travels by its layout, which mirrors for the
-            // layout direction, not by its layer.
+            // The glass travels by layout, which mirrors for right to left.
             .offset {
                 val travel = (width + form.inset).roundToPx() + insets.startOf(this, direction)
                 IntOffset(if (look.reduceMotion) 0 else -sidebarAway(presence.value, travel), 0)
             }
             .graphicsLayer { alpha = if (look.reduceMotion) presence.value else 1f }
             .liquidGlass(look.backdrop, remember(look.style, form) { form.materialOf(look.style) }, form.shape, reduceMotion = look.reduceMotion)
-            // What stands on the glass keeps clear of the insets it goes on under.
+            // The content keeps clear of the insets the glass covers.
             .then(if (form.coversInsets) Modifier.windowInsetsPadding(insets) else Modifier),
         content = content,
     )
@@ -235,7 +234,6 @@ internal fun detailStart(presence: Float, extent: Int): Int = (extent * presence
 private fun WindowInsets.startOf(density: Density, direction: LayoutDirection): Int =
     if (direction == LayoutDirection.Ltr) getLeft(density, direction) else getRight(density, direction)
 
-// Measured on the system's split view sidebar on an iPad.
 private val SidebarWidth = 320.dp
 private val SidebarSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f)
 private val NoInsets = WindowInsets(0, 0, 0, 0)

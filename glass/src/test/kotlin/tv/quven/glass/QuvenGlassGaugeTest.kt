@@ -64,7 +64,7 @@ class QuvenGlassGaugeTest {
         // The middle of the ring's stroke, 5.5 dp wide, below its top.
         const val Stroke = 11
 
-        // Between the knob, 2.75 dp in radius, and the end of the gap, 4.51 dp.
+        // Between the knob and the end of the gap.
         const val GapReach = 15
         const val Rounding = 0.02f
     }

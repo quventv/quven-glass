@@ -1,7 +1,6 @@
 package tv.quven.glass
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -34,10 +33,9 @@ import androidx.compose.ui.util.lerp
 import kotlin.math.max
 
 /**
- * Where a panel that opens beside its control, and does not take the control's place, arrives from.
+ * Defines the origin of a panel that opens beside its control without taking its place.
  *
- * Read on an iPhone with iOS 27: a popover, a context menu and a submenu are one body of glass that grows from a seed to the open
- * panel, every measure of it on one spring, its words growing with it and all of it fading in along the same way.
+ * The panel grows from a seed to its open bounds, its size, its words and its opacity on one spring.
  */
 internal interface GlassOrigin {
 
@@ -62,24 +60,28 @@ internal interface GlassOrigin {
 }
 
 /**
- * How a panel arrives and leaves.
+ * Specifies how a panel arrives and leaves, counted from the lift of the finger that asked for it.
  *
- * @property opening What it grows on.
- * @property closing What it leaves on.
+ * @property opening How it arrives.
+ * @property closing How it leaves.
  */
-internal class ArrivalMotion(private val opening: FiniteAnimationSpec<Float>, private val closing: FiniteAnimationSpec<Float> = opening) {
+internal class ArrivalMotion(private val opening: AnimationSpec<Float>, private val closing: AnimationSpec<Float> = opening) {
 
     /**
-     * Returns how the panel moves now.
+     * Returns the animation the panel moves on now.
      *
      * @param expanded Whether it opens.
      * @param reduceMotion Whether motion is reduced, which turns either into one short fade.
      * @return The animation.
      */
-    fun spec(expanded: Boolean, reduceMotion: Boolean): AnimationSpec<Float> = when {
-        reduceMotion -> tween(ReducedMotionFadeMillis)
+    fun move(expanded: Boolean, reduceMotion: Boolean): AnimationSpec<Float> = when {
+        reduceMotion -> Fade
         expanded -> opening
         else -> closing
+    }
+
+    private companion object {
+        val Fade = tween<Float>(ReducedMotionFadeMillis)
     }
 }
 
@@ -149,7 +151,7 @@ internal fun ArrivingPanel(
     val from by rememberUpdatedState(origin)
     LaunchedEffect(expanded, reduceMotion) {
         state.player.settle(MorphPose.Closed)
-        state.progress.animateTo(if (expanded) 1f else 0f, from.motion.spec(expanded, reduceMotion))
+        state.progress.animateTo(if (expanded) 1f else 0f, from.motion.move(expanded, reduceMotion), since = state.touch.liftedAt)
     }
     val frame = remember { MorphFrame() }
     val shown = { state.progress.value.coerceIn(0f, 1f) }
@@ -162,6 +164,7 @@ internal fun ArrivingPanel(
                 Modifier
                     .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {})
                     .drawWithContent { frame.clipToBody(this) { drawContent() } }
+                    .inkApart { shown() < 1f }
                     .graphicsLayer {
                         val body = frame.body
                         val open = frame.open
@@ -203,7 +206,7 @@ private fun ArrivingGlass(state: QuvenGlassMorphState, frame: MorphFrame, point:
     QuvenGlassContainer(modifier, style = style, spacing = PointJoin, backdrop = backdrop) {
         // The panel's glass never turns light.
         Box(Modifier.standingAt { frame.body }.liquidGlass(backdrop, style, body, adapts = false, finger = state.finger))
-        // The static material draws each surface apart, so only joined glass keeps a point.
+        // The static material draws surfaces apart, without a wedge.
         if (backdrop != null && QuvenGlass.isLiquidSupported) {
             Box(
                 Modifier
@@ -214,7 +217,7 @@ private fun ArrivingGlass(state: QuvenGlassMorphState, frame: MorphFrame, point:
     }
 }
 
-// Where a part of the open panel stands while the panel's glass is on its way.
+// The place of a part of the panel while its glass arrives.
 private fun Rect.carriedWith(frame: MorphFrame): Rect {
     val open = frame.open
     val body = frame.body
@@ -243,5 +246,5 @@ private class PointShape(private val point: () -> PanelPoint?) : GlassFormShape 
 /** A point joins its panel over a short reach, so it reads as a point and not as a swell. */
 private val PointJoin = 8.dp
 
-/** How far the words are blurred as they set out. */
+/** The blur of the words as the panel sets out. */
 private val ArrivalBlur = 3.dp

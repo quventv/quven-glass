@@ -51,13 +51,12 @@ public fun QuvenGlassBadgedBox(
     }
 }
 
-// The badge grows away from the corner: it starts at one place whatever it says.
+// A longer badge grows away from the corner.
 private fun Modifier.overTheCorner(): Modifier = layout { measurable, constraints ->
     val badge = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
     layout(0, 0) { badge.placeRelative(-BadgeOverlap.roundToPx(), -BadgeRise.roundToPx()) }
 }
 
-// Read on the tab bar of an iPhone with iOS 27.
 private val BadgeHeight = 18.33.dp
 private val BadgeInset = 4.8.dp
 private val BadgeOverlap = 4.8.dp

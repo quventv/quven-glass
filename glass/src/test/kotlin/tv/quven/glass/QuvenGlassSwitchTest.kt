@@ -175,7 +175,7 @@ class QuvenGlassSwitchTest {
         compose.runOnIdle {
             motion.startDrag()
             motion.dragBy(1f)
-            // A frame of the window would announce the drag; nothing else in this composition reads it.
+            // Nothing else in this composition observes the drag.
             Snapshot.sendApplyNotifications()
         }
         compose.mainClock.advanceTimeBy(FadingMillis)

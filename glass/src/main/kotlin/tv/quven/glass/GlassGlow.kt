@@ -133,16 +133,15 @@ internal class PagePicture(private val picture: BlurredPicture, private val star
 }
 
 /**
- * What large glass takes of the light that lies farther about it than its glow, read on an iPhone and an iPad under panels from 100 to 260 pt over
- * pages of two colours, and under their menus.
+ * The light large glass takes from farther about it than its glow.
  */
 internal object GlassHaze {
-    /** How much of the light by which the haze outshines the glow the glass gains. */
+    /** The share gained of the light by which the haze outshines the glow. */
     const val Light: Float = 0.177f
 
-    /** How much of its colour. */
+    /** The share gained of the haze's colour. */
     const val Colour: Float = 0.432f
 
-    /** How much less of both for each part of the glow's luminance. */
+    /** The loss of both shares per unit of the glow's luminance. */
     const val Sparing: Float = 2.56f
 }

@@ -72,7 +72,7 @@ import kotlinx.coroutines.flow.filter
  * its own press; `null` keeps the pill from following a drag.
  * @param appearance The appearance the track reports to its options, or `null` where they do not read it.
  * @param feel How the track answers a press and a move: as Apple's tab bar, or as a selector standing in a page.
- * @param optionWidth How wide each option is where they differ, as the tabs of an iPad's bar do by their words, or `null` for the width of
+ * @param optionWidth How wide each option is where they differ, or `null` for the width of
  * [optionSize].
  * @param option Draws one option, told whether it is held.
  */
@@ -109,16 +109,15 @@ public fun <T> QuvenGlassSegmentedTrack(
     val trackLift = remember(motion, lifting) { GlassLiftSource { lifting.trackLift(motion) } }
     val growth = rememberTrackGrowth(DpSize(rooms.span, rooms.height), inset, track, trackLift)
     val grounds = rememberGrounds(backdrop)
-    // The held look stays inside the pill, or the lens it lifts into, and travels with it: while either is away from the held
-    // option every option outside stands as it is, as in Apple's tab bar on a phone. At the top of a tablet's window it goes to the option asked for.
+    // The held look travels with the pill, or jumps to the option.
     val away by remember(motion, presses) { derivedStateOf { presses.pressed >= 0 || motion.isCrossing } }
     val asked = if (presses.pressed >= 0) presses.pressed else held
     val dressed = if (feel.dressesAtOnce) asked else -1
     val shownHeld = if (away) dressed else held
-    // The held look shows inside the pill as far as the pill itself shows.
+    // The held look shows as far as the pill does.
     val pillShown = { motion.alpha.value }
     val pill: Density.() -> Rect = { growth.carried(lifting.body(motion, rooms.height, this), this) }
-    // The option under the lens is drawn over the glass and takes the touch there, so the track follows the finger for its glass.
+    // The option under the lens hands its touch to the track.
     val finger = remember { FingerLight() }
     Box(modifier.glassTrackPresses(presses, dragAnswer).lightsUnderFinger(finger), propagateMinConstraints = true) {
         Box(
@@ -166,7 +165,7 @@ private fun <T> OptionRow(
         },
         modifier = modifier,
     ) { measurables, constraints ->
-        // An option stands at its own place, between two pixels where that is where it falls, as the pill does: gaps rounded one by one add up.
+        // Gaps rounded one by one would add up.
         val placed = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
         layout(constraints.constrainWidth(rooms.span.roundToPx()), constraints.constrainHeight(rooms.height.roundToPx())) {
             placed.forEachIndexed { index, piece -> placeAt(rooms.startOf(index).toPx(), piece, layoutDirection) }
@@ -174,7 +173,7 @@ private fun <T> OptionRow(
     }
 }
 
-// Places a piece at a distance from the start edge, the part of a pixel left to its layer.
+// Places a piece at a distance from the start edge.
 private fun Placeable.PlacementScope.placeAt(start: Float, piece: Placeable, direction: LayoutDirection) {
     val pixel = floor(start)
     val past = if (direction == LayoutDirection.Ltr) start - pixel else pixel - start
@@ -216,7 +215,7 @@ internal fun rememberTrackedPillMotion(
     dynamics: PillDynamics,
     reduceMotion: Boolean,
 ): GlassPillMotion {
-    val motion = remember { GlassPillMotion() }
+    val motion = remember(presses) { GlassPillMotion(presses.finger) }
     val density = LocalDensity.current
     val pressed = presses.pressed
     val target = if (dynamics.followsPress && pressed in 0 until rooms.count) pressed else held
@@ -229,9 +228,7 @@ internal fun rememberTrackedPillMotion(
             .filter { !it.isNaN() }
             .collect { x -> motion.follow(with(density) { x.toDp() }, rooms) }
     }
-    LaunchedEffect(pressed >= 0, reduceMotion, dynamics) {
-        motion.press.animateTo(if (pressed >= 0) 1f else 0f, dynamics.press.spec(held = pressed >= 0, reduceMotion))
-    }
+    LaunchedEffect(motion, reduceMotion, dynamics) { motion.followPress(dynamics.press, reduceMotion) }
     return motion
 }
 
@@ -241,6 +238,9 @@ internal fun rememberTrackedPillMotion(
  */
 @Stable
 internal class GlassTrackPresses {
+
+    /** Gets the finger on the options. */
+    val finger: FingerTouch = FingerTouch()
 
     /** Gets the index of the option held down, or -1 for none. */
     var pressed by mutableIntStateOf(-1)
@@ -275,13 +275,15 @@ internal class GlassTrackPresses {
      * Holds the option under [x], measured from the track's edge.
      *
      * @param x The point's distance from the track's start edge.
+     * @param uptimeMillis When the finger landed there.
      */
-    fun press(x: Float) {
+    fun press(x: Float, uptimeMillis: Long) {
         pressed = rooms.at(alongRow(x))
+        if (pressed >= 0) finger.land(uptimeMillis)
     }
 
     /**
-     * Carries the pill under a dragging finger at [x], measured from the track's edge.
+     * Moves the pill under a dragging finger at [x], measured from the track's edge.
      *
      * @param x The finger's distance from the track's start edge.
      */
@@ -292,12 +294,14 @@ internal class GlassTrackPresses {
     /**
      * Releases the held option and any drag.
      *
+     * @param uptimeMillis When the finger lifted, or `null` for one that went elsewhere.
      * @return The index of the option the drag ended over, or -1 where none was dragged or it ended between options.
      */
-    fun release(): Int {
+    fun release(uptimeMillis: Long?): Int {
         val over = if (dragging) rooms.nearest(with(density) { dragX.toDp() }) else -1
         pressed = -1
         dragX = Float.NaN
+        finger.leave(uptimeMillis)
         return over
     }
 
@@ -305,8 +309,8 @@ internal class GlassTrackPresses {
 }
 
 /**
- * Reports presses on the track into [presses] without consuming them; given [onDraggedTo], a finger moving past the
- * touch slop drags the pill.
+ * Sends the presses on the track to [presses] without consuming them; given [onDraggedTo], a finger moving past the touch slop
+ * drags the pill.
  *
  * @param presses The track's presses.
  * @param onDraggedTo Invoked with the index of the option a drag ends over, or `null` to follow no drag.
@@ -316,14 +320,12 @@ internal fun Modifier.glassTrackPresses(presses: GlassTrackPresses, onDraggedTo:
     pointerInput(presses, onDraggedTo) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            presses.press(down.position.x)
+            presses.press(down.position.x, down.uptimeMillis)
             if (onDraggedTo == null) {
-                waitForUpOrCancellation(PointerEventPass.Initial)
-                presses.release()
+                presses.release(waitForUpOrCancellation(PointerEventPass.Initial)?.uptimeMillis)
             } else {
                 val started = presses.pressed
-                followDrag(down, presses)
-                val over = presses.release()
+                val over = presses.release(followDrag(down, presses))
                 if (over >= 0 && over != started) onDraggedTo(over)
             }
         }
@@ -334,12 +336,13 @@ internal fun Modifier.glassTrackPresses(presses: GlassTrackPresses, onDraggedTo:
  *
  * @param down The change the finger went down with.
  * @param presses The track's presses.
+ * @return When it lifted, or `null` where it was taken away.
  */
-private suspend fun AwaitPointerEventScope.followDrag(down: PointerInputChange, presses: GlassTrackPresses) {
+private suspend fun AwaitPointerEventScope.followDrag(down: PointerInputChange, presses: GlassTrackPresses): Long? {
     var dragging = false
     while (true) {
         val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-        if (change == null || !change.pressed) return
+        if (change == null || !change.pressed) return change?.uptimeMillis
         dragging = dragging || abs(change.position.x - down.position.x) > viewConfiguration.touchSlop
         if (dragging) presses.drag(change.position.x)
     }
@@ -401,7 +404,7 @@ internal fun GlassTrackPill(motion: GlassPillMotion, optionHeight: Dp, tag: Stri
     )
 }
 
-/** How near a whole pixel a place counts as one: a sum of fractions rarely comes out even. */
+/** The distance from a whole pixel under which a place counts as one. */
 private const val WholePixel = 0.01f
 
 /** The share of the material's press growth a pressed pill swells by, past the track it lies in. */

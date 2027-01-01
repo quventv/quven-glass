@@ -32,7 +32,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
@@ -66,6 +68,15 @@ public class QuvenGlassMenuHostState internal constructor() {
      */
     internal fun open(opening: GlassOpening) {
         shown = opening
+    }
+
+    /**
+     * Composes [opening] closed, so that it is drawn at once when it is asked for, unless another stands open.
+     *
+     * @param opening What to make ready.
+     */
+    internal fun ready(opening: GlassOpening) {
+        if (shown == null) shown = opening
     }
 
     /**
@@ -123,10 +134,10 @@ public fun QuvenGlassMenuHost(
     var holdsFocus by remember(opening) { mutableStateOf(false) }
     val look = remember(style, metrics, colors, textStyle, backdrop, reduceMotion) { OpeningLook(style, metrics, colors, textStyle, backdrop, reduceMotion) }
     LaunchedEffect(opening) {
-        snapshotFlow { opening.expanded || opening.morph.isShown }.first { !it }
+        snapshotFlow { opening.expanded || opening.morph.isShown || opening.morph.touch.isAwaited }.first { !it }
         state.release(opening)
     }
-    // A panel opened from the keys takes the focus to its first row, and hands it back to its control as it closes.
+    // A panel opened from the keys takes the focus and returns it.
     LaunchedEffect(opening, opening.expanded) {
         if (opening.expanded && inputMode.inputMode == InputMode.Keyboard) {
             withFrameNanos {}
@@ -135,8 +146,10 @@ public fun QuvenGlassMenuHost(
             opening.morph.anchorFocus.requestFocus()
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize().onPlaced { origin = it.positionInWindow() }) {
-        // Until the host is placed, the control's place in it is unknown and nothing is drawn.
+    // Closed, the host would keep the touches of the page beneath it.
+    val watched = if (opening.expanded) Modifier.pointerInput(opening) { noteLifts(opening.morph.touch) } else Modifier
+    BoxWithConstraints(modifier.fillMaxSize().onPlaced { origin = it.positionInWindow() }.then(watched)) {
+        // The control's place is unknown until the host is placed.
         val placed = origin ?: return@BoxWithConstraints
         val density = LocalDensity.current
         if (opening.expanded) {
@@ -344,6 +357,13 @@ internal suspend fun PointerInputScope.keepPresses(onLift: () -> Unit = {}) = aw
         event.changes.forEach { it.consume() }
     } while (event.changes.any { it.pressed })
     onLift()
+}
+
+// Sees every lift before the rows do, and consumes none.
+private suspend fun PointerInputScope.noteLifts(touch: OpeningTouch) = awaitPointerEventScope {
+    while (true) {
+        awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.changedToUpIgnoreConsumed() }?.let { touch.release(it.uptimeMillis) }
+    }
 }
 
 /** The least room between a menu and the host's edges, which also caps a long menu's height. */

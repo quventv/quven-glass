@@ -98,7 +98,7 @@ class QuvenGlassContextMenuTest {
         compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = HeldMillis) }
         compose.waitForIdle()
 
-        // The 272 by 408 preview stands centred on the card's centre, 227.5, so its foot is at 431.5.
+        // The preview is centred on the card, its foot at 431.5.
         val row = compose.onNodeWithText("Play", useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(row.top.value > 431.5f + 22f)
     }
@@ -110,7 +110,7 @@ class QuvenGlassContextMenuTest {
         compose.onNodeWithTag(CardTag).performTouchInput { longClick(durationMillis = HeldMillis) }
         compose.waitForIdle()
 
-        // Lifted by 13.3% about its centre, 227.5, the card's foot is at 371.96.
+        // Lifted about its centre, the card's foot is at 371.96.
         val row = compose.onNodeWithText("Play", useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(row.top.value > 371.96f + 22f)
         assertTrue(row.top.value < 431.5f + 22f)
@@ -136,10 +136,9 @@ class QuvenGlassContextMenuTest {
         val space = IntSize(1180, 820)
         val menu = IntSize(223, 90)
 
-        // Measured on an iPad: a card lifted to 247..655 of an 820 window keeps its menu below, with less room there.
-        // Right of the window's middle, its end stands with the card's.
+        // A lifted card keeps its menu below, despite less room.
         assertEquals(IntOffset(976 - 223, 655 + 22), place.place(menu, IntRect(706, 247, 976, 655), space, Density(1f)))
-        // Where the menu does not fit below, it stands above, its start with the card's.
+        // Above where it does not fit below, aligned at the start.
         assertEquals(IntOffset(100, 600 - 22 - 90), place.place(menu, IntRect(100, 600, 287, 760), space, Density(1f)))
     }
 
@@ -149,7 +148,7 @@ class QuvenGlassContextMenuTest {
         val space = IntSize(1180, 820)
         val menu = IntSize(223, 166)
 
-        // Lower on the screen and right of its middle: above, its end with the card's.
+        // Above and right of the middle, aligned at the end.
         assertEquals(IntOffset(732 - 223, 311 - 22 - 166), place.place(menu, IntRect(545, 311, 732, 592), space, Density(1f)))
         // Higher and left of its middle: below, its start with the card's.
         assertEquals(IntOffset(100, 300 + 22), place.place(menu, IntRect(100, 40, 287, 300), space, Density(1f)))

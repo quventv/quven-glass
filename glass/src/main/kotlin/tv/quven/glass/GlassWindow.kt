@@ -10,8 +10,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 
 /**
- * Returns whether a window [width] by [height] pixels is a tablet's, at least 600 dp each way, where Apple lays its
- * controls out as on an iPad.
+ * Returns whether a window [width] by [height] pixels is a tablet's, at least 600 dp each way.
  *
  * @param width The window's width, in pixels.
  * @param height The window's height, in pixels.
@@ -53,5 +52,5 @@ internal fun Density.isLowWindow(width: Float, height: Float): Boolean = width >
 
 private val TabletWindowSide = 600.dp
 
-// Android calls a window lower than this compact, as every phone's on its side is.
+// The height under which Android calls a window compact.
 private val LowWindow = 480.dp

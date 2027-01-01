@@ -68,6 +68,19 @@ class FingerLightTest {
     }
 
     @Test
+    fun aLightPutOut_isGone_longBeforeOneThatDiesAway() {
+        follow()
+        compose.runOnIdle { light.gather(Offset(4f, 4f)) }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+
+        compose.runOnUiThread { light.extinguish() }
+        compose.mainClock.advanceTimeBy(100)
+
+        assertSame(TouchLight.None, seenFrom(Offset.Zero))
+    }
+
+    @Test
     fun glassGoneWhileItWasPressed_comesBackUnlit() {
         var stands by mutableStateOf(true)
         compose.setGlassContent {

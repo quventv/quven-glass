@@ -346,7 +346,7 @@ class QuvenGlassControlsTest {
 
         compose.runOnIdle { assertEquals(1, dismissals) }
     }
-    // A page that is read from the ask until the state returned is turned off.
+    // A page read until the state returned is turned off.
     private fun renderPull(onAsk: () -> Unit = {}): MutableState<Boolean> {
         val reading = mutableStateOf(false)
         compose.setContent {
@@ -359,7 +359,7 @@ class QuvenGlassControlsTest {
 
     private fun pulledPage(): Float = compose.onNodeWithTag("page").getUnclippedBoundsInRoot().top.value
 
-    // Within two levels of the iPhone's own.
+    // Within two levels of 255.
     private fun assertLevels(expected: List<Int>, levels: List<Int>) =
         expected.zip(levels).forEachIndexed { spoke, (wanted, level) -> assertEquals("spoke $spoke of $levels", wanted.toFloat(), level.toFloat(), 2f) }
 

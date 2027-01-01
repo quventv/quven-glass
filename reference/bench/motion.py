@@ -2,12 +2,19 @@
 """Scores how each control moves on an Android device against an Apple one, frame by frame, as fidelity.py scores it at rest.
 
 Usage: motion.py <films of the Apple device> <films of the other> <frames tool> phone|tablet [<motion>...]. A folder of films holds
-<gesture>/film.mp4, recorded while both benches were under the same finger: the iOS bench keeps its path in touches.txt and the Android
-bench performs it. The frames tool is tools/frames.swift, built.
+<gesture>/film.mp4, recorded while both benches were under the same finger, and beside it touches.txt, the path of that finger, which the iOS
+bench keeps and the Android bench performs. The frames tool is tools/frames.swift, built.
+
+A motion is timed from that path. The bench shows each touch in its film, but draws it up to 60 ms late where the application is busy, so the
+film is laid on the path by the middle one of its touches' delays; a film without a path is timed from what it shows.
 
 A frame's share is that of fidelity.py: the control's own pixels near in colour on both devices, half a point of reach. Every frame
 Apple's device shows from the finger's touch until both controls stand still is compared with those the other shows within a sixtieth of a
 second of it. Two films of one Apple device, scored against each other, tell how near the same motion comes to itself.
+
+Two films of one Apple device begin the same motion up to two frames apart, as the finger's mark and the control reach the screen by
+different ways: a whole motion may be set that much earlier or later, once, and the score says by how much. A recorder that falls behind
+repeats a frame in the middle of a motion; such a frame shows nothing of the control and is not scored.
 """
 import pathlib
 import signal
@@ -32,8 +39,12 @@ NOISE = 0.03
 BLEED = 0.3
 FRAME = 1 / 60
 STILL = 0.004
+REPEATED = 0.0004
+LONGEST_REPEAT = 4
 ALIKE = 0.007
 CANDIDATES = 2
+# The most a motion may begin before or after the other, in frames.
+LEEWAY = 2
 LONGEST = 1.4
 LONGEST_HOLD = 1.3
 WORKERS = 8
@@ -72,9 +83,10 @@ PHONE_MOTIONS = {
     'switch turned': Motion('controls', 0, 'down', (31, 290, 76, 54)), 'segment pressed': Motion('controls', 1, 'down', (30, 450, 360, 52)),
     'next segment pressed': Motion('controls', 2, 'down', (30, 450, 360, 52)), 'segment drawn along': Motion('controls', 3, 'down', (30, 450, 360, 52)),
     'slider drawn along': Motion('controls', 4, 'down', (30, 370, 360, 54)),
+    'slider thrown': Motion('glide', 0, 'down', (30, 370, 360, 54)), 'slider thrown back': Motion('glide', 1, 'down', (30, 370, 360, 54)),
     'glass 100 wide pressed': Motion('interactive', 0, 'down', (30, 90, 120, 80)), 'glass 100 wide let go': Motion('interactive', 0, 'up', (30, 90, 120, 80)),
     'glass 240 wide pressed': Motion('interactive', 2, 'down', (30, 220, 260, 150)), 'glass 240 wide let go': Motion('interactive', 2, 'up', (30, 220, 260, 150)),
-    'bar folds': Motion('folding', 0, 'down', (13, 766, 394, 124)), 'bar unfolds': Motion('folding', 1, 'down', (13, 766, 394, 124)),
+    'bar folds': Motion('foldheld', 0, 'down', (13, 766, 394, 124)), 'folded bar pressed': Motion('foldheld', 1, 'down', (13, 766, 394, 124)),
     'toolbar menu opens': Motion('group', 0, 'up', (136, 60, 272, 202)), 'toolbar menu closes': Motion('group', 1, 'up', (136, 60, 272, 202)),
     'row drawn aside': Motion('list', 0, 'down', (0, 178, 420, 64)), 'row goes back': Motion('list', 1, 'up', (0, 178, 420, 64)),
     'wheel thrown': Motion('wheel', 0, 'down', (56, 96, 308, 224)), 'month turned': Motion('calendar', 0, 'up', (36, 96, 348, 380)),
@@ -94,7 +106,7 @@ TABLET_MOTIONS = {
     'sheet thrown down': Motion('sheet', 4, 'down', (290, 20, 600, 800)),
     'top tab pressed': Motion('tabs', 0, 'down', (420, 4, 340, 60)), 'next top tab pressed': Motion('tabs', 1, 'down', (420, 4, 340, 60)),
     'top tab held': Motion('tabs', 2, 'down', (420, 4, 340, 60)), 'top tab held, let go': Motion('tabs', 2, 'up', (420, 4, 340, 60)),
-} | {name: motion for name, motion in PHONE_MOTIONS.items() if motion.film in ('presses', 'controls')}
+} | {name: motion for name, motion in PHONE_MOTIONS.items() if motion.film in ('presses', 'controls', 'glide')}
 
 KINDS = {'phone': (PHONE, PHONE_MOTIONS), 'tablet': (TABLET, TABLET_MOTIONS)}
 
@@ -113,7 +125,24 @@ class Unread(Exception):
 def cut(tool, film, folder, canvas, motions):
     """Cuts a gesture's film to the parts its motions are judged on."""
     parts = [str(number) for motion in motions for number in (motion.touch, *part_of(motion, canvas))]
-    subprocess.run([tool, film, folder, '0.1', str(LONGEST_HOLD + LONGEST), *map(str, (canvas.width, canvas.height, SCALE)), *parts], check=True, capture_output=True)
+    done = subprocess.run([tool, film, folder, '0.1', str(LONGEST_HOLD + LONGEST), *map(str, (canvas.width, canvas.height, SCALE)), *parts], capture_output=True, text=True)
+    if done.returncode:
+        raise Unread((done.stdout.strip() or done.stderr.strip()).splitlines()[-1][:120])
+    shown = [float(time) for time in done.stdout.splitlines()[0].split()[1:]]
+    path = film.parent / 'touches.txt'
+    if path.exists():
+        for index, motion in enumerate(motions):
+            np.savetxt(folder / f'starts-{index}.txt', starts_of(path, shown, motion.touch))
+
+
+def starts_of(path, shown, touch):
+    """Gives when a touch landed and lifted by the finger's path, in seconds from the moment its film shows it."""
+    steps = [line.split() for line in path.read_text().split('\n') if line.strip()]
+    landed, lifted = ([float(step[0]) / 1000 for step in steps if step[1] == action] for action in ('down', 'up'))
+    if len(landed) != len(shown):
+        raise Unread(f'{path.parent.name} shows {len(shown)} touches of {len(landed)}')
+    lag = np.median(np.subtract(shown, landed))
+    return [landed[touch] + lag - shown[touch], lifted[touch] + lag - shown[touch]]
 
 
 def frames_of(folder, index, motion, canvas):
@@ -125,7 +154,11 @@ def frames_of(folder, index, motion, canvas):
     lifted = np.flatnonzero(~down[1:] & down[:-1])
     if motion.starts == 'up' and not len(lifted):
         raise Unread(f'{folder.name} shows no finger lifted')
-    zero = lines[lifted[0] + 1, 0] if motion.starts == 'up' else 0.0
+    starts = folder / f'starts-{index}.txt'
+    if starts.exists():
+        zero = np.loadtxt(starts)[('down', 'up').index(motion.starts)]
+    else:
+        zero = lines[lifted[0] + 1, 0] if motion.starts == 'up' else 0.0
     # The next touch of the film is another motion's.
     again = np.flatnonzero(down[1:] & ~down[:-1])
     again = again[again > (lifted[0] if len(lifted) else 0)]
@@ -189,8 +222,33 @@ def share(one, two, page):
     return float(100 - 100 * missed.sum() / widget.sum())
 
 
+def stale(frames):
+    """Tells which frames a recorder repeated while the control moved: like the one before, between two that differ."""
+    lights = [light(frame) for frame in frames]
+    steps = np.array([0.0] + [np.abs(now - before).mean() for before, now in zip(lights, lights[1:])])
+    moving = np.flatnonzero(steps > STILL)
+    repeated = steps < REPEATED
+    return np.array([again and (moving < i).any() and (moving > i).any() and moving[moving > i][0] - moving[moving < i][-1] <= LONGEST_REPEAT
+                     for i, again in enumerate(repeated)])
+
+
+def shown_at(later, moment):
+    """Gives the frames of a film that stand at a moment, or within a sixtieth of a second of it."""
+    # A film keeps no frame that is like the one before: the last one shown stands until the next.
+    return {*np.flatnonzero(np.abs(later - moment) <= FRAME + 0.002), max(0, np.searchsorted(later, moment, 'right') - 1)}
+
+
+def leeway(times, frames, later, seen):
+    """Gives how much later than Apple's the other film begins its motion, in seconds: the shift under which the two are most alike."""
+    def apart(shift):
+        return np.mean([min(np.abs(now - seen[i]).mean() for i in shown_at(later, moment + shift)) for moment, now in zip(times, frames)])
+    shifts = [step * FRAME for step in range(-LEEWAY, LEEWAY + 1)]
+    # The nearest to none wins where several are as good.
+    return min(sorted(shifts, key=abs), key=apart)
+
+
 def score(motion, canvas, index, apple, other):
-    """Gives the moment and the share of every frame of one motion."""
+    """Gives the moment and the share of every frame of one motion, and how much later than Apple's it begins."""
     left, top, width, height = part_of(motion, canvas)
     times, frames = frames_of(apple, index, motion, canvas)
     later, seen = frames_of(other, index, motion, canvas)
@@ -200,32 +258,29 @@ def score(motion, canvas, index, apple, other):
     under = picture.crop(tuple(round(v * zoom) for v in (left, top, left + width, top + height)))
     page = Page(np.asarray(under.resize((width * SCALE, height * SCALE), Image.LANCZOS), np.float32) / 255)
     end = max(moving_until(times, frames), moving_until(later, seen))
+    kept = (times >= 0) & (times <= end) & ~stale(frames)
+    if not kept.any():
+        return [], 0.0
+    times, frames, seen = times[kept], [light(frame) for frame in frames[kept]], [light(frame) for frame in seen]
+    late = leeway(times, frames, later, seen)
     shares = []
-    for moment, frame in zip(times, frames):
-        if 0 <= moment <= end:
-            # A film keeps no frame that is like the one before: the last one shown stands until the next.
-            close = np.flatnonzero(np.abs(later - moment) <= FRAME + 0.002)
-            shown = {*close, max(0, np.searchsorted(later, moment, 'right') - 1)}
-            now = light(frame)
-            likely = sorted((light(seen[i]) for i in shown), key=lambda other: np.abs(other - now).mean())[:CANDIDATES]
-            shares.append((moment, max(share(now, other, page) for other in likely)))
-    return shares
+    for moment, now in zip(times, frames):
+        likely = sorted((seen[i] for i in shown_at(later, moment + late)), key=lambda other: np.abs(other - now).mean())[:CANDIDATES]
+        shares.append((moment, max(share(now, other, page) for other in likely)))
+    return shares, late
 
 
-def scores(job):
-    """Scores the motions of one gesture, and keeps nothing of its films: cut, they take a gigabyte."""
-    tool, apple, other, canvas, motions = job
+def scored(job):
+    """Scores one motion, and keeps nothing of its films: cut, they take a gigabyte."""
+    tool, apple, other, canvas, motion = job
     with tempfile.TemporaryDirectory() as scratch:
         sides = [pathlib.Path(scratch) / side for side in ('apple', 'other')]
-        for film, folder in zip((apple, other), sides):
-            cut(tool, film, folder, canvas, motions)
-        found = []
-        for index, motion in enumerate(motions):
-            try:
-                found.append(score(motion, canvas, index, *sides))
-            except Unread as reason:
-                found.append(str(reason))
-        return found
+        try:
+            for film, folder in zip((apple, other), sides):
+                cut(tool, film, folder, canvas, [motion])
+            return score(motion, canvas, 0, *sides)
+        except Unread as reason:
+            return str(reason)
 
 
 def leave_when_asked():
@@ -238,21 +293,19 @@ def main():
     apple, other, tool, kind = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]).resolve(), sys.argv[4]
     canvas, motions = KINDS[kind]
     wanted = sys.argv[5:] or [name for name, motion in motions.items() if all((films / motion.film / 'film.mp4').exists() for films in (apple, other))]
-    films = {}
-    for name in wanted:
-        films.setdefault(motions[name].film, []).append(name)
-    jobs = [(tool, apple / film / 'film.mp4', other / film / 'film.mp4', canvas, [motions[name] for name in names]) for film, names in films.items()]
+    jobs = [(tool, *(films / motions[name].film / 'film.mp4' for films in (apple, other)), canvas, motions[name]) for name in wanted]
     with ProcessPoolExecutor(WORKERS, initializer=leave_when_asked) as pool:
-        results = [pair for names, found in zip(films.values(), pool.map(scores, jobs)) for pair in zip(names, found)]
+        results = list(zip(wanted, pool.map(scored, jobs)))
     means = []
-    for name, shares in results:
-        if isinstance(shares, str) or not shares:
-            print(f'{name:28} not read: {shares or "nothing moved"}')
+    for name, found in results:
+        if isinstance(found, str) or not found[0]:
+            print(f'{name:28} not read: {found if isinstance(found, str) else "nothing moved"}')
             continue
+        shares, late = found
         values = np.array([value for _, value in shares])
         means.append(values.mean())
         worst = int(values.argmin())
-        print(f'{name:28} {values.mean():5.1f}%  lowest {values.min():5.1f}% at {1000 * shares[worst][0]:4.0f} ms  {len(values):3d} frames, {(values >= AIM).sum():3d} at {AIM} or more')
+        print(f'{name:28} {values.mean():5.1f}%  lowest {values.min():5.1f}% at {1000 * shares[worst][0]:4.0f} ms  {len(values):3d} frames, {(values >= AIM).sum():3d} at {AIM} or more, {1000 * late:+4.0f} ms late')
     if means:
         print(f'{len(means)} motions, {np.mean(means):.1f}% on average, {sum(mean < AIM for mean in means)} below {AIM}%')
 

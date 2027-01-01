@@ -1,8 +1,7 @@
 package tv.quven.glass
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
@@ -15,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -24,20 +24,20 @@ private const val LensPerStretch = 0.5f
 private const val PillFadeMillis = 250
 private const val TravelRiseMillis = 60
 
-// Measured on the system's tab bar on an iPad: a tap's lens lifts about three fifths as far as a held press's, narrower
-// and magnifying less.
+// The lift of a tapped lens relative to a held one.
 private const val TravelLift = 0.6f
 
-// The share of its way the pill has left to go when the lens settles.
+// The distances from its option, in dp, between which the lens grows.
+private const val FarDp = 25f
+private const val NearDp = 5f
+
+// The share of the way left when the lens settles.
 private const val TravelLanding = 0.1f
 private const val TravelSettleDamping = 0.9f
 private const val TravelSettleStiffness = 1500f
 
-/** How far from its option a pill is taken to have arrived, in density-independent pixels: the rest is too little to see. */
-private const val ArrivedDp = 8f
-
 /**
- * How the two edges of a pill slide to another option, each on a share of the slide spring's stiffness.
+ * Specifies the stiffness of a pill's two edges, as shares of the slide spring's.
  *
  * @property leading The share the edge leading the move slides on.
  * @property trailing The share the edge trailing the move slides on.
@@ -54,7 +54,7 @@ internal class PillEdges(val leading: Float, val trailing: Float) {
     fun stiffness(stiffness: Float, leads: Boolean): Float = stiffness * if (leads) leading else trailing
 
     companion object {
-        /** Gets edges that slide together, so the pill keeps its width, as the lens of Apple's tab bar does. */
+        /** Gets edges that slide together, so the pill keeps its width. */
         val Together: PillEdges = PillEdges(leading = 1f, trailing = 1f)
 
         /** Gets a leading edge that runs ahead and a trailing one that follows, so the pill stretches on its way. */
@@ -63,25 +63,34 @@ internal class PillEdges(val leading: Float, val trailing: Float) {
 }
 
 /**
- * How a pill moves: the spring it slides to another option on, shared between its two edges, and the springs its press
- * rises and falls on.
+ * Specifies the springs of a pill: the one it slides on, shared between its edges, and those of its press.
  *
  * @property damping The damping ratio of the slide's spring.
  * @property stiffness The stiffness of the slide's spring.
  * @property edges How the pill's two edges share the slide.
  * @property press The springs the press rises and falls on.
+ * @property delayMillis How long after the finger the pill sets off for another option, in milliseconds.
+ * @property arrival The distance from its option at which the pill counts as arrived.
  * @property followsPress Whether the pill sets off for an option as a finger goes down on it, as the lens of a tab bar does;
  * otherwise, it does once the option is chosen.
  */
-internal class PillDynamics(val damping: Float, val stiffness: Float, val edges: PillEdges, val press: PressSprings, val followsPress: Boolean = true) {
+internal class PillDynamics(
+    val damping: Float,
+    val stiffness: Float,
+    val edges: PillEdges,
+    val press: PressSprings,
+    val delayMillis: Int = 0,
+    val arrival: Dp = 8.dp,
+    val followsPress: Boolean = true,
+) {
 
     /**
-     * Returns the spring an edge of the pill slides on.
+     * Returns the animation an edge of the pill slides on.
      *
      * @param leads Whether the edge leads the move.
-     * @return The spring.
+     * @return The animation.
      */
-    fun slide(leads: Boolean): SpringSpec<Float> = spring(damping, edges.stiffness(stiffness, leads))
+    fun slide(leads: Boolean): AnimationSpec<Float> = spring<Float>(damping, edges.stiffness(stiffness, leads)).after(delayMillis)
 }
 
 /**
@@ -111,7 +120,7 @@ internal fun pillLens(width: Float, restWidth: Float, press: Float): Float {
 }
 
 /**
- * Where the pill stands at one frame, in pixels from the first option's start.
+ * Represents the bounds of the pill at one frame, in pixels from the first option's start.
  *
  * @property left The pill's start edge.
  * @property right The pill's end edge.
@@ -140,27 +149,29 @@ internal data class PillFrame(
  * The motion of the pill of a [QuvenGlassSegmentedTrack]: its two edges, in density-independent pixels from the first
  * option's start, its opacity, its press, and the lift it travels on: moving to another option, the pill rises into a
  * magnifying lens, slides there and settles back into a platter, however short the press that moved it.
+ *
+ * @property finger The finger on the track, which the pill's movements are counted from.
  */
 @Stable
-internal class GlassPillMotion {
+internal class GlassPillMotion(val finger: FingerTouch = FingerTouch()) {
 
     /** Gets the pill's start edge. */
-    val start = Animatable(0f)
+    val start = TimedValue(0f)
 
     /** Gets the pill's end edge. */
-    val end = Animatable(0f)
+    val end = TimedValue(0f)
 
     /** Gets the width the pill rests at, that of the option it holds, or one between two on its way from one to the other. */
-    val rest = Animatable(0f)
+    val rest = TimedValue(0f)
 
     /** Gets the pill's opacity. */
-    val alpha = Animatable(0f)
+    val alpha = TimedValue(0f)
 
     /** Gets how far the pill is pressed. */
-    val press = Animatable(0f)
+    val press = TimedValue(0f)
 
     /** Gets how far the pill is lifted for its travel to another option. */
-    val travel = Animatable(0f)
+    val travel = TimedValue(0f)
 
     /** Gets how far the pill is lifted, by a press or for its travel; below 0 while a press springs back past rest. */
     val lift: Float
@@ -168,8 +179,13 @@ internal class GlassPillMotion {
 
     /** Gets a value indicating whether the pill is on its way to another option and not yet within sight of it. */
     val isCrossing: Boolean
-        get() = end.isRunning && abs(end.targetValue - end.value) > ArrivedDp
+        get() = end.isRunning && abs(end.targetValue - end.value) > arrival.value
 
+    /** Gets how near the pill has come to its option, from 0 while it is on its way to 1 once it is all but there. */
+    val nearness: Float
+        get() = ((FarDp - abs(end.targetValue - end.value)) / (FarDp - NearDp)).coerceIn(0f, 1f)
+
+    private var arrival = 0.dp
     private var placed = false
     private var asked = false
 
@@ -191,7 +207,7 @@ internal class GlassPillMotion {
     }
 
     /**
-     * Centres the pill under a dragging finger, within the row of options, as wide as the option it passes.
+     * Moves the pill under a dragging finger, within the row of options, as wide as the option it passes.
      *
      * @param centre The finger's distance from the first option's start.
      * @param rooms Where the options stand.
@@ -212,6 +228,16 @@ internal class GlassPillMotion {
         rest.snapTo(width)
     }
 
+    /**
+     * Presses the pill while the finger is down, and lets it rise after; runs until cancelled.
+     *
+     * @param springs The springs the press rises and falls on.
+     * @param reduceMotion Whether motion is reduced.
+     */
+    suspend fun followPress(springs: PressSprings, reduceMotion: Boolean): Unit = snapshotFlow { finger.isDown }.collectLatest { held ->
+        press.animateTo(if (held) 1f else 0f, springs.spec(held, reduceMotion), since = if (held) finger.landedAt else finger.leftAt)
+    }
+
     // Brings the travel's lift back to rest.
     private suspend fun settleTravel() {
         if (travel.value != 0f) travel.animateTo(0f, spring(TravelSettleDamping, TravelSettleStiffness))
@@ -226,7 +252,8 @@ internal class GlassPillMotion {
      * @param reduceMotion Whether motion is reduced, which fades the pill out and in at its new place.
      */
     suspend fun moveTo(index: Int, rooms: OptionRooms, dynamics: PillDynamics, reduceMotion: Boolean): Unit = coroutineScope {
-        // The first answer draws the pill at once; a pill shown later fades in.
+        arrival = dynamics.arrival
+        // The first position is taken without animation.
         val first = !asked
         asked = true
         if (index < 0) {
@@ -254,19 +281,20 @@ internal class GlassPillMotion {
         }
         val forward = toStart >= start.value
         val moves = start.value != toStart || end.value != toEnd
+        val since = if (finger.isDown) finger.landedAt else finger.leftAt
         launch { alpha.animateTo(1f, tween(PillFadeMillis)) }
         launch {
             if (moves) {
                 val distance = abs(toEnd - end.value)
-                travel.animateTo(TravelLift, tween(TravelRiseMillis, easing = FastOutSlowInEasing))
-                // The lens stays lifted until the pill has nearly arrived, as Apple's settles only then.
+                travel.animateTo(TravelLift, tween(TravelRiseMillis, easing = FastOutSlowInEasing), since)
+                // The lens settles once the pill has nearly arrived.
                 snapshotFlow { abs(toEnd - end.value) <= distance * TravelLanding }.first { it }
             }
-            // A travel a newer move cut short settles here too, so the lens never stays lifted.
+            // Settles here too when a newer move cancels this one.
             settleTravel()
         }
-        launch { start.animateTo(toStart, dynamics.slide(leads = !forward)) }
-        launch { rest.animateTo(width, dynamics.slide(leads = forward)) }
-        end.animateTo(toEnd, dynamics.slide(leads = forward))
+        launch { start.animateTo(toStart, dynamics.slide(leads = !forward), since) }
+        launch { rest.animateTo(width, dynamics.slide(leads = forward), since) }
+        end.animateTo(toEnd, dynamics.slide(leads = forward), since)
     }
 }

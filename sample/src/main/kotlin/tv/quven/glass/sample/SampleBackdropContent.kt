@@ -70,7 +70,7 @@ internal fun SampleBackdropContent(modifier: Modifier = Modifier, scroll: Float 
     val state = rememberLazyListState()
     val density = LocalDensity.current
     LaunchedEffect(scroll) { if (scroll > 0f) state.scrollBy(with(density) { scroll.dp.toPx() }) }
-    // Material's body style spaces letters by 0.5 sp, which the reference's text does not.
+    // Removes the letter spacing of Material's body style.
     ProvideTextStyle(BackdropText) {
         LazyColumn(
             modifier.background(SampleColors.Ground).graphicsLayer { translationX = -shift.toPx() },
@@ -95,7 +95,7 @@ internal fun SampleBackdropContent(modifier: Modifier = Modifier, scroll: Float 
     }
 }
 
-// White lines every 12 dp and red ones every 48 on black, to measure how the glass moves what lies under it.
+// White lines every 12 dp and red ones every 48.
 @Composable
 private fun CalibrationGrid() {
     Canvas(Modifier.fillMaxWidth().height(240.dp)) {
@@ -231,8 +231,7 @@ private fun Bands() {
     }
 }
 
-// A grey sawtooth from black to white every period, across or down, whose shade tells where a pixel seen through the
-// glass was taken from.
+// A grey sawtooth whose shade encodes a pixel's position.
 @Composable
 private fun CalibrationRamp(horizontal: Boolean, period: Dp, height: Dp) {
     Canvas(Modifier.fillMaxWidth().height(height)) {
@@ -253,8 +252,7 @@ private fun CalibrationRamp(horizontal: Boolean, period: Dp, height: Dp) {
     }
 }
 
-// One grey ramp, black to white over 120 dp: across, centred on the left rim of the bar's capsule (287 dp left of the
-// window's centre); down, from 40 to 160 dp below the band's top.
+// One grey ramp over 120 dp, centred on a rim.
 @Composable
 private fun CalibrationProbe(horizontal: Boolean, height: Dp) {
     Canvas(Modifier.fillMaxWidth().height(height)) {

@@ -40,7 +40,7 @@ internal class LayerBlurs(private val graphics: GraphicsContext, private val sou
     fun DrawScope.widened(finer: BlurredPicture, sigma: Float): BlurredPicture? =
         kept(sigma, finer.layer) { make(finer, finer.blur.widenedTo(sigma), TileMode.Clamp) }
 
-    // Makes the blur of [sigma] when what it is made [of] has a new size, and keeps it.
+    // Creates the blur of [sigma] when the size of its source changes.
     private fun kept(sigma: Float, of: GraphicsLayer, make: BlurredPicture.() -> Unit): BlurredPicture? {
         if (of.size.width <= 0 || of.size.height <= 0) return null
         if (sigma !in blurs && blurs.size >= MostBlurs) release()

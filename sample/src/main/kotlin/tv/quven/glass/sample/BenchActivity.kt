@@ -104,7 +104,7 @@ class BenchActivity : ComponentActivity() {
         setContentView(root)
     }
 
-    // The bars leave once the window is the viewer's, or the system brings them back.
+    // The bars can only be hidden once the window has the focus.
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus) return
@@ -112,7 +112,7 @@ class BenchActivity : ComponentActivity() {
         begin()
     }
 
-    // Begins the script once, when the scene is drawn and the window takes a finger: one that came sooner would be lost.
+    // The window drops touches sent before it is drawn.
     private fun begin() {
         if (!isDrawn || !hasWindowFocus()) return
         intent.getStringExtra("script")?.let { perform(it, run = intent.getStringExtra("run").orEmpty()) }
@@ -124,7 +124,7 @@ class BenchActivity : ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
-    // Performs the script from a moment on, a straight move between two points in steps of a frame.
+    // Performs the script, interpolating each move frame by frame.
     private fun perform(script: String, run: String) {
         val density = resources.displayMetrics.density
         val start = SystemClock.uptimeMillis() + SettleMillis
@@ -133,7 +133,7 @@ class BenchActivity : ComponentActivity() {
         fun post(at: Long, action: Int, x: Float, y: Float) {
             val down = downAt
             hands.postAtTime({
-                // Timed as it was meant, not as it came: moves held up behind a slow frame would read as one quick throw.
+                // The planned time keeps a slow frame from raising the velocity.
                 val event = MotionEvent.obtain(down, at, action, x * density, y * density, 0)
                 dispatchTouchEvent(event)
                 event.recycle()
@@ -298,13 +298,13 @@ private fun BenchBackdrop(backdrop: QuvenGlassBackdrop, picture: ImageBitmap?, o
     Box(
         Modifier.fillMaxSize().quvenGlassSource(backdrop).drawBehind {
             drawRect(Color.Black)
-            // At three pixels a point, as an iPhone shows it, whatever the canvas's density.
+            // Drawn at three pixels a point, whatever the density.
             if (picture != null) translate(top = -(offset() * density).roundToInt().toFloat()) { scale(density / PicturePixels, pivot = Offset.Zero) { drawImage(picture) } }
         },
     )
 }
 
-// The strip a video is read by: white first while a finger is down, then the offset in points, the lowest bit first.
+// The strip that encodes the touch and the scroll offset.
 @Composable
 private fun Marker(pressed: () -> Boolean, offset: () -> Float) {
     Canvas(Modifier.fillMaxSize()) {
@@ -319,5 +319,5 @@ private fun Marker(pressed: () -> Boolean, offset: () -> Float) {
 
 private const val PictureHeight = 1600f
 
-// From this width of its shorter side on, Android calls a device a tablet.
+// The smallest width at which Android calls a device a tablet.
 private const val TabletWidth = 600

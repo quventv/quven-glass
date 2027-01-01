@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
 
 /** The heights a [QuvenGlassSheet] rests at. */
 public enum class QuvenGlassSheetDetent {
-    /** About half the window, the sheet floating on glass inside the window's edges. */
+    /** The sheet floats on glass inside the window's edges, about half the window tall. */
     Medium,
 
     /** The window's height below its top inset, the sheet opaque and edge to edge; on a tablet, a card in the middle where it is the sheet's only height. */
@@ -157,7 +157,7 @@ public fun QuvenGlassSheetHost(
         val outline = remember(geometry, motion) { SheetOutline(geometry) { motion.top } }
         val isOpaque by remember(geometry, motion) { derivedStateOf { geometry.isOpaqueAt(motion.top) } }
         val opacity = animateFloatAsState(if (isOpaque) 1f else 0f, sheetSpec(reduceMotion), label = "sheet ground")
-        // The window may change under a standing sheet, turned or given its insets late: the sheet keeps to its rest, wherever that is now.
+        // The sheet keeps its rest when the window or its insets change.
         LaunchedEffect(request, request.standing, geometry) {
             if (request.standing) {
                 motion.settleOn(motion.rest.coerceAtMost(rests.lastIndex), rests, 0f, reduceMotion)
@@ -169,7 +169,7 @@ public fun QuvenGlassSheetHost(
         if (request.standing) BackHandler(onBack = request.onDismissRequest)
         val release: (Float) -> Unit = { velocity ->
             val rest = motion.restFor(velocity, rests, height)
-            // A sheet flung closed asks its owner to close it, and returns to its first rest should the owner keep it.
+            // A sheet whose owner keeps it open returns to its first rest.
             if (rest == null) request.onDismissRequest()
             motion.settleOn(rest ?: 0, rests, velocity, reduceMotion)
         }
@@ -221,8 +221,7 @@ private fun SheetCard(request: SheetRequest, furniture: SheetFurniture, scale: (
     }
 }
 
-// Lays out what a sheet holds for the room the sheet would have at its own size, and draws it at a scale of that: a drag that changes the scale
-// measures no text again.
+// Measures the content once and scales it during a drag.
 private fun Modifier.drawnAt(scale: () -> Float): Modifier = layout { measurable, constraints ->
     val drawn = scale()
     val held = measurable.measure(Constraints.fixed((constraints.maxWidth / drawn).roundToInt(), (constraints.maxHeight / drawn).roundToInt()))
@@ -235,7 +234,7 @@ private fun Modifier.drawnAt(scale: () -> Float): Modifier = layout { measurable
     }
 }
 
-// The opaque ground a sheet takes on beyond halfway to full height, inside its own corners.
+// The opaque ground of a sheet beyond half its height.
 private fun Modifier.sheetGround(shape: Shape, ground: Color, opacity: () -> Float): Modifier = drawWithContent {
     drawOutline(shape.createOutline(size, layoutDirection, this), ground, alpha = opacity())
     drawContent()
@@ -290,8 +289,8 @@ internal class SheetRequest : GlassPresentation() {
 }
 
 /**
- * Where a sheet's top stands and how it moves: it follows a drag, resisting past its highest rest, and comes to rest
- * on a spring that a new drag stops at once.
+ * Represents the position of a sheet and its motion: it follows a drag, resisting past its highest rest, and comes to rest on a
+ * spring that a new drag stops at once.
  *
  * @param height The window's height, in pixels, where a closed sheet stands.
  * @param scope The scope the sheet moves in.
@@ -336,7 +335,7 @@ internal class SheetMotion(height: Float, private val scope: CoroutineScope) {
     }
 
     /**
-     * Brings the sheet to one of its rests, which it keeps to from then on.
+     * Animates the sheet to one of its rests, which it keeps to from then on.
      *
      * @param rest The rest, by its place among [rests].
      * @param rests The tops of the sheet's rests, in pixels.
@@ -366,8 +365,8 @@ internal class SheetMotion(height: Float, private val scope: CoroutineScope) {
 }
 
 /**
- * Hands a sheet the scrolling its content does not use: a drag up raises the sheet before its content scrolls, and a
- * drag down past the content's top lowers it.
+ * Represents the connection that gives a sheet the scrolling its content does not use: a drag up raises the sheet before its
+ * content scrolls, and a drag down past the content's top lowers it.
  *
  * @param motion The sheet's motion.
  * @param highest The top of the sheet's highest rest, in pixels.
@@ -429,8 +428,8 @@ private const val BeyondResistance = 0.3f
 private const val FlingProjectionSeconds = 0.15f
 private const val CloseShare = 0.5f
 private const val SettleStiffness = 372f
-// Read on an iPhone with iOS 27, whose sheet keeps to this curve within a hundredth of its way, the screen darkening with it, and turns opaque on it.
+// The curve of a sheet that opens, and of its scrim.
 private val SettleSpring = spring<Float>(dampingRatio = 1f, stiffness = SettleStiffness)
 
-// How a sheet comes to rest, and how it turns opaque and back: on its spring, or, with motion reduced, on a short, even slide.
+// The motion to a rest, a slide where motion is reduced.
 private fun sheetSpec(reduceMotion: Boolean): AnimationSpec<Float> = if (reduceMotion) tween(ReducedMotionFadeMillis) else SettleSpring

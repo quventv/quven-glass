@@ -9,12 +9,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
 
-/** Holds the constants the program is given to what an iPhone with iOS 27 shows, in points and in levels of 255. */
+/** Holds the constants given to the program to the reference values, in points and in levels of 255. */
 class GlassConstantsTest {
 
     @Test
     fun theRimOfClearGlass_showsWhatAppleGlassShowsThere() {
-        // The shorter side, the depth inside the edge and how much further in the glass reads there.
+        // The shorter side, the depth and the reach there.
         val read = listOf(
             Triple(36f, 0.5f, 17.2f), Triple(36f, 3.83f, 6.9f), Triple(36f, 7.17f, 2.5f),
             Triple(62f, 0.5f, 31.5f), Triple(62f, 5.5f, 12.6f), Triple(62f, 12.17f, 3.3f),
@@ -55,7 +55,7 @@ class GlassConstantsTest {
 
     @Test
     fun aGrey_showsAsAppleGlassShowsIt() {
-        // The shorter side, the grey under the glass and the grey the glass shows.
+        // The shorter side, the grey under the glass and the grey shown.
         val read = listOf(
             Triple(48f, 0, 32), Triple(48f, 64, 89), Triple(48f, 128, 134), Triple(48f, 192, 166), Triple(48f, 255, 185),
             Triple(170f, 0, 32), Triple(170f, 64, 81), Triple(170f, 128, 116), Triple(170f, 192, 129), Triple(170f, 255, 122),
@@ -68,7 +68,7 @@ class GlassConstantsTest {
 
     @Test
     fun aWhiteLetterAndThePageBesideIt_showAsAppleGlassShowsThem() {
-        // The opacity, the shorter side, the picture under the middle of the glass, its glow and what the iPhone shows.
+        // The opacity, the shorter side, the picture, its glow and the result.
         val read = listOf(
             Letter(0.5f, 51f, Rgb(255, 255, 255), Rgb(226, 113, 181), Rgb(231, 116, 185)),
             Letter(0.5f, 51f, Rgb(204, 31, 140), Rgb(219, 102, 176), Rgb(242, 75, 181)),

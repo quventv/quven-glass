@@ -33,14 +33,19 @@ internal fun ComposeContentTestRule.setGlassContent(vararg values: ProvidedValue
  * Shows [content] under a host for the menus it opens, both as large as the window.
  *
  * @param metrics The menus' layout.
+ * @param backdrop The backdrop the menus stand over, or `null` to draw the static material.
  * @param content The content.
  */
-internal fun ComposeContentTestRule.setMenuContent(metrics: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics.Tablet, content: @Composable BoxScope.() -> Unit) {
+internal fun ComposeContentTestRule.setMenuContent(
+    metrics: QuvenGlassMenuMetrics = QuvenGlassMenuMetrics.Tablet,
+    backdrop: QuvenGlassBackdrop? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val host = QuvenGlassMenuHostState()
     setGlassContent(LocalQuvenGlassMenuHost provides host) {
         Box(Modifier.fillMaxSize()) {
             content()
-            QuvenGlassMenuHost(host, backdrop = null, metrics = metrics)
+            QuvenGlassMenuHost(host, backdrop = backdrop, metrics = metrics)
         }
     }
 }

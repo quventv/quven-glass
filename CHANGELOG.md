@@ -2,6 +2,22 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.22] - 2027-01-01
+
+### Changed
+- Every movement is counted from the time the finger lands or lifts. The count started with the first frame drawn after it, up to four frames later.
+- Buttons, switches, segmented controls, menus, popovers and confirmations start when those of iOS 27 do. A menu takes as long as the system's to close.
+- A menu that opens grows round out of its button, whatever its height. A tall one shot down to most of its height first.
+- The thumb of a `QuvenGlassSlider` sets off once the finger has gone 20 dp and then moves 0.93 dp for each of its own. Thrown, it slides on and slows to a stop, and only then is `onValueChangeFinished` called. It stood under the finger and stopped with it.
+- The lens of a tab bar grows taller than the bar as it nears its tab. It rose to its full height at once.
+- The package has a baseline profile: Android compiles the code of the first movements when the app is installed.
+- Compiled with Kotlin 2.4.21 and Compose BOM 2026.09.00, up from 2.4.0 and 2026.06.01.
+
+### Fixed
+- A press outside a menu closes it while its submenu is open. Since 2.28.0 the press did nothing, and only Back or a choice closed the two.
+- The controls under a `quvenGlassSource` receive their presses where the source itself draws nothing that takes them. The source kept them.
+- Coloured words in an alert or confirmation keep their colour while it opens. They were white until it was open.
+
 ## [4.1.21] - 2027-01-01
 
 ### Added

@@ -14,7 +14,8 @@ import kotlinx.coroutines.runBlocking
 
 class PillLiftingTest {
 
-    private val rect = Rect(0f, 0f, 80f, 54f)
+    // The track lays its options 4 in from its edge.
+    private val rect = Rect(4f, 4f, 84f, 58f)
     private val frame = PillFrame(left = 0f, right = 80f, top = 0f, bottom = 54f, restWidth = 80f, restHeight = 54f)
 
     @Test
@@ -53,8 +54,8 @@ class PillLiftingTest {
     @Test
     fun thePlatter_goesOnlyAsTheLensHasAllButLifted() {
         assertEquals(1f, platterUnder(-0.2f), 0f)
-        assertTrue(platterUnder(0.7f) > 0.8f)
-        assertEquals(0f, platterUnder(1f), 0f)
+        assertEquals(1f, platterUnder(0.6f), 0f)
+        assertEquals(0f, platterUnder(0.8f), 0f)
     }
 
     @Test

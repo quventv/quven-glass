@@ -21,9 +21,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
- * Where a sheet stands in a window of [width] by [height], and how it looks there: glass up to about halfway between half height and
- * full height, opaque beyond, over a screen dimmed alike at either. A sheet that rests at full height alone looks as it does there wherever
- * it stands.
+ * Represents the geometry of a sheet in a window of [width] by [height]: glass up to about halfway between half height and full
+ * height, opaque beyond, over a screen dimmed alike at either. A sheet that rests at full height alone looks as it does there
+ * wherever it stands.
  *
  * @property width The window's width, in pixels.
  * @property height The window's height, in pixels.
@@ -99,10 +99,10 @@ internal sealed class SheetGeometry(protected val width: Float, val height: Floa
      */
     open fun scaleAt(top: Float): Float = 1f
 
-    // How far the sheet has risen from below the window to the lowest height it rests at, from 0 to 1.
+    // The sheet's rise to its lowest rest, from 0 to 1.
     private fun risenAt(top: Float): Float = ((height - top) / (height - mediumTop)).coerceIn(0f, 1f)
 
-    // The bounds of a sheet as wide as [shown], in the middle of the window.
+    // The bounds of a sheet of a width, centred in the window.
     protected fun centred(shown: Float, top: Float, foot: Float): Rect = Rect((width - shown) / 2f, top, (width + shown) / 2f, foot)
 
     companion object {
@@ -168,7 +168,7 @@ internal class RisingSheet(width: Float, height: Float, topInset: Float, private
 
     private fun gapAt(top: Float): Float = inset * (1f - expansionAt(top))
 
-    // As round as the screen's corners less the gap. On a screen less round than the sheet they start as the sheet's own, and come to the screen's.
+    // The screen's corners less the gap, never below the sheet's own.
     private fun footAt(gap: Float): Float = if (gap == 0f) 0f else maxOf(screenCorner - gap, head * gap / inset)
 
     private fun widthWithin(gap: Float): Float = minOf(width - 2f * gap, maxWidth).coerceAtLeast(1f)
@@ -277,35 +277,33 @@ internal class SheetGrabber(val top: Dp, val size: DpSize)
 internal class SheetFurniture private constructor(val grabber: SheetGrabber?, val contentInsets: @Composable () -> WindowInsets) {
 
     companion object {
-        /** Gets the furniture of a sheet that is drawn up and down, the same on an iPhone with iOS 27 and on an iPad with iPadOS 27. */
+        /** Gets the furniture of a sheet that is drawn up and down. */
         val Drawn: SheetFurniture = SheetFurniture(SheetGrabber(top = 6.dp, size = DpSize(60.dp, 4.dp))) { belowTop(24.dp) }
 
-        /** Gets the furniture of a sheet that covers the window, measured on an iPhone on its side, whose content keeps clear of the camera. */
+        /** Gets the furniture of a sheet that covers the window, whose content keeps clear of the camera. */
         val Covering: SheetFurniture = SheetFurniture(grabber = null) { WindowInsets.safeDrawing.union(WindowInsets(top = 24.dp)) }
 
-        // The content under a sheet's own top and above the window's bottom bar.
+        // The room between the sheet's top and the bottom bar.
         @Composable
         private fun belowTop(room: Dp): WindowInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).add(WindowInsets(top = room))
     }
 }
 
-// Measured on the system's sheet on an iPhone with iOS 27, held at seventeen heights.
 private const val OpaqueFrom = 0.48f
 private val OpaqueSheet = Color(0xFF1C1C1E)
 private const val MediumShare = 0.523f
 private val SheetInset = 8.dp
 private val SheetCorner = 40.dp
 
-// The outline of a sheet that floats, measured on an iPad.
+// The outline of a floating sheet.
 private val SheetShape = RoundedCornerShape(39.dp)
 private val SheetMaxWidth = 574.dp
 
-// Measured on the system's sheet on an iPad, in a window 1180 by 820 and in one 820 by 1180.
 private val FloatingWidth = 580.dp
 private val FloatingBottomGap = 25.5.dp
 private const val FloatingMediumShare = 0.56f
 private val FloatingLargeTop = 32.dp
 private val CentredHeight = 660.dp
 
-// Read over five pages on an iPad with iPadOS 27 and on a simulated one: no ground the system names has it.
+// The ground of a floating sheet.
 private val OpaqueCard = Color(0xFF141912)

@@ -7,7 +7,7 @@ import CoreImage
 //
 // The strip at the top of the bench says when a finger is down and how far the picture is scrolled. Each part named, of the frames
 // about a touch, gives a file `cut-<n>.rgb` of them, at so many pixels a point, and `cut-<n>.txt` of their times from the touch, whether
-// the finger is down and the scroll; with none named each touch gives the whole window. All in sRGB.
+// the finger is down and the scroll; with none named each touch gives the whole window. All in sRGB. It tells when the film shows each touch.
 
 let arguments = CommandLine.arguments
 let asset = AVURLAsset(url: URL(fileURLWithPath: arguments[1]))
@@ -74,6 +74,7 @@ try eachFrame(from: 0, to: 1e6) { time, picture in
     last = down
     end = time
 }
+print("touches " + touches.map { String(format: "%.4f", $0) }.joined(separator: " "))
 guard named.enumerated().allSatisfy({ $0.offset % 5 != 0 || $0.element < touches.count }) else {
     print("the film has \(touches.count) touches: \(touches.map { String(format: "%.2f", $0) }.joined(separator: " "))")
     exit(1)

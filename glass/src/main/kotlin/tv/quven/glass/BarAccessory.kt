@@ -18,7 +18,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * What stands above a bar on glass of its own and comes down beside it, such as a player's controls.
+ * Represents the accessory of a bar, glass of its own that stands above the bar and comes down beside it.
  *
  * @property style The material.
  * @property backdrop The backdrop the glass stands over, or `null` to draw the static material.
@@ -117,7 +117,6 @@ internal fun accessoryRect(progress: Float, tabsWidth: Float, height: Float, ins
     return Rect(start, top, end, top + tall)
 }
 
-// Measured on the system's tab bar on an iPhone.
 internal val AccessoryGap = 8.dp
 internal val AccessoryInlineGap = 14.dp
 private const val AccessoryDropStart = 0.55f

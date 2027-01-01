@@ -90,7 +90,7 @@ public fun QuvenGlassContextMenuBox(
     val configuration = remember(system) { ContextMenuViewConfiguration(system) }
     val pressed by interactions.collectIsPressedAsState()
     LaunchedEffect(pressed, held.isOpen, reduceMotion) { held.answer(pressed && !reduceMotion, configuration.longPressTimeoutMillis.toInt()) }
-    // The card's long press holds as long as iOS's; what the card holds keeps the system's.
+    // The content of the card keeps the platform's long-press time.
     CompositionLocalProvider(LocalViewConfiguration provides configuration) {
         Box(
             modifier
@@ -160,8 +160,8 @@ private class HeldCard {
     }
 
     /**
-     * Grows the card while a finger holds it, and brings it back once it is let go. Hidden while its preview stands lifted, the card
-     * waits at its own size for its menu to close.
+     * Animates the card's growth while a finger holds it, and its return once released. Hidden while its preview stands lifted,
+     * the card waits at its own size for its menu to close.
      *
      * @param held Whether a finger holds it.
      * @param millis How long it is held before its menu opens.
@@ -182,6 +182,9 @@ private class HeldCard {
  */
 internal class ContextMenuOpening(morph: QuvenGlassMorphState, preview: GlassMenuPreview) : GlassOpening(morph) {
 
+    // A finger on a card usually scrolls or opens it.
+    override val isReadiedByTouch: Boolean get() = false
+
     /** Gets or sets what lifts out of the screen. */
     var preview: GlassMenuPreview by mutableStateOf(preview)
 
@@ -192,11 +195,11 @@ internal class ContextMenuOpening(morph: QuvenGlassMorphState, preview: GlassMen
         val density = LocalDensity.current
         val card = LiftedCard.of(preview, control, stage, look.metrics.previewLift, density)
         val shift = card.shift + Offset(0f, morph.openBounds?.let { card.layout.follow(card.bounds, it, stage.room, density) } ?: 0f)
-        // The glass passes over the lifted card, so it stands over the page, its veil and the card together.
+        // The menu's glass stands over the page, its veil and the card.
         val together = remember { QuvenGlassBackdrop() }
         val ground = look.backdrop?.let { together }
         LiftedPreview(preview, control, shift, look.metrics.previewLift, card.fit, Modifier.quvenGlassSource(together, beneath = listOfNotNull(look.backdrop))) { morph.progress.value }
-        // A lifted card and its menu share the room: the menu scrolls rather than push the card under a bar.
+        // The menu scrolls where the card leaves it too little room.
         OpenedMenu(this, stage, stage.panelHeight(taken = card.layout.takenBy(card.bounds.height, density)), ground) { entries ->
             ArrivingPanel(
                 state = morph,
@@ -228,8 +231,7 @@ internal class LiftedCardOrigin(centre: Offset, density: Density) : GlassOrigin 
     private companion object {
         val DropDiameter = 60.dp
 
-        // Read on an iPhone with iOS 27: four measures of the glass keep to these springs within a hundredth of the way.
-        val LiftMotion = ArrivalMotion(opening = spring(dampingRatio = 0.88f, stiffness = 732f), closing = spring(dampingRatio = 1f, stiffness = 1174f))
+        val LiftMotion = ArrivalMotion(spring(dampingRatio = 0.88f, stiffness = 732f), closing = spring(dampingRatio = 1f, stiffness = 1174f))
     }
 }
 
@@ -318,11 +320,10 @@ private fun PreviewRecording(layer: GraphicsLayer, onSize: (IntSize) -> Unit, pr
     ) { Box(Modifier.clip(PreviewShape)) { preview() } }
 }
 
-/** The room between a lifted card and its menu, as measured on the system's. */
+/** The room between a lifted card and its menu. */
 
 /**
- * The view configuration of a context menu's card: the system's, its long press held at least as long as iOS holds a
- * card before lifting it.
+ * The view configuration of a context menu's card: the platform's, its long press at least [ContextMenuHoldMillis] long.
  *
  * @param system The system's view configuration.
  */
@@ -331,18 +332,18 @@ private class ContextMenuViewConfiguration(private val system: ViewConfiguration
         get() = maxOf(system.longPressTimeoutMillis, ContextMenuHoldMillis)
 }
 
-/** The shape a preview of a card's own lifts in, as an iPad rounds it whatever the preview's own corners. */
+/** The shape a preview of a card's own lifts in, whatever the preview's own corners. */
 private val PreviewShape = RoundedCornerShape(22.dp)
 
-/** How long a card is held before its context menu opens, as read on an iPhone with iOS 27. */
+/** The time a card is held before its context menu opens. */
 private const val ContextMenuHoldMillis = 800L
 
-/** How much a card grows while it is held, before its context menu opens, as measured on the system's. */
+/** The scale a held card reaches as its context menu opens. */
 private const val HeldGrowth = 1.08f
 
-/** How long a card is held before it starts to grow. */
+/** The time a card is held before it starts to grow. */
 private const val GrowthDelayMillis = 170
 
-/** How a held card grows: at once, then less and less, until its menu opens. */
+/** The easing of a held card's growth. */
 private val GrowthEasing = CubicBezierEasing(0.39f, 0.575f, 0.565f, 1f)
 

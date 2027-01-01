@@ -39,7 +39,7 @@ internal fun Modifier.insideCapsule(opacity: () -> Float = { 1f }, frame: Densit
     drawFaded(capsule(area), area, opacity().coerceIn(0f, 1f))
 }
 
-// Draws the content inside the path at the given opacity, nothing at all at 0.
+// Draws the content inside the path at the given opacity.
 private fun ContentDrawScope.drawFaded(path: Path, bounds: Rect, opacity: Float) {
     if (opacity <= 0f) return
     clipPath(path) {

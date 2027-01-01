@@ -73,7 +73,7 @@ import tv.quven.glass.rememberQuvenGlassSheetHostState
 
 /** Shows every Liquid Glass element Apple draws, the library's own where it draws one, each over hard content. */
 class GalleryActivity : ComponentActivity() {
-    // The exhibit and the backdrop offset the latest intent names; a later intent reaches the running gallery.
+    // The exhibit and the backdrop offset of the latest intent.
     private var shown by mutableStateOf<Int?>(null)
     private var backdropOffset by mutableStateOf(DpOffset.Zero)
     private var probe by mutableStateOf<String?>(null)
@@ -81,16 +81,16 @@ class GalleryActivity : ComponentActivity() {
     private var reducedMotion by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The gallery is dark whatever the system's theme, so its bars carry light glyphs.
+        // The gallery is always dark, so its bars carry light glyphs.
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
-        // A capture opens the gallery on the exhibit named and copies the region named on every frame.
+        // Opens the exhibit named and records the region named.
         read(intent)
         val seconds = intent.getFloatExtra(ExtraWindow, 0f)
         setContent {
             CompositionLocalProvider(LocalCaptureMarks provides (seconds > 0f), LocalBackdropOffset provides backdropOffset) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
-                    // Text keeps its font's own line height and spacing, as the reference's system text does.
+                    // Text keeps its font's own line height and spacing.
                     CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
                         val named = probe
                         if (named == null) GalleryScreen(shown, reducedMotion) else checkNotNull(Probes[named]) { "No probe is named $named." }(probeSettings)
@@ -127,21 +127,19 @@ class GalleryActivity : ComponentActivity() {
     }
 
     private companion object {
-        // Intent extras: the exhibit's title, the seconds to record for, and the region as x,y,width,height in dp.
+        // Extras: the exhibit, the seconds to record and the region in dp.
         const val ExtraExhibit = "exhibit"
         const val ExtraWindow = "window"
         const val ExtraRegion = "region"
 
-        // How far each stage's content is drawn moved, as x,y in dp, so an exhibit stands over the content it stands
-        // over in the iOS reference's larger stage.
+        // Extra: the offset of each stage's content, as x,y in dp.
         const val ExtraBackdropOffset = "backdropOffset"
 
-        // The pixels a recorded frame keeps per dp: two, as the iPad's frames keep two per point, unless the capture
-        // names fewer, which a large region needs to stay within memory.
+        // Extra: the pixels a recorded frame keeps per dp.
         const val ExtraScale = "scale"
         const val CapturePixelsPerDp = 2f
 
-        // The probe in place of the gallery, one of [Probes]' names; the material probe draws circles of the sizes named, in dp.
+        // Extra: the name of a probe, and the sizes it draws.
         const val ExtraProbe = "probe"
         const val ExtraProbeSizes = "probeSizes"
         val DefaultProbeSizes = listOf(40.dp, 56.dp, 90.dp, 112.dp)
@@ -149,7 +147,7 @@ class GalleryActivity : ComponentActivity() {
         // The factor the probe's palette is scaled by, 1 unless named.
         const val ExtraProbeScale = "probeScale"
 
-        // Whether the gallery opens with motion reduced, so a measurement can tell what the motion costs.
+        // Extra: whether motion is reduced.
         const val ExtraReduceMotion = "reduceMotion"
     }
 }
@@ -167,10 +165,10 @@ private fun GalleryScreen(initial: Int?, reducedMotion: Boolean) {
     val screen = rememberQuvenGlassBackdrop()
     val alerts = rememberQuvenGlassAlertHostState()
     val sheets = rememberQuvenGlassSheetHostState()
-    // Menus stand over the whole window, past the stage's edges, as the system's do.
+    // Menus are hosted over the whole window.
     val menus = rememberQuvenGlassMenuHostState()
     val metrics = windowMenuMetrics()
-    // The menu of cut, copy and paste stands over everything, as the system's does.
+    // The edit menu stands over everything.
     ProvideQuvenGlassTextToolbar(style = tuning.style, backdrop = screen.takeIf { tuning.liquid }, reduceMotion = tuning.reduceMotion) {
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(

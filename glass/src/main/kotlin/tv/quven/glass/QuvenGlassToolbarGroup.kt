@@ -30,20 +30,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Where a toolbar stands, which sizes its buttons.
+ * Specifies the place of a toolbar, which sizes its buttons.
  *
  * @property side The side of a button, and the height of its group.
  */
 public enum class QuvenGlassToolbarPlace(internal val side: Dp) {
-    /** Over the top of a page, as a navigation bar's buttons. */
+    /** The toolbar stands over the top of a page, as a navigation bar. */
     Top(44.dp),
 
-    /** At the foot of a page, where a thumb reaches it: the buttons are larger. */
+    /** The toolbar stands at the foot of a page, with larger buttons. */
     Foot(48.dp),
 }
 
 /**
- * One member of a [QuvenGlassToolbarGroup]: a [QuvenGlassToolbarItem] acts, a [QuvenGlassToolbarMenu] opens.
+ * Represents a member of a [QuvenGlassToolbarGroup]: a [QuvenGlassToolbarItem] acts, a [QuvenGlassToolbarMenu] opens.
  *
  * @property icon The member's glyph.
  * @property contentDescription The member's name.
@@ -57,7 +57,7 @@ public sealed class QuvenGlassToolbarEntry(
     internal abstract val menu: (@Composable ColumnScope.() -> Unit)?
 
     /**
-     * Answers a press.
+     * Performs the member's action.
      *
      * @param open Opens the member's menu out of the group.
      */
@@ -65,7 +65,7 @@ public sealed class QuvenGlassToolbarEntry(
 }
 
 /**
- * One button of a [QuvenGlassToolbarGroup].
+ * Represents a button of a [QuvenGlassToolbarGroup].
  *
  * @param icon The button's glyph.
  * @param contentDescription The button's name.
@@ -83,8 +83,7 @@ public class QuvenGlassToolbarItem(
 }
 
 /**
- * A button of a [QuvenGlassToolbarGroup] that opens a menu. The menu grows out of the whole group, whose glyphs fade inside its glass, as
- * the menu of a grouped toolbar button does since iOS 27.
+ * A button of a [QuvenGlassToolbarGroup] that opens a menu. The menu grows out of the whole group, whose glyphs fade inside its glass.
  *
  * @param icon The button's glyph.
  * @param contentDescription The button's name.
@@ -140,7 +139,7 @@ public fun QuvenGlassToolbarGroup(
         menu = { items.getOrNull(opened)?.menu?.invoke(this) },
         face = { ToolbarGlyphs(items, place, ink) },
     ) {
-        // The menu's glass stands in for the group while it is on screen.
+        // The menu's glass replaces the group's while it is shown.
         capsule(modifier.menuAnchor().graphicsLayer { alpha = if (isMenuShown) 0f else 1f }) { index ->
             items[index].press(open = {
                 opened = index
@@ -201,7 +200,7 @@ private fun ToolbarGlyphs(items: List<QuvenGlassToolbarEntry>, place: QuvenGlass
  */
 internal fun groupWidth(count: Int, place: QuvenGlassToolbarPlace = QuvenGlassToolbarPlace.Top): Dp = place.side + endInset(count) * 2 + ToolbarItemStep * (count - 1)
 
-// The room a capsule keeps before its first button and after its last; a circle is its one button.
+// The padding of a capsule at either end; a circle has none.
 private fun endInset(count: Int): Dp = if (count == 1) 0.dp else SharedEndInset
 
 /** The room between two toolbar groups standing side by side. */
@@ -214,8 +213,7 @@ public val QuvenGlassToolbarGap: Dp = 10.6.dp
  */
 public val QuvenGlassToolbarJoin: Dp = 16.dp
 
-// Measured on the system's toolbar on an iPhone and an iPad; a stock icon's glyph fills 20 of its 24, so a 26 dp icon
-// stands as large as the system's symbols.
+// A 26 dp icon draws the glyph at the symbol's size.
 private val ToolbarItemStep = 54.dp
 
 private val SharedEndInset = 1.5.dp

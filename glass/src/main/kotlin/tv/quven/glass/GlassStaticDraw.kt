@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 
-// Stroked over the edge and clipped to the outline, the rim keeps its whole width inside the shape, as a border does.
+// Clipping to the outline keeps the whole stroke inside the shape.
 private val StaticRimWidth = 1.dp
 
 /**
