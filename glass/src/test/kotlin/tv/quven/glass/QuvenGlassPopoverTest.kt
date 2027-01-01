@@ -111,11 +111,11 @@ class QuvenGlassPopoverTest {
             opening = state
             Popover(state)
         }
-        compose.runOnIdle { assertTrue(opening.isAnswered) }
+        compose.runOnIdle { assertTrue(opening.isAnswered && opening.isUnderWay) }
 
         compose.runOnIdle { open = false }
 
-        compose.runOnIdle { assertTrue(!opening.isAnswered) }
+        compose.runOnIdle { assertTrue(!opening.isAnswered && !opening.isUnderWay) }
     }
 
     @Test

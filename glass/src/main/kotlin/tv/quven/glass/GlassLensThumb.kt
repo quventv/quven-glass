@@ -48,6 +48,7 @@ import androidx.compose.ui.util.lerp
  * @property shadow The soft shadow the thumb casts at rest, which fades with it.
  * @property glass The clear glass of the lens once lifted.
  * @property frost How far the lens blurs what it shows while the thumb turns into it.
+ * @property thins Whether the lens gets thinner as its movement draws it out, keeping its area; otherwise, it keeps its height.
  */
 internal class GlassLensThumb(
     val thumb: DpSize,
@@ -56,6 +57,7 @@ internal class GlassLensThumb(
     val shadow: Shadow = RestingShadow,
     val glass: QuvenGlassStyle = LensMaterial,
     val frost: Dp = LensFrost,
+    private val thins: Boolean = true,
 ) {
 
     /**
@@ -64,11 +66,13 @@ internal class GlassLensThumb(
      * @param density The density the frame is measured in.
      * @param centre The thumb's centre, in pixels.
      * @param lift How far the thumb has lifted into the lens, from 0 to 1.
-     * @param stretch How many times longer, and thinner, than at rest its movement makes the lens.
+     * @param stretch How many times longer than at rest its movement makes the lens.
      * @return The outline, in pixels.
      */
-    fun frame(density: Density, centre: Offset, lift: Float, stretch: Float = 1f): RoundRect =
-        lensOutline(centre, with(density) { lerp(thumb, lens, lift).toSize() }, lerp(1f, stretch, lift.coerceIn(0f, 1f)))
+    fun frame(density: Density, centre: Offset, lift: Float, stretch: Float = 1f): RoundRect {
+        val longer = lerp(1f, stretch, lift.coerceIn(0f, 1f))
+        return lensOutline(centre, with(density) { lerp(thumb, lens, lift).toSize() }, longer, thinning = if (thins) longer else 1f)
+    }
 
     /**
      * Returns the material of the lens [lift] of the way into it: frosted while the thumb blurs into it, clear once it

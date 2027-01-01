@@ -149,7 +149,8 @@ class QuvenGlassSegmentedTrackTest {
         }
         compose.waitForIdle()
         val pill = pill()
-        assertEquals(start + Step * 1.5f, (pill.left.value + pill.right.value) / 2f, 1f)
+        // The whole track leans after the finger.
+        assertEquals(start + Step * 1.5f * 1.0111f, (pill.left.value + pill.right.value) / 2f, 0.5f)
 
         compose.onNodeWithTag(TrackTag).performTouchInput {
             moveTo(Offset(centreOf(2), center.y))

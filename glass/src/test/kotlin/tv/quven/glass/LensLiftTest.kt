@@ -59,6 +59,17 @@ class LensLiftTest {
     }
 
     @Test
+    fun aLensLetGoBeforeItsFirstFrame_stillSettles() {
+        tap(sinceMillis = 0)
+        lift(up = true)
+        compose.mainClock.advanceTimeBy(1, ignoreFrameDuration = true)
+        lift(up = false)
+        draw(frames = 90)
+
+        assertEquals(listOf(0f, 0f), listOf(tapped.value, bar.value))
+    }
+
+    @Test
     fun aLensCountedFromATap_settlesAsMuchSooner() {
         tap(sinceMillis = 60)
         lift(up = true)

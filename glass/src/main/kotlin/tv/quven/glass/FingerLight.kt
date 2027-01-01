@@ -1,7 +1,9 @@
 package tv.quven.glass
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -25,9 +27,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** The rise of a press's light from the moment its finger lands. */
+internal val LightRise: TweenSpec<Float> = tween(60, easing = LinearEasing)
+
+/** The fall of a press's light once its finger lifts, half gone in 140 ms. */
+internal val LightFade: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 150f)
+
 /**
- * The light that gathers on glass where it is pressed, at once under a finger or in the middle for a key, and dies away once the press ends, as on
- * Apple's interactive glass.
+ * The light that gathers on glass where it is pressed, at once under a finger or in the middle for a key, and once the press ends spreads as it dies
+ * away, as on Apple's interactive glass.
  */
 @Stable
 internal class FingerLight {
@@ -35,6 +43,7 @@ internal class FingerLight {
     private val glow = TimedValue(0f)
     private var at by mutableStateOf(Offset.Zero)
     private var isLit = false
+    private var isSpreading by mutableStateOf(false)
     private var scope: CoroutineScope? = null
     private var presses: Job? = null
     private var turning: Job? = null
@@ -53,7 +62,7 @@ internal class FingerLight {
         val takesOver = this.scope !== scope
         this.scope = scope
         // The motion under way ends with the glass that began it.
-        if (takesOver) turn { if (isLit) glow.animateTo(1f, Rise) else glow.animateTo(0f, Fade) }
+        if (takesOver) turn { if (isLit) light() else leave() }
         presses?.cancel()
         presses = source?.let {
             scope.launch {
@@ -78,7 +87,7 @@ internal class FingerLight {
         if (isLit) return
         isLit = true
         uptimeMillis?.let(finger::land)
-        turn { glow.animateTo(1f, Rise, since = uptimeMillis) }
+        turn { light(uptimeMillis) }
     }
 
     /**
@@ -91,8 +100,8 @@ internal class FingerLight {
         isLit = false
         finger.leave(uptimeMillis)
         turn {
-            if (glow.value < 1f) glow.animateTo(1f, Rise)
-            glow.animateTo(0f, Fade, since = uptimeMillis)
+            if (glow.value < 1f) light()
+            leave(uptimeMillis)
         }
     }
 
@@ -127,7 +136,20 @@ internal class FingerLight {
     fun over(origin: Offset, style: QuvenGlassStyle, size: Size, density: Density): TouchLight = with(density) {
         if (glow.value <= 0f) return TouchLight.None
         val area = size.toDpSize()
-        TouchLight(at + origin, style.shineReachOn(area).toPx(), style.shineOn(area) * glow.value)
+        val spread = if (isSpreading) 1f + Spread * (1f - glow.value) else 1f
+        TouchLight(at + origin, style.shineReachOn(area).toPx() * spread, style.shineOn(area) * glow.value)
+    }
+
+    // A light caught as it leaves draws in again.
+    private suspend fun light(since: Long? = null) {
+        if (glow.value == 0f) isSpreading = false
+        glow.animateTo(1f, LightRise, since)
+        isSpreading = false
+    }
+
+    private suspend fun leave(since: Long? = null) {
+        isSpreading = true
+        glow.animateTo(0f, LightFade, since)
     }
 
     private fun turn(motion: suspend () -> Unit) {
@@ -136,9 +158,10 @@ internal class FingerLight {
     }
 
     private companion object {
-        val Rise = tween<Float>(80, TouchAnswerMillis)
-        val Fade = tween<Float>(450, TouchAnswerMillis, FastOutSlowInEasing)
         val Extinction = tween<Float>(50, easing = LinearEasing)
+
+        // How many times its reach the light gains as it goes.
+        const val Spread = 4f
     }
 }
 

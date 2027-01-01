@@ -20,7 +20,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,7 +32,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlinx.coroutines.flow.first
 
 /**
@@ -288,8 +286,8 @@ private fun OpenSubmenu(
     val expanded = slot.expanded && (parent.expanded || isCarried)
     val isLeaving = isCarried && !parent.expanded
     val isLiquid = ground != null && QuvenGlass.isLiquidSupported
-    // Its glass clears with the menu's.
-    val clearing = remember(parent) { { whole: QuvenGlassStyle -> parent.morph.player.pose.clear(whole) } }
+    // Its glass clears ahead of the menu's.
+    val clearing = remember(parent) { { whole: QuvenGlassStyle -> parent.morph.player.pose.clearCarried(whole) } }
     LaunchedEffect(submenu, parent.expanded) {
         if (parent.expanded || !isCarried) return@LaunchedEffect
         snapshotFlow { parent.morph.isShown }.first { !it }
@@ -312,7 +310,7 @@ private fun OpenSubmenu(
         placement = remember(form, look.metrics, stage.room.bottom, direction, parent) { form.placement(parent.morph, SubmenuRoom(look.metrics, stage.room.bottom, direction)) },
         modifier = if (isLeaving) {
             Modifier.fillMaxSize().clearAndSetSemantics {}.graphicsLayer {
-                carriedBy(parent.morph, stage.controlOf(parent.morph), submenu.morph)
+                carriedBy(parent.morph, stage.controlOf(parent.morph))
                 alpha = parent.morph.player.pose.run { if (isLiquid) edge else opacity }
             }
         } else {
@@ -325,7 +323,7 @@ private fun OpenSubmenu(
             QuvenGlassMenu(
                 Modifier.width(form.widthFor(with(density) { row.width.toDp() })).heightIn(max = with(density) { stage.size.height.toDp() } - MenuEdge * 2)
                     .lightsUnderFinger(submenu.morph.finger)
-                    .graphicsLayer { if (isLeaving && isLiquid) alpha = parent.morph.player.pose.opacity },
+                    .graphicsLayer { if (isLeaving && isLiquid) alpha = parent.morph.player.pose.width.coerceIn(0f, 1f) },
                 metrics = look.metrics,
                 colors = look.colors,
                 textStyle = look.textStyle,
@@ -338,23 +336,10 @@ private fun OpenSubmenu(
     }
 }
 
-// Draws a submenu with the closing menu it was opened from.
-private fun GraphicsLayerScope.carriedBy(menu: QuvenGlassMorphState, control: Rect, submenu: QuvenGlassMorphState) {
+// Shrinks a submenu into the control, with its closing menu.
+private fun GraphicsLayerScope.carriedBy(menu: QuvenGlassMorphState, control: Rect) {
     val open = menu.openBounds ?: return
-    val bounds = submenu.openBounds ?: return
-    val pose = menu.player.pose
-    val corner = Offset(
-        if (control.center.x - bounds.left <= bounds.right - control.center.x) bounds.left else bounds.right,
-        if (control.center.y - bounds.top <= bounds.bottom - control.center.y) bounds.top else bounds.bottom,
-    )
-    val kept = lerp(corner, control.center, CarriedPull)
-    transformOrigin = TransformOrigin(kept.x / size.width, kept.y / size.height)
-    scaleX = (pose.bodyBetween(control, open, swellPx = 0f).width / open.width).pow(CarriedHaste)
+    transformOrigin = TransformOrigin(control.center.x / size.width, control.center.y / size.height)
+    scaleX = menu.player.pose.bodyBetween(control, open, swellPx = 0f).width / open.width
     scaleY = scaleX
 }
-
-// Where a carried submenu shrinks to, between its corner and the control.
-private const val CarriedPull = 0.6f
-
-// How far ahead of the menu's body it shrinks, as a power.
-private const val CarriedHaste = 1.4f

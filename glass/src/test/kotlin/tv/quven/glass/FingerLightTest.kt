@@ -68,6 +68,28 @@ class FingerLightTest {
     }
 
     @Test
+    fun aLightLetGo_spreadsAsItDiesAway_andDrawsInWhereItIsCaught() {
+        follow()
+        compose.runOnIdle { light.gather(Offset(4f, 4f)) }
+        compose.waitForIdle()
+        val held = seenFrom(Offset.Zero)
+        compose.mainClock.autoAdvance = false
+
+        compose.runOnUiThread { light.fade() }
+        compose.mainClock.advanceTimeBy(140)
+
+        val leaving = seenFrom(Offset.Zero)
+        val left = leaving.shine.gain / held.shine.gain
+        assertEquals("half gone", 0.5f, left, 0.1f)
+        assertEquals(held.sigma * (1f + 4f * (1f - left)), leaving.sigma, 0.5f)
+
+        compose.runOnUiThread { light.gather(Offset(4f, 4f)) }
+        compose.mainClock.advanceTimeBy(200)
+
+        assertEquals(held, seenFrom(Offset.Zero))
+    }
+
+    @Test
     fun aLightPutOut_isGone_longBeforeOneThatDiesAway() {
         follow()
         compose.runOnIdle { light.gather(Offset(4f, 4f)) }

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -55,27 +56,35 @@ internal class LensLift(motion: LensMotion = LensMotion.Control) {
 private class HeldLift(private val motion: LiftMotion) {
 
     private val lift = TimedValue(0f)
-    private var risenAt: Long? = null
+
+    // When the rise under way began, known from its first frame.
+    private var risen: CompletableDeferred<Long>? = null
 
     val value: Float
         get() = lift.value
 
     suspend fun follow(finger: FingerTouch, isLifted: () -> Boolean): Unit = coroutineScope {
         snapshotFlow(isLifted).distinctUntilChanged().collectLatest { lifted ->
-            // A finger already lifted leaves the lens to finish rising.
-            if (lifted) this@coroutineScope.launch { rise(finger) } else settle(finger)
+            if (lifted) {
+                val began = CompletableDeferred<Long>()
+                risen = began
+                // A finger already lifted leaves the lens to finish rising.
+                this@coroutineScope.launch { rise(finger, began) }
+            } else {
+                settle(finger)
+            }
         }
     }
 
-    private suspend fun rise(finger: FingerTouch) {
-        risenAt = finger.landedAt.takeIf { finger.isDown }
-        lift.animateTo(1f, motion.rise, since = finger.movedAt) { risenAt = it }
+    private suspend fun rise(finger: FingerTouch, began: CompletableDeferred<Long>) {
+        if (finger.isDown) finger.landedAt?.let(began::complete)
+        lift.animateTo(1f, motion.rise, since = finger.movedAt) { began.complete(it) }
     }
 
     private suspend fun settle(finger: FingerTouch) {
-        val due = (risenAt ?: return) + motion.leastMillis
+        val due = (risen ?: return).await() + motion.leastMillis
         delay((due - withFrameMillis { it }).coerceAtLeast(0L))
-        risenAt = null
+        risen = null
         lift.animateTo(0f, motion.settle, since = maxOf(due, finger.leftAt ?: due))
     }
 }
@@ -100,13 +109,13 @@ internal class LensMotion(val lens: LiftMotion, val giving: LiftMotion, val grow
     companion object {
         /** Gets the lens of a switch or a slider. */
         val Control: LensMotion = LensMotion(
-            lens = LiftMotion(spring(dampingRatio = 0.55f, stiffness = 670f), spring(dampingRatio = 1f, stiffness = 340f), leastMillis = 225L),
-            giving = LiftMotion(spring<Float>(dampingRatio = 1f, stiffness = 1450f).after(15), spring(dampingRatio = 1f, stiffness = 210f), leastMillis = 190L),
+            lens = LiftMotion(spring(dampingRatio = 0.55f, stiffness = 670f), spring(dampingRatio = 1f, stiffness = 340f), leastMillis = 250L),
+            giving = LiftMotion(spring<Float>(dampingRatio = 1f, stiffness = 1450f).after(15), spring(dampingRatio = 1f, stiffness = 260f), leastMillis = 245L),
         )
 
         /** Gets the lens of segments, which rises after its pill sets off. */
         val Segments: LensMotion = LensMotion(
-            lens = LiftMotion(spring<Float>(dampingRatio = 1f, stiffness = 670f).after(25), spring(dampingRatio = 1f, stiffness = 1800f), leastMillis = 242L),
+            lens = LiftMotion(spring<Float>(dampingRatio = 1f, stiffness = 3600f).after(36), spring(dampingRatio = 1f, stiffness = 1800f), leastMillis = 242L),
             giving = LiftMotion(tween(durationMillis = 112, easing = LinearEasing), spring(dampingRatio = 1f, stiffness = 164f), leastMillis = 212L),
         )
 

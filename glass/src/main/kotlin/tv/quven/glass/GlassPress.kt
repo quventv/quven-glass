@@ -4,6 +4,9 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlin.math.max
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -54,9 +57,12 @@ internal class GlassPress {
     private val press = TimedValue(0f)
     private var presses: Job? = null
 
+    /** Gets or sets a value indicating whether the surface stands as at rest whatever presses it, as a control does once a panel opens from it. */
+    var isLetGo: Boolean by mutableStateOf(false)
+
     /** Gets how far the surface is pressed, from 0 to 1. */
     val value: Float
-        get() = press.value
+        get() = if (isLetGo) 0f else press.value
 
     /**
      * Follows the presses of [source], replacing any source followed before.

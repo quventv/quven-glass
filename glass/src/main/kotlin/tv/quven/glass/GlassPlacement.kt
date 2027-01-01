@@ -52,11 +52,12 @@ internal data class StandingOutline(private val frame: Density.() -> RoundRect) 
  *
  * @param centre The lens's middle.
  * @param size Its size where nothing moves it.
- * @param stretch How many times longer, and thinner, its movement makes it.
+ * @param stretch How many times longer its movement makes it.
+ * @param thinning How many times thinner it does: as many, for a lens that keeps its area.
  * @return The outline.
  */
-internal fun lensOutline(centre: Offset, size: Size, stretch: Float): RoundRect {
-    val half = Offset(size.width * stretch / 2f, size.height / stretch / 2f)
+internal fun lensOutline(centre: Offset, size: Size, stretch: Float, thinning: Float = stretch): RoundRect {
+    val half = Offset(size.width * stretch / 2f, size.height / thinning / 2f)
     return RoundRect(Rect(centre - half, centre + half), CornerRadius(minOf(size.height / 2f, half.y)))
 }
 

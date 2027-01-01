@@ -1,5 +1,6 @@
 package tv.quven.glass
 
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -12,6 +13,7 @@ import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.launch
 
 /**
  * Tells the glass inside a control which opening the control belongs to, and the opening when a finger is on its control.
@@ -96,4 +98,44 @@ internal class GlassAnchorNode(state: QuvenGlassMorphState) : Modifier.Node(), T
  *
  * @return `true` while such a panel shows; otherwise, `false`.
  */
-internal fun DelegatableNode.isAnsweredByAPanel(): Boolean = (findNearestAncestor(GlassAnchorNode.Key) as? GlassAnchorNode)?.state?.isAnswered == true
+internal fun DelegatableNode.isAnsweredByAPanel(): Boolean = openingOfControl()?.isAnswered == true
+
+// The opening the control around this node belongs to.
+private fun DelegatableNode.openingOfControl(): QuvenGlassMorphState? = (findNearestAncestor(GlassAnchorNode.Key) as? GlassAnchorNode)?.state
+
+/**
+ * Makes [press] let go for as long as a panel opens, or shows, beside the control this node belongs to.
+ *
+ * @param press The control's press.
+ * @return The decorated modifier.
+ */
+internal fun Modifier.letsGoForItsPanel(press: GlassPress): Modifier = this then LetGoElement(press)
+
+private data class LetGoElement(val press: GlassPress) : ModifierNodeElement<LetGoNode>() {
+    override fun create(): LetGoNode = LetGoNode(press)
+
+    override fun update(node: LetGoNode) {
+        node.take(press)
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "letsGoForItsPanel"
+    }
+}
+
+private class LetGoNode(private var press: GlassPress) : Modifier.Node() {
+    override fun onAttach() {
+        coroutineScope.launch { snapshotFlow { openingOfControl()?.isUnderWay == true }.collect { press.isLetGo = it } }
+    }
+
+    override fun onDetach() {
+        press.isLetGo = false
+    }
+
+    fun take(next: GlassPress) {
+        if (next === press) return
+        next.isLetGo = press.isLetGo
+        press.isLetGo = false
+        press = next
+    }
+}

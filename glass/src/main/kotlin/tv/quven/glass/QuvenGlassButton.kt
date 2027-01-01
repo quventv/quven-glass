@@ -1,9 +1,6 @@
 package tv.quven.glass
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -167,12 +164,13 @@ internal fun GlassButton(
     LaunchedEffect(interactions, reduceMotion) {
         // A tap shrinks the button back at once; its light still peaks.
         press.follow(this, interactions, finger, completesRise = false) { held -> ButtonSprings.spec(held, reduceMotion) }
-        glow.follow(this, interactions, finger) { held -> if (held) ButtonGlowRise else ButtonGlowFade }
+        glow.follow(this, interactions, finger) { held -> if (held) LightRise else LightFade }
     }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val shownInk = if (prominent) ink else reported.contentColor(onDark = ink, onLight = lightInk)
     Row(
         modifier = modifier
+            .letsGoForItsPanel(press)
             .onSizeChanged { size = it }
             .liquidGlass(
                 backdrop = backdrop,
@@ -334,12 +332,6 @@ internal val ButtonSprings = PressSprings(
     rise = spring<Float>(dampingRatio = 0.7f, stiffness = 685f).after(33),
     fall = spring<Float>(dampingRatio = 0.375f, stiffness = 250f),
 )
-
-/** The rise of a glass button's light under the finger. */
-private val ButtonGlowRise = tween<Float>(70, TouchAnswerMillis, LinearOutSlowInEasing)
-
-/** The fall of a glass button's light once the finger lifts. */
-private val ButtonGlowFade = tween<Float>(450, TouchAnswerMillis, CubicBezierEasing(0.26f, 0.2f, 0.2f, 0.88f))
 
 /** The opacity of a control that cannot be used. */
 private const val DisabledAlpha = 0.5f

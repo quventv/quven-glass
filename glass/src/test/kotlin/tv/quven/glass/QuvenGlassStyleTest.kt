@@ -90,10 +90,10 @@ class QuvenGlassStyleTest {
     @Test
     fun glassThatClears_showsThePageSharpAsItsToneLeaves_andKeepsItsGlowUntilTheEnd() {
         val whole = QuvenGlassStyle.Standard
-        val toneless = whole.cleared(tone = 0.5f, glow = 1f)
-        val clear = whole.cleared(tone = 0f, glow = 0f)
+        val toneless = whole.cleared(dull = 0f, tone = 0.5f, glow = 1f)
+        val clear = whole.cleared(dull = 0f, tone = 0f, glow = 0f)
 
-        assertEquals(whole, whole.cleared(tone = 1f, glow = 1f))
+        assertEquals(whole, whole.cleared(dull = 1f, tone = 1f, glow = 1f))
         assertEquals(whole.thinFrost, toneless.largeFrost)
         assertEquals(whole.largeTone.depth / 2f, toneless.largeTone.depth, 0.001f)
         assertEquals(0.dp, toneless.lens.reach)
@@ -101,6 +101,15 @@ class QuvenGlassStyleTest {
         assertEquals(0f, clear.largeFrost.share, 0f)
         assertEquals(0f, clear.shadow.alpha, 0f)
         assertEquals(whole.rim, clear.rim)
+    }
+
+    @Test
+    fun glassThatHasLostHalfItsGlow_letsBrightDetailsGiveWayAQuarterAsFar() {
+        val whole = QuvenGlassStyle.Standard
+        val half = whole.cleared(dull = 0f, tone = 0.5f, glow = 0.5f)
+
+        assertEquals(whole.thinFrost.share / 2f, half.largeFrost.share, 0.001f)
+        assertEquals(whole.thinFrost.yields / 4f, half.largeFrost.yields, 0.001f)
     }
 
     @Test

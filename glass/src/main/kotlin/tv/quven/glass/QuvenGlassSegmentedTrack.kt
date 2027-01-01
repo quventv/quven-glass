@@ -122,7 +122,9 @@ public fun <T> QuvenGlassSegmentedTrack(
     val pill: Density.() -> RoundRect = { growth.carried(lifting.body(motion, rooms.height, this), this) }
     // The option under the lens hands its touch to the track.
     val finger = remember { FingerLight() }
-    Box(modifier.glassTrackPresses(presses, dragAnswer).lightsUnderFinger(finger), propagateMinConstraints = true) {
+    val lean = remember(presses, trackLift) { TrackLean(trackLift::lift, presses::drawn) }
+    val leans = if (reduceMotion) Modifier else Modifier.leaning(lean)
+    Box(modifier.glassTrackPresses(presses, dragAnswer).lightsUnderFinger(finger).then(leans), propagateMinConstraints = true) {
         Box(
             lifting.track(grounds)
                 .liquidGlass(backdrop, track, shape, interactionSource = null, reduceMotion, trackLift, pillSource.takeIf { liquid }, appearance, finger = finger)
@@ -256,6 +258,10 @@ internal class GlassTrackPresses(private val keepsGrip: Boolean = false) {
     var dragX by mutableFloatStateOf(Float.NaN)
         private set
 
+    /** Gets how far the last finger was drawn along the track, in pixels, back towards the start below 0; it is kept until another lands. */
+    var drawn by mutableFloatStateOf(0f)
+        private set
+
     /** Gets a value indicating whether a finger drags along the track. */
     val dragging: Boolean
         get() = !dragX.isNaN()
@@ -264,6 +270,7 @@ internal class GlassTrackPresses(private val keepsGrip: Boolean = false) {
 
     // From the finger that landed to the middle of its option.
     private var grip = 0.dp
+    private var landedX = 0f
     private var inset = 0.dp
     private var density = Density(1f)
 
@@ -287,6 +294,8 @@ internal class GlassTrackPresses(private val keepsGrip: Boolean = false) {
      * @param uptimeMillis When the finger landed there.
      */
     fun press(x: Float, uptimeMillis: Long) {
+        landedX = x
+        drawn = 0f
         val landed = alongRow(x)
         pressed = rooms.at(landed)
         grip = if (keepsGrip && pressed >= 0) rooms.centreOf(pressed) - landed else 0.dp
@@ -299,6 +308,7 @@ internal class GlassTrackPresses(private val keepsGrip: Boolean = false) {
      * @param x The finger's distance from the track's start edge.
      */
     fun drag(x: Float) {
+        drawn = x - landedX
         dragX = with(density) { (alongRow(x) + grip).toPx() }
     }
 

@@ -2,6 +2,24 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.24] - 2027-01-01
+
+### Changed
+- The light under a finger is there 60 ms after it lands, and spreads as it dies away, up to five times as far, on one spring. It took 96 ms and faded where it stood.
+- A tab bar follows the finger that draws its lens by about a hundredth of the way, and lengthens a little with it. It stood in its place.
+- The page shows sharp through a menu from the moment it starts to close. It blurred more for 40 ms before it cleared.
+- A button that opens a popover or a confirmation keeps its size as the panel sets off. It went on growing for 160 ms after the tap.
+- A submenu that closes with its menu shrinks into the middle of the button at the menu's own pace, its glass gone before the menu's. It ran ahead, towards a point beside the button, and its edge stayed to the end.
+- White letters under a menu that opens or closes keep their light until its glow is well in, and have it back before the glow is gone. They stood some 20 levels of 255 too dark.
+- The rows of a menu that closes leave about 20 ms later, with its tone. They were gone before the glass had begun to clear.
+- The lens of a segmented control rises sooner and keeps its height as it moves. It grew taller as it stopped.
+- The thumb of a switch or a slider turns white again 55 ms later, once its lens has begun to settle. It faded in over the lens.
+
+### Fixed
+- A menu turned back half way goes on from the very shape it had. The lean of its body and the button's own glass jumped.
+- A button that left the screen with its panel open no longer comes back without its press.
+- A switch, a slider or a segment touched and let go within one frame stayed up in its lens for good.
+
 ## [4.1.23] - 2027-01-01
 
 ### Added

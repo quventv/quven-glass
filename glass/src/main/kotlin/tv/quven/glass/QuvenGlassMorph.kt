@@ -50,6 +50,9 @@ public class QuvenGlassMorphState {
      */
     internal val isAnswered: Boolean by derivedStateOf { progress.value > 0f }
 
+    /** Gets a value indicating whether a panel beside the control shows or is about to, which lets go of the control's size. */
+    internal val isUnderWay: Boolean by derivedStateOf { progress.isRunning || isAnswered }
+
     /** Gets the movement of a menu out of its control and back, which moves one body of glass. */
     internal val player: MorphPlayer = MorphPlayer()
 

@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 /** Holds the menu's movement to the reference bounds: a menu hanging from its button and one rising from it. */
 class GlassMorphScoreTest {
@@ -110,11 +111,28 @@ class GlassMorphScoreTest {
     }
 
     @Test
+    fun aSubmenuTakenAlong_isGoneEdgeAndAll_whileTheMenusGlassStillShows() {
+        val whole = QuvenGlassStyle.Standard
+        fun at(millis: Float) = MorphScore.MenuClosing.at(millis)
+
+        assertEquals("with the menu's at first", at(60f).clear(whole), at(60f).clearCarried(whole))
+        assertEquals(0f, at(203f).clearCarried(whole).specular, 0f)
+        assertEquals(0f, at(203f).clearCarried(whole).largeFrost.share, 0f)
+        assertTrue(at(203f).clear(whole).largeFrost.share > 0f)
+    }
+
+    private fun assertAlike(expected: MorphPose, pose: MorphPose) {
+        val apart = pose.since(expected)
+        assertEquals("$pose", 0f, listOf(apart.x, apart.y, apart.width, apart.height, apart.even, apart.fall, apart.tone, apart.zoom, apart.bend).maxOf(::abs), 1e-5f)
+        assertEquals(expected.past.value, pose.past.value, 1e-4f)
+    }
+
+    @Test
     fun aMovementCutShort_leansOnWhereTheBodyWas_untilTheLeanIsSpent() {
         val pose = MorphScore.MenuClosing.at(0f)
         val away = MorphScore.MenuOpening.at(200f).since(pose)
 
-        assertEquals(MorphScore.MenuOpening.at(200f).x, pose.leaning(away, 1f).x, 1e-5f)
+        assertAlike(MorphScore.MenuOpening.at(200f), pose.leaning(away, 1f))
         assertEquals(pose, pose.leaning(away, 0f))
     }
 

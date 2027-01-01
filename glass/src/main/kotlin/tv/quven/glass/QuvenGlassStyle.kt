@@ -524,15 +524,16 @@ public data class QuvenGlassStyle(
 internal fun QuvenGlassStyle.dimmed(dim: Float): QuvenGlassStyle = copy(backdropDim = dim)
 
 /**
- * Returns this material as it clears: its tone, its bend and its shadow leave it, and the page shows sharp through it, before the glow does.
+ * Returns this material as it clears: its own blur and its bend leave it first, for the sharp page of thin glass, then its tone and its shadow, and its
+ * glow last.
  *
+ * @param dull The share of its own blur and of its bend left, from 0 to 1.
  * @param tone The share of its tone left, from 0 to 1.
  * @param glow The share of its glow left, from 0 to 1.
  * @return The material.
  */
-internal fun QuvenGlassStyle.cleared(tone: Float, glow: Float): QuvenGlassStyle {
-    if (tone >= 1f && glow >= 1f) return this
-    val dull = smoothstep(SharpUnder, DullFrom, tone)
+internal fun QuvenGlassStyle.cleared(dull: Float, tone: Float, glow: Float): QuvenGlassStyle {
+    if (dull >= 1f && tone >= 1f && glow >= 1f) return this
     return copy(
         thinFrost = thinFrost.glowing(glow),
         thickFrost = lerpFrost(thinFrost, thickFrost, dull).glowing(glow),
@@ -552,10 +553,6 @@ internal fun QuvenGlassStyle.cleared(tone: Float, glow: Float): QuvenGlassStyle 
  */
 internal fun QuvenGlassStyle.bending(share: Float): QuvenGlassStyle =
     if (share >= 1f) this else copy(lens = lens.copy(reach = lens.reach * share, reachShare = lens.reachShare * share))
-
-/** The shares of its tone between which glass that clears passes from thin glass's blur to its own. */
-private const val SharpUnder = 0.6f
-private const val DullFrom = 0.95f
 
 /** The darkness of the screen behind a context menu's lifted control or an alert. */
 internal const val ScreenDim = 0.48f

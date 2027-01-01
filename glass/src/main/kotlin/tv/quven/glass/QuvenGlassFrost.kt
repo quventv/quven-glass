@@ -58,7 +58,7 @@ public data class QuvenGlassFrost(
     internal fun sharpOn(density: Density): Float = if (sharp == 0.dp) 0f else with(density) { sharp.toPx() }.coerceAtLeast(LeastSharp)
 
     /**
-     * Returns this frost with a [share] of its glow.
+     * Returns this frost with a [share] of its glow, to which the picture gives way by the square of that share.
      *
      * @param share How much of it is left, from 0 to 1.
      * @return The frost.
@@ -69,7 +69,7 @@ public data class QuvenGlassFrost(
         shade = shade * share,
         contrast = contrast * share,
         haze = haze * share,
-        yields = yields * share,
+        yields = yields * share * share,
         together = together * share,
     )
 
