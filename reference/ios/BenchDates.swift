@@ -10,10 +10,10 @@ struct BenchDates: View {
     @State private var date = BenchDay.at(17)
 
     var body: some View {
-        DatePicker("Recorded", selection: $date).datePickerStyle(.compact).frame(width: 372).at(24, 100)
-        DatePicker("Day", selection: $date, displayedComponents: .date).datePickerStyle(.compact).frame(width: 372).at(24, 170)
-        DatePicker("Time", selection: $date, displayedComponents: .hourAndMinute).datePickerStyle(.compact).frame(width: 372).at(24, 240)
-        DatePicker("Disabled", selection: $date).datePickerStyle(.compact).disabled(true).frame(width: 372).at(24, 310)
+        DatePicker(selection: $date) { Text("Recorded").inter(17) }.datePickerStyle(.compact).frame(width: 372).at(24, 100)
+        DatePicker(selection: $date, displayedComponents: .date) { Text("Day").inter(17) }.datePickerStyle(.compact).frame(width: 372).at(24, 170)
+        DatePicker(selection: $date, displayedComponents: .hourAndMinute) { Text("Time").inter(17) }.datePickerStyle(.compact).frame(width: 372).at(24, 240)
+        DatePicker(selection: $date) { Text("Disabled").inter(17) }.datePickerStyle(.compact).disabled(true).frame(width: 372).at(24, 310)
     }
 }
 

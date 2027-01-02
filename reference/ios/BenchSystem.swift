@@ -58,7 +58,7 @@ enum BenchSystem: String {
         case .datesMonth: BenchMonth()
         case .datesMany: BenchManyDates()
         case .vacant: BenchVacant()
-        case .vacantSearch: ContentUnavailableView.search(text: "Dune")
+        case .vacantSearch: BenchVacantSearch()
         case .tip: BenchTip(isPopover: false)
         case .tipPopover: BenchTip(isPopover: true)
         case .boxes: BenchBoxes()

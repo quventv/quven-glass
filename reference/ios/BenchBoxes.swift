@@ -5,14 +5,14 @@ struct BenchBoxes: View {
     @State private var isOn = true
 
     var body: some View {
-        GroupBox("Playback") {
-            Toggle("Skip the titles", isOn: $isOn)
-            Text("The titles of an episode are passed over where they are known.").font(.footnote).foregroundStyle(.secondary)
-        }.frame(width: 372).at(24, 90)
-        GroupBox { GroupBox("Inside") { Text("A box in a box") } } label: { Text("Outside") }.frame(width: 372).at(24, 280)
+        GroupBox {
+            Toggle(isOn: $isOn) { Text("Skip the titles").inter(17) }
+            Text("The titles of an episode are passed over where they are known.").inter(13).foregroundStyle(.secondary)
+        } label: { Text("Playback").inter(17, 600) }.frame(width: 372).at(24, 90)
+        GroupBox { GroupBox { Text("A box in a box").inter(17) } label: { Text("Inside").inter(17, 600) } } label: { Text("Outside").inter(17, 600) }.frame(width: 372).at(24, 280)
         ControlGroup { presses }.frame(width: 240).at(24, 460)
         ControlGroup { presses }.controlGroupStyle(.navigation).at(24, 540)
-        ControlGroup { presses } label: { Text("Order") }.controlGroupStyle(.menu).at(24, 620)
+        ControlGroup { presses } label: { Text("Order").inter(17) }.controlGroupStyle(.menu).at(24, 620)
     }
 
     @ViewBuilder private var presses: some View {
@@ -28,7 +28,7 @@ struct BenchPalette: View {
     @State private var size = 1
 
     var body: some View {
-        Menu("Options") {
+        Menu {
             ControlGroup {
                 Button("Share", systemImage: "square.and.arrow.up") {}
                 Button("Save", systemImage: "bookmark") {}
@@ -42,7 +42,7 @@ struct BenchPalette: View {
                 Text("Large").tag(1)
             }
             Button("Delete", role: .destructive) {}
-        }.buttonStyle(.bordered).at(24, 100)
+        } label: { Text("Options").inter(17) }.buttonStyle(.bordered).at(24, 100)
     }
 }
 
@@ -51,8 +51,8 @@ struct BenchWell: View {
     @State private var colour = Color(argb: 0xFFE8_540E)
 
     var body: some View {
-        ColorPicker("Colour", selection: $colour).frame(width: 372).at(24, 100)
-        ColorPicker("Without opacity", selection: $colour, supportsOpacity: false).frame(width: 372).at(24, 170)
-        ColorPicker("Disabled", selection: $colour).disabled(true).frame(width: 372).at(24, 240)
+        ColorPicker(selection: $colour) { Text("Colour").inter(17) }.frame(width: 372).at(24, 100)
+        ColorPicker(selection: $colour, supportsOpacity: false) { Text("Without opacity").inter(17) }.frame(width: 372).at(24, 170)
+        ColorPicker(selection: $colour) { Text("Disabled").inter(17) }.disabled(true).frame(width: 372).at(24, 240)
     }
 }

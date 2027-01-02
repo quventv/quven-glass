@@ -5,22 +5,33 @@ import TipKit
 struct BenchVacant: View {
     var body: some View {
         ContentUnavailableView {
-            Label { Text("No films") } icon: { BenchIcon("play", 52) }
+            Label { Text("No films").inter(22, 700) } icon: { BenchIcon("play", 52) }
         } description: {
-            Text("The films of this library appear here once they have been read.")
+            Text("The films of this library appear here once they have been read.").inter(15)
         } actions: {
-            Button("Add a folder") {}.buttonStyle(.borderedProminent)
-            Button("Read again") {}
+            Button {} label: { Text("Add a folder").inter(15) }.buttonStyle(.borderedProminent)
+            Button {} label: { Text("Read again").inter(15) }
+        }
+    }
+}
+
+/// The system's page for a search that found nothing, in the words the system gives it.
+struct BenchVacantSearch: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text("No Results for “Dune”").inter(22, 700) } icon: { Image(systemName: "magnifyingglass") }
+        } description: {
+            Text("Check the spelling or try a new search.").inter(15)
         }
     }
 }
 
 /// The advice the bench gives.
 private struct BenchAdvice: Tip {
-    var title: Text { Text("Save a film for later") }
-    var message: Text? { Text("It waits for you in the list, on every device.") }
+    var title: Text { Text("Save a film for later").font(.inter(17, 600)) }
+    var message: Text? { Text("It waits for you in the list, on every device.").font(.inter(15)) }
     var image: Image? { Image(systemName: "bookmark") }
-    var actions: [Action] { [Action(id: "more", title: "Learn more")] }
+    var actions: [Action] { [Action(id: "more") { Text("Learn more").font(.inter(17, 600)) }] }
 }
 
 /// The system's advice, in the page or beside the press it speaks of.
@@ -33,7 +44,7 @@ struct BenchTip: View {
         ZStack(alignment: .topLeading) {
             if isReady {
                 if isPopover {
-                    Button("Save") {}.buttonStyle(.bordered).popoverTip(BenchAdvice()).at(160, 300)
+                    Button {} label: { Text("Save").inter(17) }.buttonStyle(.bordered).popoverTip(BenchAdvice()).at(160, 300)
                 } else {
                     TipView(BenchAdvice()).frame(width: 372).at(24, 100)
                     TipView(BenchAdvice(), arrowEdge: .top).frame(width: 372).at(24, 330)

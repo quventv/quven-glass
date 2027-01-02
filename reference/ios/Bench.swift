@@ -44,14 +44,16 @@ enum BenchFont {
         return CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
     }()
 
-    /// Returns Inter at a size and a weight of its axis.
-    static func inter(_ size: CGFloat, _ weight: Int = 400) -> UIFont {
+    /// Returns Inter at a size and a weight of its axis, with the features named, such as figures of one width.
+    static func inter(_ size: CGFloat, _ weight: Int = 400, features: Any? = nil) -> UIFont {
         _ = registered
-        return UIFont(descriptor: UIFontDescriptor(fontAttributes: [
+        var attributes: [UIFontDescriptor.AttributeName: Any] = [
             .family: "Inter",
             UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: weight],
             UIFontDescriptor.AttributeName(rawValue: kCTFontOpticalSizeAttribute as String): "none",
-        ]), size: size)
+        ]
+        attributes[.featureSettings] = features
+        return UIFont(descriptor: UIFontDescriptor(fontAttributes: attributes), size: size)
     }
 
     /// Returns `font` in Inter where it is the system's face; otherwise, as it is.
@@ -60,7 +62,7 @@ enum BenchFont {
         let traits = font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any]
         let weight = (traits?[.weight] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 0
         let nearest = weights.min { abs($0.0.rawValue - weight) < abs($1.0.rawValue - weight) }?.1 ?? 400
-        return inter(font.pointSize, nearest)
+        return inter(font.pointSize, nearest, features: font.fontDescriptor.object(forKey: .featureSettings))
     }
 
     /// Hands UIKit's own controls Inter wherever they ask for the system's face.
@@ -76,10 +78,12 @@ enum BenchFont {
             let block: @convention(block) (AnyObject, CGFloat) -> UIFont = { replacing(call($0, NSSelectorFromString("boldSystemFontOfSize:"), $1)) }
             return block
         }
-        exchange("systemFontOfSize:weight:") { original in
-            let call = unsafeBitCast(original, to: (@convention(c) (AnyObject, Selector, CGFloat, CGFloat) -> UIFont).self)
-            let block: @convention(block) (AnyObject, CGFloat, CGFloat) -> UIFont = { replacing(call($0, NSSelectorFromString("systemFontOfSize:weight:"), $1, $2)) }
-            return block
+        for name in ["systemFontOfSize:weight:", "monospacedDigitSystemFontOfSize:weight:"] {
+            exchange(name) { original in
+                let call = unsafeBitCast(original, to: (@convention(c) (AnyObject, Selector, CGFloat, CGFloat) -> UIFont).self)
+                let block: @convention(block) (AnyObject, CGFloat, CGFloat) -> UIFont = { replacing(call($0, NSSelectorFromString(name), $1, $2)) }
+                return block
+            }
         }
         exchange("fontWithDescriptor:size:") { original in
             let call = unsafeBitCast(original, to: (@convention(c) (AnyObject, Selector, UIFontDescriptor, CGFloat) -> UIFont).self)
@@ -379,7 +383,12 @@ extension View {
     }
 
     /// Sets Inter at a size and a weight of its axis.
-    func inter(_ size: CGFloat, _ weight: Int = 400) -> some View { font(Font(BenchFont.inter(size, weight))) }
+    func inter(_ size: CGFloat, _ weight: Int = 400) -> some View { font(.inter(size, weight)) }
+}
+
+extension Font {
+    /// Returns Inter at a size and a weight of its axis, for a word inside a control that sets a font of its own.
+    static func inter(_ size: CGFloat, _ weight: Int = 400) -> Font { Font(BenchFont.inter(size, weight)) }
 }
 
 /// A glyph of the bench as a view.

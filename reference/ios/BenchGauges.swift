@@ -4,20 +4,20 @@ import SwiftUI
 struct BenchProgress: View {
     var body: some View {
         ProgressView(value: 0.4).frame(width: 372).at(24, 100)
-        ProgressView(value: 0.4) { Text("Copying films") } currentValueLabel: { Text("40 of 100") }.frame(width: 372).at(24, 140)
-        ProgressView("Waiting").progressViewStyle(.linear).frame(width: 372).at(24, 230)
+        ProgressView(value: 0.4) { Text("Copying films").inter(17) } currentValueLabel: { Text("40 of 100").font(.inter(12).monospacedDigit()) }.frame(width: 372).at(24, 140)
+        ProgressView { Text("Waiting").inter(17) }.progressViewStyle(.linear).frame(width: 372).at(24, 230)
         HStack(alignment: .top, spacing: 24) {
             ring(0)
             ring(0.4)
             ring(1)
-            ProgressView(value: 0.4) { Text("Copying") } currentValueLabel: { Text("40%") }.progressViewStyle(.circular)
+            ProgressView(value: 0.4) { Text("Copying").inter(17) } currentValueLabel: { Text("40%").font(.inter(12).monospacedDigit()) }.progressViewStyle(.circular)
         }.at(24, 320)
         HStack(alignment: .top, spacing: 24) {
             ProgressView().controlSize(.mini)
             ProgressView().controlSize(.small)
             ProgressView().controlSize(.regular)
             ProgressView().controlSize(.large)
-            ProgressView("Loading")
+            ProgressView { Text("Loading").inter(17) }
         }.at(24, 450)
         HStack(spacing: 24) {
             ProgressView().tint(.green)

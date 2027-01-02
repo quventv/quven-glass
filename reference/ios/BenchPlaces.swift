@@ -100,7 +100,7 @@ struct BenchPages: View {
     var body: some View {
         TabView(selection: $page) {
             ForEach(0..<4) { index in
-                ZStack { [Color.indigo, .teal, .orange, .pink][index]; Text("Page \(index + 1)").font(.largeTitle) }.tag(index)
+                ZStack { [Color.indigo, .teal, .orange, .pink][index]; Text("Page \(index + 1)").inter(34) }.tag(index)
             }
         }
         .tabViewStyle(.page)
