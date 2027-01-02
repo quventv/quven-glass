@@ -23,10 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -83,7 +85,8 @@ public class QuvenGlassToolbarItem(
 }
 
 /**
- * A button of a [QuvenGlassToolbarGroup] that opens a menu. The menu grows out of the whole group, whose glyphs fade inside its glass.
+ * A button of a [QuvenGlassToolbarGroup] that opens a menu. The group draws in as the menu grows out of the button, and is drawn out again as
+ * the menu has gone back into it.
  *
  * @param icon The button's glyph.
  * @param contentDescription The button's name.
@@ -135,6 +138,7 @@ public fun QuvenGlassToolbarGroup(
         return
     }
     var opened by remember { mutableIntStateOf(0) }
+    val direction = LocalLayoutDirection.current
     QuvenGlassMenuBox(
         menu = { items.getOrNull(opened)?.menu?.invoke(this) },
         face = { ToolbarGlyphs(items, place, ink) },
@@ -143,6 +147,7 @@ public fun QuvenGlassToolbarGroup(
         capsule(modifier.menuAnchor().graphicsLayer { alpha = if (isMenuShown) 0f else 1f }) { index ->
             items[index].press(open = {
                 opened = index
+                menuState.seat = if (items.size == 1) null else placeInGroup(index, items.size, place).let { if (direction == LayoutDirection.Ltr) it else 1f - it }
                 openMenu()
             })
         }
@@ -199,6 +204,17 @@ private fun ToolbarGlyphs(items: List<QuvenGlassToolbarEntry>, place: QuvenGlass
  * @return The width.
  */
 internal fun groupWidth(count: Int, place: QuvenGlassToolbarPlace = QuvenGlassToolbarPlace.Top): Dp = place.side + endInset(count) * 2 + ToolbarItemStep * (count - 1)
+
+/**
+ * Returns where the middle of a button stands along its group.
+ *
+ * @param index The button's place, from the start.
+ * @param count The number of buttons.
+ * @param place Where the toolbar stands.
+ * @return The place, as a share of the group's width.
+ */
+internal fun placeInGroup(index: Int, count: Int, place: QuvenGlassToolbarPlace = QuvenGlassToolbarPlace.Top): Float =
+    (endInset(count) + place.side / 2 + ToolbarItemStep * index) / groupWidth(count, place)
 
 // The padding of a capsule at either end; a circle has none.
 private fun endInset(count: Int): Dp = if (count == 1) 0.dp else SharedEndInset

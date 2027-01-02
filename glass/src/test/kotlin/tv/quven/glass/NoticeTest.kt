@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What the library leaves in an application's package. */
+/** Checks what the library leaves in an application's package. */
 class NoticeTest {
 
     @Test

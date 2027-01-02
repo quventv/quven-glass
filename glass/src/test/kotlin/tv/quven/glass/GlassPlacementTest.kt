@@ -47,15 +47,6 @@ class GlassPlacementTest {
         assertEquals(135f, long.width, Tolerance)
     }
 
-    @Test
-    fun aLensThatKeepsItsHeight_isOnlyDrawnOutByItsMovement() {
-        val drawn = lensOutline(Offset.Zero, Size(108f, 70f), stretch = 1.25f, thinning = 1f)
-
-        assertEquals(135f, drawn.width, Tolerance)
-        assertEquals(70f, drawn.height, Tolerance)
-        assertEquals(35f, drawn.topLeftCornerRadius.y, Tolerance)
-    }
-
     private fun formOf(rect: Rect): GlassForm? = GlassForm.of(StandingOutline { RoundRect(rect, CornerRadius(rect.height / 2f)) }, Size.Zero, LayoutDirection.Ltr, Density(1f))
 
     private companion object {

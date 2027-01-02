@@ -21,8 +21,11 @@ import kotlinx.coroutines.flow.first
  */
 internal class LensGive(val dampingRatio: Float, val stiffness: Float, val yields: Float) {
     companion object {
-        /** Gets the give of the lens of a switch, a slider or segments. */
+        /** Gets the give of the lens of a switch or a slider. */
         val Control: LensGive = LensGive(dampingRatio = 0.45f, stiffness = 117f, yields = 0.0041f)
+
+        /** Gets the give of the longer lens of segments, which takes longer to come to rest. */
+        val Segments: LensGive = LensGive(dampingRatio = 0.32f, stiffness = 55f, yields = 0.0028f)
 
         /** Gets the give of the lens of a tab bar, and of its platter. */
         val TabBar: LensGive = LensGive(dampingRatio = 0.67f, stiffness = 39.5f, yields = 0.004f)

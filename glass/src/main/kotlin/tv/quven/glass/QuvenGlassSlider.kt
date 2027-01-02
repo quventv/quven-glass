@@ -206,16 +206,17 @@ private fun Modifier.sliderDrag(handle: SliderHandle, motion: SliderThumbMotion,
                 val travel = size.width - GlassLensThumb.Slider.thumb.width.toPx()
                 if (abs(down.position.x - sliderThumbCentre(size.width.toFloat(), scale.shareOf(handle.value()), rtl)) > ThumbReach.toPx() / 2f) return@awaitEachGesture
                 glide?.cancel()
-                val carry: (Float) -> Unit = { by -> handle.change(scale.valueAt(motion.dragBy((if (rtl) -by else by) * FingerShare / travel))) }
+                val sharePerPixel = (if (rtl) -FingerShare else FingerShare) / travel
+                val carry: (Float, Float) -> Unit = { by, lead -> handle.change(scale.valueAt(motion.dragBy(by * sharePerPixel, lead * sharePerPixel))) }
                 motion.hold(scale.shareOf(handle.value()), down.uptimeMillis)
-                val speed = try {
+                val throws = try {
                     followDrag(down, ThumbHold.toPx(), carry)
                 } finally {
                     motion.release(currentEvent.changes.firstOrNull()?.uptimeMillis)
                 } ?: return@awaitEachGesture
                 glide = launch {
                     try {
-                        if (glides) glide(speed, carry)
+                        if (glides) glide(throws, carry)
                     } finally {
                         handle.finish()
                     }
@@ -225,37 +226,53 @@ private fun Modifier.sliderDrag(handle: SliderHandle, motion: SliderThumbMotion,
     }
 
 /**
- * Carries the thumb along with the finger that went [down], once it has gone [hold], until it lifts.
+ * Represents how a finger lets a thumb go.
+ *
+ * @property speed The speed of the finger's last move, in pixels a second, however long it rested after; 0 where it was taken away.
+ * @property lead How far ahead of the finger the thumb stood, in pixels.
+ */
+private class ThumbThrow(val speed: Float, val lead: Float)
+
+/**
+ * Carries the thumb along with the finger that went [down], once it has gone [hold], until it lifts. The thumb stands where the finger is
+ * about to be, [ThumbLeadMillis] on.
  *
  * @param down The change the finger went down with.
  * @param hold The way the finger goes before the thumb sets off, in pixels; what lies short of the touch slop is no drag.
- * @param carry Moves the thumb by a distance of the finger's, in pixels.
- * @return The finger's speed as it lifted, in pixels a second, 0 where it was taken away, or `null` where it never dragged.
+ * @param carry Moves the thumb by a distance of the finger's, ahead of it by another, both in pixels.
+ * @return How the finger lets the thumb go, or `null` where it never dragged.
  */
-private suspend fun AwaitPointerEventScope.followDrag(down: PointerInputChange, hold: Float, carry: (Float) -> Unit): Float? {
+private suspend fun AwaitPointerEventScope.followDrag(down: PointerInputChange, hold: Float, carry: (by: Float, lead: Float) -> Unit): ThumbThrow? {
     val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return null
     val tracker = VelocityTracker().apply {
         addPointerInputChange(down)
         addPointerInputChange(start)
     }
+    val path = FingerPath().apply {
+        add(down.uptimeMillis, down.position.x)
+        add(start.uptimeMillis, start.position.x)
+    }
     fun hasGone(change: PointerInputChange) = abs(change.position.x - down.position.x) >= hold
     var follows = hasGone(start)
+    var lead = 0f
     val lifted = horizontalDrag(start.id) { change ->
         tracker.addPointerInputChange(change)
-        if (follows) carry(change.positionChange().x) else follows = hasGone(change)
+        path.add(change.uptimeMillis, change.position.x)
+        lead = path.onward(ThumbLeadMillis)
+        carry(if (follows) change.positionChange().x else 0f, lead)
+        follows = follows || hasGone(change)
         change.consume()
     }
-    if (!lifted) return 0f
-    // A finger that rested before it lifted throws nothing.
-    currentEvent.changes.firstOrNull { it.id == start.id }?.let(tracker::addPointerInputChange)
-    return tracker.calculateVelocity().x
+    if (lifted) return ThumbThrow(tracker.calculateVelocity().x, lead)
+    carry(0f, 0f)
+    return ThumbThrow(0f, 0f)
 }
 
-// Lets a thumb thrown run on until it has spent its speed.
-private suspend fun glide(speed: Float, carry: (Float) -> Unit) {
+// Lets a thrown thumb run on until its speed is spent.
+private suspend fun glide(throws: ThumbThrow, carry: (by: Float, lead: Float) -> Unit) {
     var gone = 0f
-    AnimationState(initialValue = 0f, initialVelocity = speed).animateDecay(exponentialDecay(GlideFriction)) {
-        carry(value - gone)
+    AnimationState(initialValue = 0f, initialVelocity = throws.speed - throws.lead / GlideReach).animateDecay(exponentialDecay(GlideFriction)) {
+        carry(value - gone, throws.lead)
         gone = value
     }
 }
@@ -360,11 +377,12 @@ internal class SliderThumbMotion {
      * Moves the held thumb by [share] of the track, no further than either end.
      *
      * @param share The distance, as a share of the track; positive towards the end.
+     * @param lead How far ahead of that the thumb stands for now, as a share of the track.
      * @return Where the thumb stands now, as a share of the track.
      */
-    fun dragBy(share: Float): Float {
+    fun dragBy(share: Float, lead: Float): Float {
         dragged = (dragged + share).coerceIn(0f, 1f)
-        return dragged
+        return (dragged + lead).coerceIn(0f, 1f)
     }
 
     /**
@@ -390,8 +408,14 @@ private val SliderTrackHeight: Dp = 6.dp
 /** The distance the thumb goes for each point of the finger's. */
 private const val FingerShare = 0.926f
 
-/** The friction a thrown thumb runs out under, as a multiple of the platform's own. */
-private const val GlideFriction = 2.38f
+/** The time a held thumb stands ahead of its finger, in milliseconds. */
+private const val ThumbLeadMillis = 35f
+
+/** The way a thrown thumb goes past its finger, in seconds of the finger's speed. */
+private const val GlideReach = 0.1f
+
+/** The friction a thrown thumb runs out under, as a multiple of the platform's own, which spends a speed of 4.2 a second. */
+private const val GlideFriction = 1f / (4.2f * GlideReach)
 
 /** The way a finger goes before the thumb it holds sets off. */
 private val ThumbHold: Dp = 20.dp

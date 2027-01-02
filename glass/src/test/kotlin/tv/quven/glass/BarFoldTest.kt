@@ -53,6 +53,18 @@ class BarFoldTest {
     }
 
     @Test
+    fun folding_theTabsCloseALittlePastTheirCircle() {
+        turn(to = true)
+
+        val most = (1..40).maxOf {
+            compose.mainClock.advanceTimeByFrame()
+            fold.tabs
+        }
+
+        assertEquals(1.02f, most, 0.01f)
+    }
+
+    @Test
     fun opening_theAccessoryRisesBeforeItWidens() {
         turn(to = true)
         compose.mainClock.advanceTimeBy(Settled)
@@ -62,6 +74,22 @@ class BarFoldTest {
 
         val accessory = fold.accessory
         assertTrue("drawn in ${accessory.along}, fallen ${accessory.down}", accessory.down < accessory.along)
+    }
+
+    @Test
+    fun opening_thePlatterComesOutOfTheCircleLast_andTheLightOfThePressLeavesInIt() {
+        assertEquals(null, fold.platter.light)
+        turn(to = true)
+        compose.mainClock.advanceTimeBy(Settled)
+
+        turn(to = false)
+        compose.mainClock.advanceTimeBy(Underway)
+
+        assertTrue("open ${1f - fold.tabs}, grown ${fold.platter.grown}", fold.platter.grown < 1f - fold.tabs)
+        assertEquals(0.2f, fold.platter.light!!, 0.08f)
+        compose.mainClock.advanceTimeBy(Settled)
+        assertEquals(1f, fold.platter.grown, 0f)
+        assertEquals(null, fold.platter.light)
     }
 
     @Test

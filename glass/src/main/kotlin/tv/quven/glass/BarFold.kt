@@ -1,10 +1,12 @@
 package tv.quven.glass
 
+import android.view.animation.AnimationUtils
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
+import kotlin.math.exp
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -22,6 +24,8 @@ internal class BarFold(folded: Boolean) {
     private val drawing = TimedValue(shareOf(folded))
     private val falling = TimedValue(shareOf(folded))
     private val drawnIn = TimedValue(0f)
+    private val growing = TimedValue(1f - shareOf(folded))
+    private val lit = TimedValue(0f)
 
     /** Gets how far the tabs have closed into their circle, from 0 to 1. */
     val tabs: Float
@@ -30,6 +34,10 @@ internal class BarFold(folded: Boolean) {
     /** Gets where the accessory stands between the two places it has. */
     val accessory: AccessoryPlace
         get() = AccessoryPlace(along = drawing.value, down = falling.value, isOver = closing.targetValue == 0f)
+
+    /** Gets how the held tab's platter comes out of the folded circle. */
+    val platter: PlatterGrowth
+        get() = PlatterGrowth(growing.value, lit.value.takeIf { it > 0f })
 
     /** Gets how large the bar stands, as a share of its size at rest. */
     val scale: Float
@@ -53,14 +61,28 @@ internal class BarFold(folded: Boolean) {
     suspend fun turn(folded: Boolean, reduceMotion: Boolean): Unit = coroutineScope {
         val springs = if (reduceMotion) Eased else if (folded) Folding else Opening
         val share = shareOf(folded)
-        launch { closing.animateTo(share, springs.tabs) }
-        launch { drawing.animateTo(share, springs.along) }
-        launch { falling.animateTo(share, springs.down) }
+        // The frame that asks for it is the first of the movement.
+        val asked = AnimationUtils.currentAnimationTimeMillis()
+        if (folded) lit.snapTo(0f) else putPlatterIn(closing.value.coerceIn(0f, 1f))
+        if (!folded) {
+            launch { growing.animateTo(1f, springs.platter, asked) }
+            launch { lit.animateTo(0f, LightLeaving, asked) }
+        }
+        launch { closing.animateTo(share, springs.tabs, asked) }
+        launch { drawing.animateTo(share, springs.along, asked) }
+        launch { falling.animateTo(share, springs.down, asked) }
     }
 
     /** Opens the bar at once, ending any motion under way. */
     suspend fun open() {
-        for (value in listOf(closing, drawing, falling)) value.snapTo(0f)
+        for (value in listOf(closing, drawing, falling, lit)) value.snapTo(0f)
+        growing.snapTo(1f)
+    }
+
+    // A bar that turns back halfway has its platter halfway out.
+    private suspend fun putPlatterIn(share: Float) {
+        growing.snapTo(minOf(growing.value, 1f - share))
+        lit.snapTo(share)
     }
 
     /**
@@ -69,16 +91,33 @@ internal class BarFold(folded: Boolean) {
      * @property tabs The one its tabs close or open on.
      * @property along The one its accessory draws in or widens on.
      * @property down The one its accessory falls or rises on.
+     * @property platter The one the held tab's platter comes out of the circle on.
      */
-    private class Springs(val tabs: AnimationSpec<Float>, val along: AnimationSpec<Float>, val down: AnimationSpec<Float>)
+    private class Springs(
+        val tabs: AnimationSpec<Float>,
+        val along: AnimationSpec<Float>,
+        val down: AnimationSpec<Float>,
+        val platter: AnimationSpec<Float> = tabs,
+    )
 
     private companion object {
         // How much smaller a bar drawn all the way in stands.
         const val LeanShrink = 0.04f
-        val LettingGo = critical(78f)
-        val Folding = Springs(tabs = critical(812f), along = critical(400f), down = critical(400f).after(60))
-        val Opening = Springs(tabs = critical(1050f), along = critical(450f).after(30), down = critical(680f))
+        val LettingGo = spring<Float>(dampingRatio = 0.6f, stiffness = 70f)
+        val Folding = Springs(tabs = spring(dampingRatio = 0.77f, stiffness = 374f), along = critical(540f).after(14), down = critical(400f).after(64))
+        val Opening = Springs(
+            tabs = critical(1050f).after(OpeningDelayMillis),
+            along = critical(450f).after(OpeningDelayMillis + 30),
+            down = critical(680f).after(OpeningDelayMillis),
+            platter = critical(159f).after(OpeningDelayMillis),
+        )
         val Eased = tween<Float>(ReducedMotionFadeMillis).let { Springs(it, it, it) }
+
+        // The press's light falls by the same share in every moment.
+        val LightLeaving = tween<Float>(LightMillis, easing = { 1f - exp(-it * LightMillis / LightThirdLeftMillis) })
+        const val OpeningDelayMillis = 16
+        const val LightMillis = 300
+        const val LightThirdLeftMillis = 60f
 
         fun shareOf(folded: Boolean): Float = if (folded) 1f else 0f
 

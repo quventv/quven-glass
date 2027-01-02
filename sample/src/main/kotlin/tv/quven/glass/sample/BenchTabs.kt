@@ -1,6 +1,5 @@
 package tv.quven.glass.sample
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tv.quven.glass.QuvenGlassBadgedBox
 import tv.quven.glass.QuvenGlassSegmentedTrack
-import tv.quven.glass.QuvenGlassStyle
 import tv.quven.glass.QuvenGlassTrackFeel
 import tv.quven.glass.quvenEvenInk
 import tv.quven.glass.quvenGlassInk
@@ -161,7 +158,7 @@ internal fun RowScope.BenchTabFaces(held: Int) {
     Row(Modifier.weight(1f).fillMaxHeight().padding(BenchTabs.Inset), Arrangement.spacedBy(BenchTabs.Gap)) {
         BenchTabs.Entries.forEachIndexed { index, tab ->
             val chosen = index == held
-            Box(Modifier.weight(1f).fillMaxHeight().then(if (chosen) Modifier.background(QuvenGlassStyle.Standard.platter, CircleShape) else Modifier)) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
                 BenchTabFace(tab, chosen, glyph = Modifier.alpha(if (chosen) 0f else 1f))
             }
         }

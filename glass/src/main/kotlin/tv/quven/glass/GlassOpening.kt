@@ -338,8 +338,7 @@ private fun OpenSubmenu(
 
 // Shrinks a submenu into the control, with its closing menu.
 private fun GraphicsLayerScope.carriedBy(menu: QuvenGlassMorphState, control: Rect) {
-    val open = menu.openBounds ?: return
     transformOrigin = TransformOrigin(control.center.x / size.width, control.center.y / size.height)
-    scaleX = menu.player.pose.bodyBetween(control, open, swellPx = 0f).width / open.width
+    scaleX = menu.player.pose.width
     scaleY = scaleX
 }

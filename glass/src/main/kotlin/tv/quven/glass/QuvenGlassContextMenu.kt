@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -47,10 +48,10 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 
 /**
- * Lifts [content], a card, out of the screen on a long press and opens its glass menu beside it, as a system context
- * menu does: the card grows while it is held, the screen dims behind it as it lifts, and the menu grows out of the
- * card's glass, below it where it fits and above it otherwise, or beside it on a phone on its side. A press runs [onClick]; the menu closes on a choice, a press elsewhere or
- * Back, and the card settles back into its place.
+ * Lifts [content], a card, out of the screen on a long press and opens its glass menu beside it, as a system context menu does: the card
+ * grows and casts a soft shadow while it is held, the screen dims behind it as it lifts, and the menu grows out of the card's glass, below
+ * it where it fits and above it otherwise, or beside it on a phone on its side. A press runs [onClick]; the menu closes on a choice, a
+ * press elsewhere or Back, and the card settles back into its place.
  *
  * @param menu The menu's entries: [QuvenGlassMenuTitle], [QuvenGlassMenuItem], [QuvenGlassMenuChoice] and
  * [QuvenGlassMenuDivider].
@@ -100,6 +101,10 @@ public fun QuvenGlassContextMenuBox(
                     scaleX = held.growth
                     scaleY = held.growth
                 }
+                .dropShadow(HeldCardShape) {
+                    radius = HeldCardShadow.radius.toPx()
+                    alpha = HeldCardShadow.alpha * held.shadow
+                }
                 .drawWithContent {
                     card.record { this@drawWithContent.drawContent() }
                     drawLayer(card)
@@ -146,6 +151,10 @@ private class HeldCard {
     /** Gets how large the card stands, as a share of its own size. */
     val growth: Float
         get() = grown.value
+
+    /** Gets how much of its shadow the card casts, which comes in the middle of its growth. */
+    val shadow: Float
+        get() = smoothstep(ShadowComes, ShadowStands, (grown.value - 1f) / (HeldGrowth - 1f))
 
     /** Opens the menu, its preview lifting from the size the card was held at. */
     fun open() {
@@ -198,7 +207,8 @@ internal class ContextMenuOpening(morph: QuvenGlassMorphState, preview: GlassMen
         // The menu's glass stands over the page, its veil and the card.
         val together = remember { QuvenGlassBackdrop() }
         val ground = look.backdrop?.let { together }
-        LiftedPreview(preview, control, shift, look.metrics.previewLift, card.fit, Modifier.quvenGlassSource(together, beneath = listOfNotNull(look.backdrop))) { morph.progress.value }
+        val veil = if (expanded) LiftedVeil.Rising else LiftedVeil.Returning
+        LiftedPreview(preview, control, shift, look.metrics.previewLift, card.fit, Modifier.quvenGlassSource(together, beneath = listOfNotNull(look.backdrop)), veil) { morph.progress.value }
         // The menu scrolls where the card leaves it too little room.
         OpenedMenu(this, stage, stage.panelHeight(taken = card.layout.takenBy(card.bounds.height, density)), ground) { entries ->
             ArrivingPanel(
@@ -231,7 +241,7 @@ internal class LiftedCardOrigin(centre: Offset, density: Density) : GlassOrigin 
     private companion object {
         val DropDiameter = 60.dp
 
-        val LiftMotion = ArrivalMotion(spring(dampingRatio = 0.88f, stiffness = 732f), closing = spring(dampingRatio = 1f, stiffness = 1174f))
+        val LiftMotion = ArrivalMotion(spring(dampingRatio = 0.88f, stiffness = 732f), closing = spring<Float>(dampingRatio = 1f, stiffness = 525f).after(16))
     }
 }
 
@@ -335,11 +345,15 @@ private class ContextMenuViewConfiguration(private val system: ViewConfiguration
 /** The shape a preview of a card's own lifts in, whatever the preview's own corners. */
 private val PreviewShape = RoundedCornerShape(22.dp)
 
-/** The time a card is held before its context menu opens. */
-private const val ContextMenuHoldMillis = 800L
+/** The time a card is held before its context menu opens, which shows two frames later. */
+private const val ContextMenuHoldMillis = 765L
 
 /** The scale a held card reaches as its context menu opens. */
 private const val HeldGrowth = 1.08f
+
+/** The shares of a held card's growth between which its shadow comes. */
+private const val ShadowComes = 0.22f
+private const val ShadowStands = 0.75f
 
 /** The time a card is held before it starts to grow. */
 private const val GrowthDelayMillis = 170

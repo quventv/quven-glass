@@ -190,7 +190,7 @@ private fun SampleSearchBar(
         backdrop = backdrop,
         reduceMotion = tuning.reduceMotion,
         tabs = { SampleTabs(if (search.isPage) -1 else held, hold, tuning, count, bar.entrySize) },
-        tabsFace = { SampleTabsFace(count, held, selected = search.leavesTabsChosen, tuning) },
+        tabsFace = { SampleTabsFace(count, held, selected = search.leavesTabsChosen) },
         heldGlyph = { SampleHeldGlyph(held, selected = search.leavesTabsChosen) },
         searchGlyph = { SampleSearchGlyph(selected = search.isLit || search.isPage) },
         field = { SampleSearchField(focused = search.isField) },
@@ -261,8 +261,8 @@ private val SearchFieldInset = 8.dp
 private val SearchPageContentTop = 175.6.dp
 private val SearchFieldColour = Color(0xFF242325)
 
-/** How long Search stands chosen before the bar opens into the field, as the reference's tab bar waits. */
+/** The time Search stands chosen before the bar opens into the field, as the reference's tab bar waits. */
 private const val SearchOpenDelayMillis = 215L
 
-/** How long Search stays lit as chosen once the field opens, before its glyph fades back to the field's colour. */
+/** The time Search stays lit as chosen once the field opens, before its glyph fades back to the field's colour. */
 private const val SearchLitMillis = 50L

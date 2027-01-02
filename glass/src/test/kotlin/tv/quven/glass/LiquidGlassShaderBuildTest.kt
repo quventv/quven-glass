@@ -19,6 +19,11 @@ class LiquidGlassShaderBuildTest {
         LiquidGlassForm.entries.forEach { form -> RuntimeShader(inTestRuntime(form.source)) }
     }
 
+    @Test
+    fun theLensOfWhatLiesInGlass_builds() {
+        RuntimeShader(inTestRuntime(ContentLensSource))
+    }
+
     // The test runtime's SkSL predates `shader.eval`, which it still spells `sample(shader, ...)`.
     private fun inTestRuntime(source: String): String = Regex("""(\w+)\.eval\(""").replace(source) { "sample(${it.groupValues[1]}, " }
 }

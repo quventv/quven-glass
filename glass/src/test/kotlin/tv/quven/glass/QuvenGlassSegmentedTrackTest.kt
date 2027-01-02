@@ -11,7 +11,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -36,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -239,6 +244,24 @@ class QuvenGlassSegmentedTrackTest {
         compose.onNodeWithTag(option(2)).performTouchInput { down(center) }
         compose.waitForIdle()
         assertEquals("the lens shows it, over the row", emptyList<Int>(), dressed())
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun magnifiedOptions_growEachAboutItsOwnMiddle() {
+        // A line two pixels wide down the middle of each option.
+        val line = Modifier.drawBehind { drawRect(Color.White, Offset(center.x - 1f, 0f), Size(2f, size.height)) }
+        val rooms = OptionRooms(List(3) { OptionWidth.dp }, OptionHeight.dp, Gap.dp)
+        compose.setGlassContent {
+            val growth = TrackGrowth(DpSize(rooms.span, rooms.height)) { 1f }
+            OptionRow(List(3) { it }, rooms, Modifier.testTag(TrackTag), growth, held = { false }, { _, _ -> Box(Modifier.fillMaxSize().then(line)) }, magnification = { 1.5f })
+        }
+
+        listOf(0, 1, 2).forEach { index ->
+            val middle = (index * Step + OptionWidth / 2f).toInt()
+            val lit = (middle - 8..middle + 8).filter { compose.colourAt(TrackTag, it, (OptionHeight / 2f).toInt()).luminance() > 0.2f }
+            assertEquals("option $index", middle - 2..middle + 1, lit.first()..lit.last())
+        }
     }
 
     private fun render(

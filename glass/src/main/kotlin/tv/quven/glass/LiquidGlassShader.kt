@@ -21,8 +21,17 @@ import kotlin.math.sin
  * @property lens How far the pill acts as a lens, from 0 to 1.
  * @property lift How far the pill is pressed, from 0 to 1; a pressed pill joins its surface's outline and may swell
  * past it.
+ * @property light The share left of the light a finger gathered on the surface, which the pill keeps inside it, or `null` where that light lies
+ * all over the surface.
  */
-internal data class GlassPill(val rect: Rect, val radius: Float, val alpha: Float, val lens: Float, val lift: Float) {
+internal data class GlassPill(
+    val rect: Rect,
+    val radius: Float,
+    val alpha: Float,
+    val lens: Float,
+    val lift: Float,
+    val light: Float? = null,
+) {
 
     /**
      * Returns this pill moved by [offset].
@@ -169,6 +178,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
     private val shines = FloatArray(LiquidGlassUniform.ShapeShine.floats)
     private val pillRects = FloatArray(LiquidGlassUniform.PillRect.floats)
     private val pillLooks = FloatArray(LiquidGlassUniform.PillLook.floats)
+    private val pillLights = FloatArray(LiquidGlassUniform.PillLight.floats)
 
     /**
      * Returns the effect that turns the backdrop recorded under [surfaces] into Liquid Glass.
@@ -194,6 +204,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
     ): RenderEffect {
         val count = minOf(surfaces.size, MaxGlassSurfaces)
         pillLooks.fill(0f)
+        pillLights.fill(LightAnywhere)
         val largest = surfaces.maxOf(GlassSurface::restSide)
         for (index in 0 until count) bind(index * 4, index, surfaces[index], largest, style, density)
         bindSurfaces(count, blend)
@@ -215,6 +226,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         setFloatUniform(LiquidGlassUniform.ShapeShine.uniform, shines)
         setFloatUniform(LiquidGlassUniform.PillRect.uniform, pillRects)
         setFloatUniform(LiquidGlassUniform.PillLook.uniform, pillLooks)
+        setFloatUniform(LiquidGlassUniform.PillLight.uniform, pillLights)
         setIntUniform(LiquidGlassUniform.ShapeCount.uniform, count)
         setFloatUniform(LiquidGlassUniform.Blend.uniform, blend)
     }
@@ -289,6 +301,7 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         val pill = surface.pill ?: return
         pillRects.put(at, pill.rect.left, pill.rect.top, pill.rect.right, pill.rect.bottom)
         pillLooks.put(at, pill.alpha, pill.lens, pill.radius, pill.lift)
+        pillLights[index] = pill.light ?: LightAnywhere
     }
 
     private fun FloatArray.put(at: Int, x: Float, y: Float, z: Float, w: Float) {
@@ -302,6 +315,9 @@ internal class LiquidGlassShader private constructor(form: LiquidGlassForm) {
         shader.setFloatUniform(uniform.uniform, color.red, color.green, color.blue, color.alpha)
 
     companion object {
+        // What the shader reads for a light no pill keeps.
+        private const val LightAnywhere = -1f
+
 
         private val programs = LiquidGlassForm.entries.associateWith { form -> lazy(LazyThreadSafetyMode.SYNCHRONIZED) { LiquidGlassShader(form) } }
 

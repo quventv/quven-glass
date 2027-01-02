@@ -350,8 +350,8 @@ internal class LiquidGlassNode(private var given: LiquidGlassElement) : GlassPai
         val own = coordinates?.takeIf { it.isAttached && !painter.isInsideSource } ?: return null
         val density = requireDensity()
         val source = backdrop.layer ?: return null
-        val origin = backdrop.origin.takeUnless { it.isUnspecified } ?: return null
-        val surface = Rect(own.positionInRoot() - origin, own.size.toSize())
+        val place = backdrop.toSource(own.positionInRoot()).takeUnless { it.isUnspecified } ?: return null
+        val surface = Rect(place, own.size.toSize())
         val area = surface.inflate(with(density) { AdaptationReach.toPx() }).intersect(Rect(Offset.Zero, source.size.toSize()))
         val probe = probe ?: GlassBrightnessProbe().also { probe = it }
         return probe.sample(source, area, density)

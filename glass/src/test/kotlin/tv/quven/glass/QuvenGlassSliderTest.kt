@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -84,7 +85,7 @@ class QuvenGlassSliderTest {
         var finished = 0
         render { slider(value = value, onValueChange = { value = it }, onFinished = { finished++ }) }
 
-        drag(from = thumbCentre(0.2f), by = Travel / 4f, rests = false)
+        drag(from = thumbCentre(0.2f), by = Travel / 4f, end = DragEnd.Throws)
 
         compose.runOnIdle {
             assertTrue("$value", value > 0.2f + shareOf(Travel / 4f) + 0.05f)
@@ -93,11 +94,49 @@ class QuvenGlassSliderTest {
     }
 
     @Test
+    fun aFingerThatStopsDead_throwsTheThumbAllTheSame() {
+        var value by mutableFloatStateOf(0.2f)
+        render { slider(value = value, onValueChange = { value = it }) }
+
+        drag(from = thumbCentre(0.2f), by = Travel / 4f, end = DragEnd.StopsDead)
+
+        compose.runOnIdle { assertTrue("$value", value > 0.2f + shareOf(Travel / 4f) + 0.05f) }
+    }
+
+    @Test
+    fun aThumb_standsAheadOfAMovingFinger_andAtTheEndStaysThereAsTheFingerRests() {
+        var value by mutableFloatStateOf(0.5f)
+        render { slider(value = value, onValueChange = { value = it }) }
+
+        drag(from = thumbCentre(0.5f), by = Travel / 4f, end = DragEnd.StaysDown)
+        compose.runOnIdle { assertTrue("$value", value > 0.5f + shareOf(Travel / 4f) + 0.05f) }
+
+        compose.onNodeWithTag(SliderTag).performTouchInput {
+            repeat(8) { moveBy(Offset(FingerStep, 0f)) }
+            tremble()
+        }
+        compose.runOnIdle { assertEquals(1f, value, 0f) }
+    }
+
+    @Test
+    fun aThumb_isUnderAFingerThatSlowsToAStop() {
+        var value by mutableFloatStateOf(0.5f)
+        render { slider(value = value, onValueChange = { value = it }) }
+
+        compose.onNodeWithTag(SliderTag).performTouchInput {
+            down(Offset(thumbCentre(0.5f), height / 2f))
+            listOf(25f, 18f, 12f, 7f, 3f, 1f).forEach { moveBy(Offset(it, 0f)) }
+        }
+
+        compose.runOnIdle { assertEquals(0.5f + 41f * 0.926f / Travel, value, 0.006f) }
+    }
+
+    @Test
     fun aThumbCaughtOnItsRun_staysUnderTheFinger() {
         var value by mutableFloatStateOf(0.2f)
         render { slider(value = value, onValueChange = { value = it }) }
         compose.mainClock.autoAdvance = false
-        drag(from = thumbCentre(0.2f), by = Travel / 4f, rests = false)
+        drag(from = thumbCentre(0.2f), by = Travel / 4f, end = DragEnd.Throws)
         compose.mainClock.advanceTimeBy(HeldMillis / 4)
 
         compose.onNodeWithTag(SliderTag).performTouchInput { down(Offset(thumbCentre(value), height / 2f)) }
@@ -226,17 +265,29 @@ class QuvenGlassSliderTest {
         liquid = true,
     )
 
-    // A finger that rests before it lifts throws nothing.
-    private fun drag(from: Float, by: Float, rests: Boolean = true) {
+    private fun drag(from: Float, by: Float, end: DragEnd = DragEnd.Rests) {
         compose.onNodeWithTag(SliderTag).performTouchInput {
             down(Offset(from, height / 2f))
             val steps = (abs(by) / FingerStep).roundToInt()
             for (step in 1..steps) moveTo(Offset(from + by * step / steps, height / 2f))
-            if (rests) advanceEventTime(RestMillis)
-            up()
+            when (end) {
+                DragEnd.Rests -> tremble()
+                DragEnd.StopsDead -> advanceEventTime(RestMillis)
+                DragEnd.Throws, DragEnd.StaysDown -> Unit
+            }
+            if (end != DragEnd.StaysDown) up()
         }
         if (compose.mainClock.autoAdvance) compose.waitForIdle()
     }
+
+    // A finger that rests is never quite still.
+    private fun TouchInjectionScope.tremble() {
+        advanceEventTime(RestMillis)
+        moveBy(Offset(0.01f, 0f))
+    }
+
+    /** The ways the finger of a drag ends it. */
+    private enum class DragEnd { Rests, StopsDead, Throws, StaysDown }
 
     // The finger's first step takes it past the thumb's hold.
     private fun shareOf(finger: Float): Float {

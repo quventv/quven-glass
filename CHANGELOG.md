@@ -2,6 +2,27 @@
 
 Versions follow Semantic Versioning.
 
+## [4.1.25] - 2027-01-02
+
+The movements of the controls were read again, frame by frame, beside an iPhone with iOS 27.
+
+### Changed
+- Menus: the button and its menu are one drop of glass as the menu opens and closes. The button stays in the menu's corner as a soft square of light until the menu is most of the way out, and comes back from 9 dp past its place.
+- Menus: the glass takes its blur, its tone and its bend together as it grows. The page stood sharp under it until it was nearly open. Words and icons bend at its edge as the page does, and show sooner.
+- Menus: the light about the finger dies away over a closing menu instead of going out. A submenu that closes with its menu shrinks ahead of it.
+- Toolbar groups: a menu leaves the button that was pressed and goes back into it, while the group draws in and out around it. It left the group as a whole.
+- Context menus: a card held for its menu casts a soft shadow as it grows, lets the page through for a moment as the menu opens and again on its way back, and takes half as long again to close. It was darkened under the menu.
+- Tab bars: a bar that folds keeps the platter under its chosen tab until the faces have gone, and one that opens lets the platter grow out of the pressed circle. `tabsFace` therefore draws no platter of its own: remove any background you gave the chosen tab there.
+- Tab bars: a finger drawn along the bar lights more of it, less brightly under the finger. The tab under the moving lens is enlarged about its own middle; it was pushed aside by up to 4 dp.
+- Segmented controls: the lens grows thinner as it moves and takes time to come back to its shape. It grows two thirds as far when it crosses to an option by itself.
+- Switches: the lens passes its full size once by a tenth and gathers the track as it settles. The thumb slides over fast at first and slowly at the end.
+- Sliders: the thumb stands 35 ms ahead of a finger that moves, comes to rest under one that stops, and runs on when it lifts. It trailed the finger by some 20 dp.
+
+### Fixed
+- The lens drawn along a tab bar shows the page where it lies. The page stood up to 2 dp aside while the bar stretched after the finger.
+- The faces of a tab bar that folds keep the colour of their words as they fade.
+- The thumb of a switch and the pill of a segmented control cast no shadow. They had that of a slider's thumb.
+
 ## [4.1.24] - 2027-01-01
 
 ### Changed

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.center
@@ -108,8 +110,11 @@ public fun <T> QuvenGlassSegmentedTrack(
     val liquid = backdrop != null && QuvenGlass.isLiquidSupported
     val intoLens = remember(feel) { PillLifting.IntoLens(feel.lens) }
     val lifting = feel.lifting(intoLens, liquid, reduceMotion, options.size)
-    val pillSource = rememberGlassPillSource(motion, rooms.height, inset, shape, track, lifting)
+    val heldPill = rememberGlassPillSource(motion, rooms.height, inset, shape, track, lifting)
     val trackLift = remember(motion, lifting) { GlassLiftSource { lifting.trackLift(motion) } }
+    val platter = LocalHeldPlatter.current
+    SideEffect { platter?.take(heldPill.takeIf { liquid }) }
+    val pillSource = remember(platter, heldPill) { platter?.standing(heldPill) ?: heldPill }
     val growth = rememberTrackGrowth(DpSize(rooms.span, rooms.height), inset, track, trackLift)
     val grounds = rememberGrounds(backdrop)
     // The held look travels with the pill, or jumps to the option.
@@ -121,7 +126,7 @@ public fun <T> QuvenGlassSegmentedTrack(
     val pillShown = { motion.alpha.value }
     val pill: Density.() -> RoundRect = { growth.carried(lifting.body(motion, rooms.height, this), this) }
     // The option under the lens hands its touch to the track.
-    val finger = remember { FingerLight() }
+    val finger = remember { FingerLight(widensAsDrawn = true) }
     val lean = remember(presses, trackLift) { TrackLean(trackLift::lift, presses::drawn) }
     val leans = if (reduceMotion) Modifier else Modifier.leaning(lean)
     Box(modifier.glassTrackPresses(presses, dragAnswer).lightsUnderFinger(finger).then(leans), propagateMinConstraints = true) {
@@ -135,8 +140,8 @@ public fun <T> QuvenGlassSegmentedTrack(
         }
         Box(Modifier.matchParentSize().padding(inset)) {
             with(lifting) { Lens(motion, rooms.height, growth) }
-            val magnified = Modifier.insideOutline(pillShown, pill).scaledAbout(lifting::magnification) { pill().center }.then(growth.modifier)
-            OptionRow(options, rooms, magnified.clearAndSetSemantics {}, growth, { !feel.dressesAtOnce || it == asked }, option)
+            val magnified = Modifier.insideOutline(pillShown, pill).then(growth.modifier)
+            OptionRow(options, rooms, magnified.clearAndSetSemantics {}, growth, { !feel.dressesAtOnce || it == asked }, option, lifting::magnification)
         }
     }
 }
@@ -151,21 +156,24 @@ public fun <T> QuvenGlassSegmentedTrack(
  * @param growth How the track has grown, which enlarges the options as they are drawn.
  * @param held Returns whether the option at an index is drawn as held.
  * @param option Draws one option, told whether it is held.
+ * @param magnification Reads how many times larger each option stands, about its own middle.
  */
 @Composable
-private fun <T> OptionRow(
+internal fun <T> OptionRow(
     options: List<T>,
     rooms: OptionRooms,
     modifier: Modifier,
     growth: TrackGrowth,
     held: (index: Int) -> Boolean,
     option: @Composable (option: T, held: Boolean) -> Unit,
+    magnification: () -> Float = { 1f },
 ) {
     Layout(
         content = {
             options.forEachIndexed { index, item ->
                 val isHeld = held(index)
-                Box(Modifier.size(rooms.widths[index], rooms.height).enlargedAsDrawn(growth::isGrown)) { option(item, isHeld) }
+                val standing = Modifier.size(rooms.widths[index], rooms.height).scaledAbout(magnification) { Offset(rooms.widths[index].toPx() / 2f, rooms.height.toPx() / 2f) }
+                Box(standing.enlargedAsDrawn(growth::isGrown)) { option(item, isHeld) }
             }
         },
         modifier = modifier,

@@ -41,10 +41,10 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Turns a tab bar into a search field and back, for an application that keeps Search apart from its tabs: the capsule of tabs folds into a circle at the start, carrying the held tab's glyph to its centre, while the Search circle
- * stretches into a field across the rest of the bar, and both sink a little into the bar's height; ending the search
- * unfolds them again. The Search circle is a glass button throughout, so the light of the press that opens the field
- * dies away on the field itself, and the folded circle is one too.
+ * Turns a tab bar into a search field and back, for an application that keeps Search apart from its tabs: the capsule of tabs folds into a
+ * circle at the start, carrying the held tab's glyph to its centre, while the Search circle stretches into a field across the rest of the
+ * bar, and both sink a little into the bar's height; ending the search unfolds them again. The Search circle is a glass button throughout,
+ * so the light of the press that opens the field dies away on the field itself, and the folded circle is one too.
  *
  * While [minimized] the bar gets out of the way of the content, as Apple's tab bar does when it minimizes on scrolling
  * down: the tabs fold into the same circle and the Search circle sinks where it stands; a press on the folded tabs then
@@ -67,7 +67,7 @@ import kotlin.math.roundToInt
  * @param reduceMotion Whether motion is reduced: the bar then turns on a short ease instead of its spring.
  * @param tabs Draws the capsule of tabs at rest, its own glass, filling the room it is given.
  * @param tabsFace Draws the tabs' faces while they fold or unfold, without the held tab's glyph, which [heldGlyph] draws
- * instead; they answer no press, which belongs to the folded tabs.
+ * instead, and without a platter, which the bar keeps under it; they answer no press, which belongs to the folded tabs.
  * @param heldGlyph Draws the held tab's glyph, centred in the square it is given.
  * @param searchGlyph Draws the Search glyph, centred in the Search circle and then at the field's start.
  * @param field Draws the field after its glyph, such as the text being searched.
@@ -128,6 +128,7 @@ public fun QuvenGlassSearchMorph(
                     reduceMotion = reduceMotion,
                     fold = { frame().fold },
                     progress = { motion.folded },
+                    platterGrowth = motion.shrink::platter,
                     heldCentre = heldCentre,
                     tabs = tabs,
                     tabsFace = tabsFace,

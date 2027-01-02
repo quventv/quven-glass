@@ -25,6 +25,7 @@ import androidx.compose.ui.util.lerp
  * @property together How far the picture and the glow are mixed before the glass tones them, from 0, each toned by itself, to 1, the mixture alone.
  * @property around How far about the glass the page has a part in the glow. Past it the page counts as if it stood mirrored there, so a
  * bright poster further off throws no colour on the glass.
+ * @property bare How much of the picture is the page as it is, unblurred, from 0 to 1, as under Apple's glass while it comes or goes.
  */
 @Immutable
 public data class QuvenGlassFrost(
@@ -39,6 +40,7 @@ public data class QuvenGlassFrost(
     val farther: Dp = wide,
     val yields: Float = 0f,
     val together: Float = 0f,
+    val bare: Float = 0f,
 ) {
 
     /** Gets a value indicating whether the glass shows any of the glow. */
@@ -58,18 +60,19 @@ public data class QuvenGlassFrost(
     internal fun sharpOn(density: Density): Float = if (sharp == 0.dp) 0f else with(density) { sharp.toPx() }.coerceAtLeast(LeastSharp)
 
     /**
-     * Returns this frost with a [share] of its glow, to which the picture gives way by the square of that share.
+     * Returns this frost with a [share] of its glow.
      *
      * @param share How much of it is left, from 0 to 1.
+     * @param yields How far the picture still gives way to it, from 0 to 1.
      * @return The frost.
      */
-    internal fun glowing(share: Float): QuvenGlassFrost = copy(
+    internal fun glowing(share: Float, yields: Float = share * share): QuvenGlassFrost = copy(
         share = this.share * share,
         colour = colour * share,
         shade = shade * share,
         contrast = contrast * share,
         haze = haze * share,
-        yields = yields * share * share,
+        yields = this.yields * yields,
         together = together * share,
     )
 
@@ -109,4 +112,5 @@ internal fun lerpFrost(start: QuvenGlassFrost, stop: QuvenGlassFrost, fraction: 
     farther = lerp(start.farther, stop.farther, fraction),
     yields = lerp(start.yields, stop.yields, fraction),
     together = lerp(start.together, stop.together, fraction),
+    bare = lerp(start.bare, stop.bare, fraction),
 )

@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -50,6 +51,10 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
 
     /** Gets the position of the source in the root, or [Offset.Unspecified] before it is placed. */
     internal var origin: Offset = Offset.Unspecified
+        private set
+
+    /** Gets how many times its size the source shows in the root, as one in a bar that grows under a finger does. */
+    internal var scale: Float = 1f
         private set
 
     /**
@@ -94,12 +99,22 @@ public class QuvenGlassBackdrop internal constructor(internal val seeThrough: Bo
      * Places the source at [origin] in the root.
      *
      * @param origin The source's position in the root.
+     * @param scale How many times its size it shows there.
      */
-    internal fun place(origin: Offset) {
-        if (this.origin == origin) return
+    internal fun place(origin: Offset, scale: Float = 1f) {
+        if (this.origin == origin && this.scale == scale) return
         this.origin = origin
+        this.scale = scale
         notifyReaders()
     }
+
+    /**
+     * Returns where a point of the root lies in what the source recorded.
+     *
+     * @param inRoot The point.
+     * @return The point in the source's own coordinates, or [Offset.Unspecified] before the source is placed.
+     */
+    internal fun toSource(inRoot: Offset): Offset = if (origin.isSpecified && inRoot.isSpecified) (inRoot - origin) / scale else Offset.Unspecified
 
     /**
      * Adds a surface to tell whenever the source attaches, detaches or moves.
@@ -285,14 +300,15 @@ private class GlassSourceNode(private var backdrop: QuvenGlassBackdrop, private 
     override fun ContentDrawScope.draw() {
         val recording = layer ?: return drawContent()
         recording.record {
-            for (ground in under) with(ground) { drawUnder(backdrop.origin) }
+            // The page keeps its size however large the source shows.
+            scale(1f / backdrop.scale, Offset.Zero) { for (ground in under) with(ground) { drawUnder(backdrop.origin) } }
             this@draw.drawContent()
         }
         if (under.isEmpty()) drawLayer(recording) else drawContent()
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        backdrop.place(coordinates.positionInRoot())
+        backdrop.place(coordinates.positionInRoot(), coordinates.scaleInRoot())
     }
 
     // The source observes the pointer without consuming it.

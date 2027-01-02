@@ -96,11 +96,21 @@ class QuvenGlassStyleTest {
         assertEquals(whole, whole.cleared(dull = 1f, tone = 1f, glow = 1f))
         assertEquals(whole.thinFrost, toneless.largeFrost)
         assertEquals(whole.largeTone.depth / 2f, toneless.largeTone.depth, 0.001f)
-        assertEquals(0.dp, toneless.lens.reach)
+        assertEquals("its edge bends the page half as far", 0.52f, toneless.lens.reach / whole.lens.reach, 0.01f)
+        assertEquals("over less of its width", 0.68f, toneless.lens.bevel / whole.lens.bevel, 0.01f)
+        assertEquals("and thin, a quarter as far", 0.25f, clear.lens.reach / whole.lens.reach, 0.001f)
         assertEquals(List(3) { QuvenGlassTone.None }, listOf(clear.thinTone, clear.thickTone, clear.largeTone))
         assertEquals(0f, clear.largeFrost.share, 0f)
         assertEquals(0f, clear.shadow.alpha, 0f)
         assertEquals(whole.rim, clear.rim)
+    }
+
+    @Test
+    fun glassThatClears_showsAsMuchOfTheBarePageAsItIsTold_atEverySize() {
+        val half = QuvenGlassStyle.Standard.cleared(dull = 1f, tone = 1f, glow = 1f, bare = 0.3f)
+
+        listOf(44f, 66f, 300f).forEach { side -> assertEquals(0.3f, half.frostFor(side, density).bare, 0.001f) }
+        assertEquals(0f, QuvenGlassStyle.Standard.frostFor(300f, density).bare, 0f)
     }
 
     @Test
@@ -110,6 +120,15 @@ class QuvenGlassStyleTest {
 
         assertEquals(whole.thinFrost.share / 2f, half.largeFrost.share, 0.001f)
         assertEquals(whole.thinFrost.yields / 4f, half.largeFrost.yields, 0.001f)
+    }
+
+    @Test
+    fun clearingGlass_sparesBrightDetails_asFarAsItIsTold_whateverIsLeftOfItsGlow() {
+        val whole = QuvenGlassStyle.Standard
+        val sparing = whole.cleared(dull = 1f, tone = 1f, glow = 1f, yields = 0f)
+
+        assertEquals(0f, sparing.largeFrost.yields, 0f)
+        assertEquals(whole.largeFrost.copy(yields = 0f), sparing.largeFrost)
     }
 
     @Test

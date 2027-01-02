@@ -50,7 +50,7 @@ import kotlin.math.roundToInt
  * reports: the bar and its accessory draw in a little with the content.
  * @param tabs Draws the capsule of tabs at rest, its own glass, filling the room it is given.
  * @param tabsFace Draws the tabs' faces while they fold or unfold, without the held tab's glyph, which [heldGlyph] draws
- * instead; they answer no press, which belongs to the folded tabs.
+ * instead, and without a platter, which the bar keeps under it; they answer no press, which belongs to the folded tabs.
  * @param heldGlyph Draws the held tab's glyph, centred in the square it is given.
  * @param accessory Draws the accessory's content in a row filling its capsule, or `null` for none.
  * @param appearance The appearance the folding glass reports to what it draws, or `null` for one of its own.
@@ -108,6 +108,7 @@ public fun QuvenGlassMinimizingBar(
                     reduceMotion = reduceMotion,
                     fold = fold,
                     progress = motion::tabs,
+                    platterGrowth = motion::platter,
                     heldCentre = heldCentre,
                     tabs = tabs,
                     tabsFace = tabsFace,
@@ -230,7 +231,7 @@ public fun rememberQuvenGlassBarMinimizer(): QuvenGlassBarMinimizer {
     return remember(threshold) { QuvenGlassBarMinimizer(threshold) }
 }
 
-private val MinimizeTravel = 64.dp
+private val MinimizeTravel = 58.dp
 
 // The share of the way that leaves the bar as it is.
 private const val LeanFrom = 0.22f

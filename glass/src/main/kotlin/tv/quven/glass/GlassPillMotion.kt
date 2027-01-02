@@ -192,6 +192,14 @@ internal class GlassPillMotion(val finger: FingerTouch = FingerTouch()) {
     val isCrossing: Boolean
         get() = end.isRunning && !isDrawn && abs(end.targetValue - end.value) > arrival.value
 
+    /**
+     * Returns a value indicating whether the pill crosses by itself under a [lens] that does not stand yet, whose body goes along with it.
+     *
+     * @param lens The lens the pill lifts into.
+     * @return Whether the body goes along, rather than is thrown about.
+     */
+    fun carriesBodyOf(lens: LensLift): Boolean = isCrossing && !lens.isStanding
+
     // The last finger drew the pill rather than tapped an option.
     private val isDrawn: Boolean
         get() = drawnSince != null && drawnSince == finger.landedAt

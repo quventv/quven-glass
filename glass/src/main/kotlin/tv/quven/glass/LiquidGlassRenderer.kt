@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.toRect
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Tells whether this device draws Liquid Glass. */
 public object QuvenGlass {
@@ -112,7 +113,9 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
         val about = glassRegion(forms, frost.around.toPx()).toRect().translate(sourceOffset)
         val light = if (frost.glows && !style.blursWithin) glow.run { recordLight(source, about, origin, frost, style.far) } else null
         val aura = record(region.size, light) {
-            if (blurs) softened.run { drawBack() } else translate(-origin.x, -origin.y) { drawLayer(source) }
+            val page: DrawScope.() -> Unit = { translate(-origin.x, -origin.y) { drawLayer(source) } }
+            if (blurs) softened.run { drawBack() } else page()
+            if (blurs && frost.bare > 0f) faded(frost.bare, page)
         }
         val local = surfaces.map { surface ->
             surface.copy(
@@ -148,6 +151,12 @@ internal class LiquidGlassRenderer(private val graphics: GraphicsContext) {
             light?.run { draw(aura) }
         }
         return aura
+    }
+
+    private fun DrawScope.faded(opacity: Float, picture: DrawScope.() -> Unit) = drawIntoCanvas { canvas ->
+        canvas.nativeCanvas.saveLayerAlpha(0f, 0f, size.width, size.height, (opacity * 255f).roundToInt())
+        picture()
+        canvas.restore()
     }
 
     // The shadow is clipped out of see-through glass.

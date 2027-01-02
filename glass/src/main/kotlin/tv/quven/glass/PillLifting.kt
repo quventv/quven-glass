@@ -59,7 +59,7 @@ internal sealed interface PillLifting {
         motion.frame(optionHeight, density).rect.let { RoundRect(it, CornerRadius(it.height / 2f)) }
 
     /**
-     * Returns how many times larger the option under the pill stands: its own size, for a pill that does not magnify.
+     * Returns how many times larger the option under the pill stands, about its own middle: its own size, for a pill that does not magnify.
      *
      * @return The scale.
      */
@@ -136,7 +136,7 @@ internal sealed interface PillLifting {
         @Composable
         override fun BoxScope.Lens(motion: GlassPillMotion, optionHeight: Dp, growth: TrackGrowth) {
             LaunchedEffect(motion) {
-                launch { drop.follow(isStiff = { motion.isCrossing && lens.value < LensStands }) { motion.travelled } }
+                launch { drop.follow(isStiff = { motion.carriesBodyOf(lens) }) { motion.travelled } }
                 lens.follow(motion.finger) { motion.finger.isDown || motion.isCrossing }
             }
             val shown by remember { derivedStateOf { lens.value > 0f } }
@@ -175,9 +175,6 @@ private val LensGrowth = DpSize(16.dp, 16.dp)
 
 /** The share of its growth a lens loses for each time its length it is drawn out by. */
 private const val GrowthSpent = 1.75f
-
-/** The share of the lift from which the body of a crossing lens is thrown about. */
-private const val LensStands = 0.96f
 
 /** The shares of the lift between which the edge of the lens appears. */
 private const val LensShows = 0.2f

@@ -118,6 +118,29 @@ class GlassPillMotionTest {
     }
 
     @Test
+    fun aPillThatCrosses_carriesTheBodyOfItsLens_untilTheLensStands() {
+        val motion = GlassPillMotion()
+        val lens = LensLift(LensMotion.Segments)
+        val scope = scopeOnAStillClock()
+        compose.runOnIdle { scope.launch { motion.moveTo(0, Rooms, TabBar, reduceMotion = false) } }
+        compose.mainClock.advanceTimeByFrame()
+        assertFalse("a pill at rest carries nothing", motion.carriesBodyOf(lens))
+
+        compose.runOnIdle {
+            motion.finger.land(compose.mainClock.currentTime)
+            motion.finger.leave(compose.mainClock.currentTime)
+            scope.launch { lens.follow(motion.finger) { motion.isCrossing } }
+            scope.launch { motion.moveTo(2, Rooms, TabBar, reduceMotion = false) }
+        }
+        compose.mainClock.advanceTimeBy(48)
+        assertTrue("the lens stands at ${lens.value}", motion.carriesBodyOf(lens))
+
+        compose.mainClock.advanceTimeBy(112)
+        assertTrue("the pill arrived before its lens stood", motion.isCrossing)
+        assertFalse("the lens stands at ${lens.value}", motion.carriesBodyOf(lens))
+    }
+
+    @Test
     fun theWayOfAPill_isHowFarTheFingerDrawsIt_andNotWhereItFindsIt() {
         val motion = GlassPillMotion()
         val scope = scopeOnAStillClock()

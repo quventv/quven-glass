@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Which row of a menu a finger holds, as the light over it follows. */
+/** Checks which row of a menu a finger holds, as the light over it follows. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MenuTouchTest {
 

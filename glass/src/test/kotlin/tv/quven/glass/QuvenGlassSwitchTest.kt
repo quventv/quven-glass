@@ -214,6 +214,16 @@ class QuvenGlassSwitchTest {
     }
 
     @Test
+    fun aSettlingLens_gathersTheMoreAboutIt_theLessItHasLifted() {
+        fun spreadAt(lift: Float) = GlassLensThumb.Switch.material(lift).lens.spread.value
+
+        assertEquals(5.47f, spreadAt(1f), 0.01f)
+        assertEquals("a loose spring swings past", 5.47f, spreadAt(1.1f), 0.01f)
+        assertEquals(11.8f, spreadAt(0.58f), 0.1f)
+        assertEquals("the thumb covers it", 0f, spreadAt(0f), 0f)
+    }
+
+    @Test
     fun everyHeldLens_foldsAsDeepAtItsRim_andASlidersAloneGathersNothing() {
         val (switch, slider) = listOf(GlassLensThumb.Switch, GlassLensThumb.Slider).map { it.glass.lens }
 

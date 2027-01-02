@@ -346,7 +346,7 @@ private fun ExhibitStage(exhibit: Exhibit, tuning: SampleTuning, modifier: Modif
     }
 }
 
-/** How far each stage's content is drawn moved towards the start and the top. */
+/** The distance each stage's content is drawn moved by, towards the start and the top. */
 private val LocalBackdropOffset = staticCompositionLocalOf { DpOffset.Zero }
 
 /**

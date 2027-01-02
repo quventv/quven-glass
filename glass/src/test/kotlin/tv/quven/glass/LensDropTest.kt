@@ -82,7 +82,7 @@ class LensDropTest {
 
     private class Crossing(val distance: Float, val middles: List<Pair<Int, Float>>, val heights: List<Pair<Int, Float>>)
 
-    /** How a lens is seen: where its middle stands, in points, and how many times longer than at rest. */
+    /** A lens as it is seen: the place of its middle, in points, and how many times longer than at rest it is. */
     private class Seen(val middle: Float, val stretch: Float) {
         val height: Float
             get() = grownLens(PillSize, LensGrowth, grown = 1f, stretch).height / (PillSize.height + LensGrowth.height) / stretch

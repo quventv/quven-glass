@@ -17,15 +17,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.exp
 
 /** The rise of a press's light from the moment its finger lands. */
 internal val LightRise: TweenSpec<Float> = tween(60, easing = LinearEasing)
@@ -36,17 +40,22 @@ internal val LightFade: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness 
 /**
  * The light that gathers on glass where it is pressed, at once under a finger or in the middle for a key, and once the press ends spreads as it dies
  * away, as on Apple's interactive glass.
+ *
+ * @param widensAsDrawn Whether the light of a finger drawn along spreads wider, as much dimmer under it as it
+ * covers more and brighter over the rest of the glass, as on Apple's tab bar.
  */
 @Stable
-internal class FingerLight {
+internal class FingerLight(private val widensAsDrawn: Boolean = false) {
 
     private val glow = TimedValue(0f)
+    private val widening = TimedValue(0f)
     private var at by mutableStateOf(Offset.Zero)
     private var isLit = false
     private var isSpreading by mutableStateOf(false)
     private var scope: CoroutineScope? = null
     private var presses: Job? = null
     private var turning: Job? = null
+    private var drawing: Job? = null
 
     /** Gets the finger that gathers the light. */
     val finger: FingerTouch = FingerTouch()
@@ -86,8 +95,16 @@ internal class FingerLight {
         at = point
         if (isLit) return
         isLit = true
+        drawing?.cancel()
+        drawing = null
         uptimeMillis?.let(finger::land)
         turn { light(uptimeMillis) }
+    }
+
+    /** Widens the light as the finger that gathered it is drawn along, until another gathers it. */
+    fun draw() {
+        if (!widensAsDrawn || !isLit || drawing != null) return
+        drawing = scope?.launch { widening.animateTo(1f, Widening) }
     }
 
     /**
@@ -122,6 +139,7 @@ internal class FingerLight {
         isLit = false
         presses?.cancel()
         turning?.cancel()
+        drawing?.cancel()
     }
 
     /**
@@ -137,12 +155,17 @@ internal class FingerLight {
         if (glow.value <= 0f) return TouchLight.None
         val area = size.toDpSize()
         val spread = if (isSpreading) 1f + Spread * (1f - glow.value) else 1f
-        TouchLight(at + origin, style.shineReachOn(area).toPx() * spread, style.shineOn(area) * glow.value)
+        val widened = 1f + Widened * widening.value
+        val shine = style.shineOn(area) * glow.value
+        // What the finger's own place loses, the whole glass gains.
+        val drawn = (shine * (1f / (widened * widened))).copy(everywhere = shine.everywhere * widened)
+        TouchLight(at + origin, style.shineReachOn(area).toPx() * spread * widened, drawn)
     }
 
     // A light caught as it leaves draws in again.
     private suspend fun light(since: Long? = null) {
         if (glow.value == 0f) isSpreading = false
+        if (drawing == null) widening.snapTo(0f)
         glow.animateTo(1f, LightRise, since)
         isSpreading = false
     }
@@ -158,10 +181,17 @@ internal class FingerLight {
     }
 
     private companion object {
-        val Extinction = tween<Float>(50, easing = LinearEasing)
+        // It falls by the same share in every moment.
+        val Extinction = tween<Float>(ExtinctionMillis, delayMillis = 8, easing = { 1f - exp(-it * ExtinctionMillis / ThirdLeftMillis) })
+        const val ExtinctionMillis = 220
+        const val ThirdLeftMillis = 37f
 
         // How many times its reach the light gains as it goes.
         const val Spread = 4f
+
+        // How many times its reach it gains as it is drawn.
+        const val Widened = 0.35f
+        val Widening = tween<Float>(110, easing = LinearEasing)
     }
 }
 
@@ -210,12 +240,18 @@ private class FingerCarrier(private var light: FingerLight) : DelegatingNode() {
  *
  * @property light The light.
  */
-internal class FingerNode(var light: FingerLight) : Modifier.Node(), PointerInputModifierNode {
+internal class FingerNode(var light: FingerLight) : Modifier.Node(), PointerInputModifierNode, CompositionLocalConsumerModifierNode {
+
+    private var landed = Offset.Zero
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         if (pass != PointerEventPass.Initial) return
         val change = pointerEvent.changes.firstOrNull() ?: return
-        if (change.pressed || change.changedToDownIgnoreConsumed()) light.gather(change.position, change.uptimeMillis) else light.fade(change.uptimeMillis)
+        val lands = change.changedToDownIgnoreConsumed()
+        if (lands) landed = change.position
+        if (!change.pressed && !lands) return light.fade(change.uptimeMillis)
+        light.gather(change.position, change.uptimeMillis)
+        if ((change.position - landed).getDistance() > currentValueOf(LocalViewConfiguration).touchSlop) light.draw()
     }
 
     override fun onCancelPointerInput() = light.fade()

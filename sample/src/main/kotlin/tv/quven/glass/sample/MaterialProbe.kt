@@ -37,7 +37,7 @@ private val ProbeGap = 12.dp
 /** The circles of the edge probe: each size and the height of its centre, as the iOS reference's edge probe lays them. */
 private val EdgeCircles = listOf(40 to 64, 56 to 192, 90 to 320, 112 to 448, 200 to 632, 300 to 840)
 
-/** Where the edge of the edge probe runs, from the left. */
+/** The place the edge of the edge probe runs at, from the left. */
 private val EdgeAt = 200.dp
 
 /**

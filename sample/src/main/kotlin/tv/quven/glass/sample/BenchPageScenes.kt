@@ -203,9 +203,9 @@ private fun BenchPicture() {
     Image(picture, contentDescription = null, Modifier.size(DpSize(picture.width.pt, picture.height.pt)), contentScale = ContentScale.FillBounds)
 }
 
-/** How many pixels of the bench's pictures make a point of an iPhone's screen. */
+/** The number of pixels of the bench's pictures in a point of an iPhone's screen. */
 internal const val PicturePixels = 3f
 
 private val Int.pt: Dp get() = (this / PicturePixels).dp
 private val JoinSpacing = 24.dp
-private val PageSlop = 16.dp
+private val PageSlop = 8.7.dp

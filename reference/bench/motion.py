@@ -53,6 +53,9 @@ LONGEST_HOLD = 1.3
 WORKERS = 8
 # What turns a colour read by the matrix of BT.601 into the one written by that of BT.709.
 PUT_RIGHT = np.array([[1.0864, -0.07235, -0.01405], [0.09655, 0.84505, 0.0584], [-0.01411, -0.02769, 1.0418]], np.float32)
+# What a system draws over the window, by the canvas, and two points about it: the island of an iPhone Air, and the handle an Honor puts on a
+# window it may float. Left, top, width and height.
+OVERLAYS = {PHONE: (146, 0, 128, 58), TABLET: (570, 12, 50, 12)}
 PICTURE = pathlib.Path(__file__).parent / 'build' / 'backdrop_hard.png'
 
 
@@ -191,19 +194,30 @@ def moving_until(times, frames):
     return times[late[-1]] if len(late) else 0.0
 
 
+def covered_on(motion, canvas):
+    """Gives the pixels of a motion's part that a system itself draws over on one of the two devices."""
+    left, top, width, height = part_of(motion, canvas)
+    covered = np.zeros((height * SCALE, width * SCALE), bool)
+    x, y, wide, tall = OVERLAYS[canvas]
+    covered[max(0, y - top) * SCALE:max(0, y + tall - top) * SCALE, max(0, x - left) * SCALE:max(0, x + wide - left) * SCALE] = True
+    return covered
+
+
 class Page:
     """The bare page under a control: a pixel belongs to the control where it leaves what the page has within reach of it, so the edge of a
     letter, which every film draws a little otherwise, stays the page's."""
 
-    def __init__(self, picture):
+    def __init__(self, picture, covered=None):
         around = (2 * REACH + 1, 2 * REACH + 1, 1)
         least, most = minimum_filter(picture, around), maximum_filter(picture, around)
         spare = NOISE + BLEED * (most - least).max(-1, keepdims=True)
         self.least, self.most = least - spare, most + spare
+        # What the system itself puts over the page, which no control can be judged on.
+        self.covered = np.zeros(picture.shape[:2], bool) if covered is None else covered
 
     def control(self, frame):
         """Gives the pixels of a frame that are the control's."""
-        return ((frame < self.least) | (frame > self.most)).any(-1)
+        return ((frame < self.least) | (frame > self.most)).any(-1) & ~self.covered
 
 
 def unmatched(one, two, places):
@@ -219,17 +233,21 @@ def unmatched(one, two, places):
     return rows, columns
 
 
-def share(one, two, page):
-    """Gives the share of a control's own pixels that are near in colour on both frames, as fidelity.py does, seen from either."""
-    widget = binary_dilation(page.control(one) | page.control(two), iterations=REACH)
-    if not widget.any():
-        return 100.0
+def unlike(one, two, page):
+    """Gives a control's own pixels on two frames, and those of them that are far in colour from either, as fidelity.py tells them."""
+    widget = binary_dilation(page.control(one) | page.control(two), iterations=REACH) & ~page.covered
+    missed = np.zeros(widget.shape, bool)
     # Colours this alike are near whatever they are, and most of a frame is.
     first, second, own = rgb2lab(one), rgb2lab(two), np.nonzero(widget & (np.abs(one - two).max(-1) > ALIKE))
-    missed = np.zeros(widget.shape, bool)
     missed[unmatched(first, second, own)] = True
     missed[unmatched(second, first, own)] = True
-    return float(100 - 100 * missed.sum() / widget.sum())
+    return widget, missed
+
+
+def share(one, two, page):
+    """Gives the share of a control's own pixels that are near in colour on both frames, seen from either."""
+    widget, missed = unlike(one, two, page)
+    return float(100 - 100 * missed.sum() / widget.sum()) if widget.any() else 100.0
 
 
 def stale(frames):
@@ -242,16 +260,23 @@ def stale(frames):
                      for i, again in enumerate(repeated)])
 
 
-def shown_at(later, moment):
-    """Gives the frames of a film that stand at a moment, or within a sixtieth of a second of it."""
+def shown_at(later, moment, since=np.inf):
+    """Gives the frames of a film that stand at a moment, or within a sixtieth of a second of it, or between another moment and that one."""
     # A film keeps no frame that is like the one before: the last one shown stands until the next.
-    return {*np.flatnonzero(np.abs(later - moment) <= FRAME + 0.002), max(0, np.searchsorted(later, moment, 'right') - 1)}
+    near = (np.abs(later - moment) <= FRAME + 0.002) | ((later >= since) & (later <= moment))
+    return {*np.flatnonzero(near), max(0, np.searchsorted(later, moment, 'right') - 1)}
 
 
-def leeway(times, frames, later, seen):
+def drawn_since(times):
+    """Gives the moment from which each frame of a film may have been drawn: a device that stalls shows late what it drew within the gap."""
+    return np.concatenate([times[:1], times[:-1]])
+
+
+def leeway(times, since, frames, later, seen):
     """Gives how much later than Apple's the other film begins its motion, in seconds: the shift under which the two are most alike."""
     def apart(shift):
-        return np.mean([min(np.abs(now - seen[i]).mean() for i in shown_at(later, moment + shift)) for moment, now in zip(times, frames)])
+        return np.mean([min(np.abs(now - seen[i]).mean() for i in shown_at(later, moment + shift, drawn + shift))
+                        for moment, drawn, now in zip(times, since, frames)])
     shifts = [step * FRAME for step in range(-LEEWAY, LEEWAY + 1)]
     # The nearest to none wins where several are as good.
     return min(sorted(shifts, key=abs), key=apart)
@@ -266,16 +291,17 @@ def score(motion, canvas, index, apple, other):
     # A tablet's bench lays the phone's picture at the start of its window, over black.
     zoom = picture.width / PHONE.width
     under = picture.crop(tuple(round(v * zoom) for v in (left, top, left + width, top + height)))
-    page = Page(np.asarray(under.resize((width * SCALE, height * SCALE), Image.LANCZOS), np.float32) / 255)
+    page = Page(np.asarray(under.resize((width * SCALE, height * SCALE), Image.LANCZOS), np.float32) / 255, covered_on(motion, canvas))
     end = max(moving_until(times, frames), moving_until(later, seen))
     kept = (times >= 0) & (times <= end) & ~stale(frames)
+    since = drawn_since(times)[kept]
     if not kept.any():
         return [], 0.0
     times, frames, seen = times[kept], [light(frame) for frame in frames[kept]], [light(frame) for frame in seen]
-    late = leeway(times, frames, later, seen)
+    late = leeway(times, since, frames, later, seen)
     shares = []
-    for moment, now in zip(times, frames):
-        likely = sorted((seen[i] for i in shown_at(later, moment + late)), key=lambda other: np.abs(other - now).mean())[:CANDIDATES]
+    for moment, drawn, now in zip(times, since, frames):
+        likely = sorted((seen[i] for i in shown_at(later, moment + late, drawn + late)), key=lambda other: np.abs(other - now).mean())[:CANDIDATES]
         shares.append((moment, max(share(now, other, page) for other in likely)))
     return shares, late
 

@@ -85,17 +85,18 @@ internal class GlassPainter(private val node: DelegatableNode) {
     fun DrawScope.paint(surfaces: List<GlassSurface>, backdrop: QuvenGlassBackdrop, style: QuvenGlassStyle, blend: Float) {
         if (surfaces.isEmpty()) return
         val source = backdrop.layer
-        val sourceOrigin = backdrop.origin
-        if (isInsideSource || source == null || sourceOrigin.isUnspecified || origin.isUnspecified) {
+        val place = backdrop.toSource(origin)
+        if (isInsideSource || source == null || place.isUnspecified) {
             surfaces.forEach { drawStaticSurface(it, style, staticPath) }
             return
         }
         val drawer = renderer ?: LiquidGlassRenderer(node.requireGraphicsContext()).also { renderer = it }
         val screen = GlassScreen.of(node.requireView().resources.configuration)
         fun DrawScope.draw(standing: List<GlassSurface>) =
-            with(drawer) { drawGlass(standing, style, blend, source, origin - sourceOrigin, backdrop.seeThrough, screen) }
-        // The glass is worked out at the size it is seen at.
-        if (scale == 1f) draw(surfaces) else scale(1f / scale, Offset.Zero) { draw(surfaces.map { it.scaledFromOrigin(scale) }) }
+            with(drawer) { drawGlass(standing, style, blend, source, place, backdrop.seeThrough, screen) }
+        // The glass is worked out at its size beside its backdrop.
+        val seen = (scale / backdrop.scale).takeIf { abs(it - 1f) > ScaleStep } ?: 1f
+        if (seen == 1f) draw(surfaces) else scale(1f / seen, Offset.Zero) { draw(surfaces.map { it.scaledFromOrigin(seen) }) }
     }
 
     /**
@@ -110,8 +111,12 @@ internal class GlassPainter(private val node: DelegatableNode) {
     }
 }
 
-// Gets how many times its size a node shows in the root.
-private fun LayoutCoordinates.scaleInRoot(): Float {
+/**
+ * Returns how many times its size a node shows in the root.
+ *
+ * @return The scale, 1 where it is too near to matter.
+ */
+internal fun LayoutCoordinates.scaleInRoot(): Float {
     if (size.width == 0) return 1f
     val across = localToRoot(Offset(size.width.toFloat(), 0f)) - localToRoot(Offset.Zero)
     val scale = across.getDistance() / size.width

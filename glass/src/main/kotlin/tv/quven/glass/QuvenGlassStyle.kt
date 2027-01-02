@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 
 /**
  * Describes the glass material: the frosted look every API level draws, and the Liquid Glass optics drawn over a live
@@ -355,7 +356,8 @@ public data class QuvenGlassStyle(
         withFrost(DockedFrost).withTone(DockedTone).copy(far = DockedFar, specular = 0f, rimLight = 0f, shadow = Color.Transparent)
 
     /**
-     * Returns this material as a sheet draws it: that of a panel over a dimmed screen, which alone among large glass takes none of the light that lies farther about it.
+     * Returns this material as a sheet draws it: that of a panel over a dimmed screen, which alone among large glass takes none of the
+     * light that lies farther about it.
      *
      * @return The material.
      */
@@ -524,35 +526,55 @@ public data class QuvenGlassStyle(
 internal fun QuvenGlassStyle.dimmed(dim: Float): QuvenGlassStyle = copy(backdropDim = dim)
 
 /**
- * Returns this material as it clears: its own blur and its bend leave it first, for the sharp page of thin glass, then its tone and its shadow, and its
+ * Returns this material as it clears: its bend leaves it first, with the first of its tone, then its own blur, for the sharp page of thin glass, and its
  * glow last.
  *
- * @param dull The share of its own blur and of its bend left, from 0 to 1.
- * @param tone The share of its tone left, from 0 to 1.
+ * @param dull The share of its own blur left, from 0 to 1.
+ * @param tone The share of its tone and of its shadow left, from 0 to 1, which its bend follows.
  * @param glow The share of its glow left, from 0 to 1.
+ * @param bare How much of the page shows through it unblurred, from 0 to 1.
+ * @param yields How far the page's bright details still give way to its glow, from 0 to 1.
  * @return The material.
  */
-internal fun QuvenGlassStyle.cleared(dull: Float, tone: Float, glow: Float): QuvenGlassStyle {
-    if (dull >= 1f && tone >= 1f && glow >= 1f) return this
+internal fun QuvenGlassStyle.cleared(dull: Float, tone: Float, glow: Float, bare: Float = 0f, yields: Float = glow * glow): QuvenGlassStyle {
+    if (dull >= 1f && tone >= 1f && glow >= 1f && yields >= 1f && bare <= 0f) return this
+    fun QuvenGlassFrost.left(): QuvenGlassFrost = glowing(glow, yields).copy(bare = bare)
     return copy(
-        thinFrost = thinFrost.glowing(glow),
-        thickFrost = lerpFrost(thinFrost, thickFrost, dull).glowing(glow),
-        largeFrost = lerpFrost(thinFrost, largeFrost, dull).glowing(glow),
+        thinFrost = thinFrost.left(),
+        thickFrost = lerpFrost(thinFrost, thickFrost, dull).left(),
+        largeFrost = lerpFrost(thinFrost, largeFrost, dull).left(),
         thinTone = lerpTone(QuvenGlassTone.None, thinTone, tone),
         thickTone = lerpTone(QuvenGlassTone.None, thickTone, tone),
         largeTone = lerpTone(QuvenGlassTone.None, largeTone, tone),
         shadow = shadow.copy(alpha = shadow.alpha * tone),
-    ).bending(dull)
+    ).run {
+        val comes = ((tone - EdgeComes) / (EdgeStands - EdgeComes)).coerceIn(0f, 1f)
+        bending(lerp(EdgeLeft, 1f, comes), width = lerp(EdgeNarrowed, 1f, comes))
+    }
 }
 
 /**
  * Returns this material bending the page less at its edge.
  *
  * @param share The share of its bend left, from 0 to 1.
+ * @param width How wide the edge that bends it still is, as a share of its own.
  * @return The material.
  */
-internal fun QuvenGlassStyle.bending(share: Float): QuvenGlassStyle =
-    if (share >= 1f) this else copy(lens = lens.copy(reach = lens.reach * share, reachShare = lens.reachShare * share))
+internal fun QuvenGlassStyle.bending(share: Float, width: Float = 1f): QuvenGlassStyle =
+    if (share >= 1f && width >= 1f) this
+    else copy(lens = with(lens) { copy(bevel = bevel * width, bevelShare = bevelShare * width, reach = reach * share, reachShare = reachShare * share) })
+
+/** The share of its tone from which clearing glass begins to bend the page as it does at rest. */
+private const val EdgeComes = 0.35f
+
+/** The share of its tone from which it bends the page whole. */
+private const val EdgeStands = 0.76f
+
+/** The share of its bend thin glass has. */
+private const val EdgeLeft = 0.25f
+
+/** The share of its edge's width thin glass has. */
+private const val EdgeNarrowed = 0.5f
 
 /** The darkness of the screen behind a context menu's lifted control or an alert. */
 internal const val ScreenDim = 0.48f

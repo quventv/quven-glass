@@ -47,6 +47,7 @@ internal enum class LiquidGlassUniform(val uniform: String, val floats: Int) {
     ShapeShine("shapeShine", 4 * MaxGlassSurfaces),
     PillRect("pillRect", 4 * MaxGlassSurfaces),
     PillLook("pillLook", 4 * MaxGlassSurfaces),
+    PillLight("pillLight", MaxGlassSurfaces),
     ShapeCount("shapeCount", 0),
     Blend("blend", 1),
     Aura("aura", 4),
@@ -105,19 +106,19 @@ internal const val LiquidGlassContent = "content"
  * [GlassConstants] works out of the material. Large glass gains what a wider blur at `haze` has over `h`, `hazeLook.x` of its light and
  * `hazeLook.y` of its colour, `1 - haze.w H` times.
  *
- * Light. Two lights, from `light.yz` and, `light.w` as strong, from its opposite, draw a line on the rim that faces them, on frosted glass a mirror of the page outside, and a sheen fading inwards;
- * where neither reaches, a line as dark stands just outside the edge. They lie over the tint, and the pill's platter, which clears
- * into a lens while the pill is lifted, over them. `platterTone` holds the lift, gain and saturation of what the pill makes of the
- * glass under it, and how far it blurs it.
+ * Light. Two lights, from `light.yz` and, `light.w` as strong, from its opposite, draw a line on the rim that faces them, on frosted glass
+ * a mirror of the page outside, and a sheen fading inwards; where neither reaches, a line as dark stands just outside the edge. They lie
+ * over the tint, and the pill's platter, which clears into a lens while the pill is lifted, over them. `platterTone` holds the lift, gain
+ * and saturation of what the pill makes of the glass under it, and how far it blurs it.
  *
  * Press. `shapeState` holds how far a surface is lit, turned towards white, turned light and turned into a wedge. Where `pressGlow` is
- * positive, a lit surface turns towards the untoned backdrop lit `pressGlow` times, its saturation scaled by `pressSaturation`
- * and `pressBrighten` added, blurred `pressBlur` further, while it reads the backdrop
- * `pressZoom` times further from its centre; where `pressLighten` is, it turns towards white by `pressLighten` times the mean
- * luminance under it. About a finger, at `shapeTouch`, a surface shines by `shapeShine`. Where `rimGlow` is positive,
- * the rim shows what lies just outside it `rimGlow` times brighter. Over a see-through backdrop the glass keeps the backdrop's
- * alpha, its light alone showing where the backdrop is clear, as much of it as it adds to what it shows. Every read of
- * the backdrop sees it darkened by `backdropDim`.
+ * positive, a lit surface turns towards the untoned backdrop lit `pressGlow` times, its saturation scaled by `pressSaturation` and
+ * `pressBrighten` added, blurred `pressBlur` further, while it reads the backdrop `pressZoom` times further from its centre; where
+ * `pressLighten` is, it turns towards white by `pressLighten` times the mean luminance under it. About a finger, at `shapeTouch`, a surface
+ * shines by `shapeShine`, and inside its pill alone, by the share `pillLight`, where that is 0 or more. Where `rimGlow` is positive, the
+ * rim shows what lies just outside it `rimGlow` times brighter. Over a see-through backdrop the glass keeps the backdrop's alpha, its light
+ * alone showing where the backdrop is clear, as much of it as it adds to what it shows. Every read of the backdrop sees it darkened by
+ * `backdropDim`.
  */
 private const val LiquidGlassSource: String = """
 uniform shader content;
@@ -132,6 +133,7 @@ uniform float4 shapeTouch[4];
 uniform float4 shapeShine[4];
 uniform float4 pillRect[4];
 uniform float4 pillLook[4];
+uniform float pillLight[4];
 uniform int shapeCount;
 uniform float blend;
 uniform float4 aura;
@@ -168,12 +170,13 @@ uniform float pressBlur;
 uniform float pressBrighten;
 uniform float touchDeepens;
 
+$GlassOutlineSource
 const float FAR = 100000.0;
-const float EPSILON = 0.0001;
 const half3 LUMA = half3(0.2126, 0.7152, 0.0722);
 const float EDGE_FEATHER = 2.0;
 const float WEDGE_TIP_DP = 1.5;
 const float PILL_JOIN_DP = 6.0;
+const float PILL_LIGHT_SOFT_DP = 3.0;
 const float LEAST_SLOPE = 0.05;
 const float PILL_REACH_GAIN = 0.3;
 const float PILL_MAGNIFY = 0.25;
@@ -206,11 +209,6 @@ const float LINE_FALL = 0.21;
 const float SHEEN_GAIN = 0.075;
 const float SHEEN_DP = 2.6;
 const float LINE_SPREAD = 0.6;
-// A continuous corner: its reach, in radii, and its exponent.
-const float CORNER_POWER = 3.61;
-const float CORNER_REACH = 0.528665;
-// How far a capsule's end stands inside a half circle.
-const float SHOULDER_INSET = 0.0172;
 // What the outer line keeps of the page, dark and bright.
 const half LINE_KEEPS = 0.1;
 const half LINE_SPARES = 0.6;
@@ -224,37 +222,6 @@ const float RIM_REACH_DP = 2.0;
 
 half luma(half3 c) {
     return dot(c, LUMA);
-}
-
-// How far a capsule's outline stands inside its half circle.
-// d is the offset from the end's centre, n the edge's normal.
-float shoulderInset(float2 d, float2 halves, float2 n, float r) {
-    float room = clamp(abs(halves.x - halves.y) / max(CORNER_REACH * r, EPSILON), 0.0, 1.0);
-    bool lies = halves.x > halves.y;
-    float from = 1.0 - (lies ? d.x : d.y) / r;
-    float falls = clamp((from - 0.9) / (0.1 + CORNER_REACH), 0.0, 1.0);
-    return SHOULDER_INSET * r * room * smoothstep(0.42, 0.86, from) * pow(1.0 - falls, 1.6) * abs(lies ? n.y : n.x);
-}
-
-// The normal and the signed distance of a rounded rectangle at p.
-float3 roundBox(float2 p, float4 rect, float4 radii) {
-    float2 q = p - 0.5 * (rect.xy + rect.zw);
-    float2 halves = 0.5 * (rect.zw - rect.xy);
-    float2 side = float2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);
-    float r = q.x < 0.0 ? (q.y < 0.0 ? radii.x : radii.w) : (q.y < 0.0 ? radii.y : radii.z);
-    // A corner without a straight side beside it is a circle.
-    float runs = clamp((min(halves.x, halves.y) - r) / max(CORNER_REACH * r, EPSILON), 0.0, 1.0);
-    r *= 1.0 + CORNER_REACH * runs;
-    float2 d = abs(q) - halves + r;
-    float3 box = d.x > d.y ? float3(side.x, 0.0, d.x - r) : float3(0.0, side.y, d.y - r);
-    if (min(d.x, d.y) > 0.0) {
-        // Lines of equal depth are the outline scaled about the corner's centre.
-        float bend = mix(2.0, CORNER_POWER, runs);
-        float away = runs == 0.0 ? length(d) : pow(pow(d.x, bend) + pow(d.y, bend), 1.0 / bend);
-        box = float3(side * d / max(length(d), EPSILON), away - r);
-    }
-    box.z += runs < 1.0 ? (1.0 - runs) * shoulderInset(d, halves, box.xy, r) : 0.0;
-    return box;
 }
 
 // The union of two outlines, rounded within k of each other.
@@ -297,12 +264,6 @@ float3 outlineOf(float2 p, float4 rect, float4 radii, float wedge) {
     float here = wedgeBox(at, room, apex, tip);
     float2 rises = float2(wedgeBox(at + float2(1.0, 0.0), room, apex, tip), wedgeBox(at + float2(0.0, 1.0), room, apex, tip)) - here;
     return mix(box, float3(lies ? rises.yx : rises, here), abs(apex));
-}
-
-// How far inward the backdrop shown at a depth lies.
-float foldAt(float depth, float2 bevel) {
-    float across = 1.0 - depth / bevel.x;
-    return bevel.y * (1.0 - sqrt(1.0 - across * across));
 }
 
 // The direction a wide lens gathers in, n the outline's normal.
@@ -441,6 +402,10 @@ Ground groundAt(float2 coord) {
                 g.glow = max(g.glow, state.x * within);
                 g.white = max(g.white, state.y * state.x * within);
                 if (shapeTouch[i].z > 0.0) {
+                    if (pillLight[i] >= 0.0) {
+                        float soft = PILL_LIGHT_SOFT_DP * detail.y;
+                        within *= pillLight[i] * (1.0 - smoothstep(-soft, soft, roundBox(coord, pillRect[i], float4(pillLook[i].z)).z));
+                    }
                     float2 away = coord - shapeTouch[i].xy;
                     float sigma = shapeTouch[i].z;
                     g.shine += within * exp(-dot(away, away) / (2.0 * sigma * sigma)) * shapeShine[i].xyz;

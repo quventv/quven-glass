@@ -209,9 +209,9 @@ private fun ArrivingGlass(
 ) {
     val style = glass.style.receded(state.retreat())
     val backdrop = glass.backdrop
-    val body = remember(frame) { BodyShape(frame) }
+    val body = remember(frame) { FrameShape { frame.radius } }
     val tip = remember(frame) { PointShape { point(frame.open) } }
-    GlassContainer(modifier, style, PointJoin, backdrop, shown) {
+    GlassContainer(modifier, style, { PointJoin }, backdrop, shown) {
         // The panel's glass never turns light.
         Box(Modifier.standingAt { frame.body }.liquidGlass(backdrop, style, body, adapts = false, finger = state.finger))
         // The static material draws surfaces apart, without a wedge.

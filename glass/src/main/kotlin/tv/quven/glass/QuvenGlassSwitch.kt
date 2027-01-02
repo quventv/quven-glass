@@ -233,7 +233,9 @@ internal class SwitchThumbMotion(checked: Boolean) {
 
     private companion object {
         const val Halfway = 0.5f
-        val SlideSpring = spring<Float>(dampingRatio = 1f, stiffness = 480f)
+        // It sets off fast and ends slowly, as through thick liquid.
+        val SlideSpring = spring<Float>(dampingRatio = 1.9f, stiffness = 1400f)
+
         // The track turns its colour a little behind its thumb.
         val ToneSpring = spring<Float>(dampingRatio = 1f, stiffness = 300f)
     }

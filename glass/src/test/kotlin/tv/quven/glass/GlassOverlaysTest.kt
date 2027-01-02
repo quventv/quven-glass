@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** What is drawn over glass, or between it and the page, and how it takes on what lies under it. */
+/** Checks what is drawn over glass, or between it and the page, and how it takes on what lies under it. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application::class, sdk = [34], qualifiers = "w400dp-h400dp")

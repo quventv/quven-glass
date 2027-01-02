@@ -133,6 +133,7 @@ public fun QuvenGlassButton(
  * @param reduceMotion Whether motion is reduced.
  * @param interactionSource The source of the button's presses and focus, or `null` for one of its own.
  * @param appearance The appearance the glass reports to its content, or `null` for one of its own.
+ * @param pill Reads the pill inside the button's glass, or `null` for none.
  * @param content Draws the button's content, in a row centred in the button, given its ink.
  */
 @Composable
@@ -150,6 +151,7 @@ internal fun GlassButton(
     reduceMotion: Boolean,
     interactionSource: MutableInteractionSource? = null,
     appearance: QuvenGlassAppearance? = null,
+    pill: GlassPillSource? = null,
     content: @Composable RowScope.(ink: Color) -> Unit,
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
@@ -179,7 +181,7 @@ internal fun GlassButton(
                 interactionSource = null,
                 reduceMotion = reduceMotion,
                 lift = remember(press) { GlassLiftSource { press.value } },
-                pill = null,
+                pill = pill,
                 appearance = reported.takeUnless { prominent },
                 glow = remember(glow) { GlassLiftSource { glow.value } },
             )

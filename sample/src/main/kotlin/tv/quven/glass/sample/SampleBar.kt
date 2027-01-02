@@ -3,7 +3,6 @@ package tv.quven.glass.sample
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -244,7 +242,7 @@ private val DensityColumns = listOf(3, 2, 1)
 
 private val GlyphSize = 24.dp
 
-/** How long Search's glyph takes to fade from chosen to plain as the field opens. */
+/** The time Search's glyph takes to fade from chosen to plain as the field opens. */
 private const val SearchFadeMillis = 100
 private val LabelLine = 16.sp
 
@@ -292,24 +290,18 @@ internal val PhoneBarBottom: Dp = 11.dp
 
 /**
  * Draws the faces of the first [count] entries where the capsule lays them out, without the held entry's glyph and
- * without answering presses, the held entry on its platter while it stands chosen.
+ * without answering presses. The bar keeps the platter under the held entry itself.
  *
  * @param count The number of entries.
  * @param held The index of the held entry.
  * @param selected Whether the held entry stands chosen.
- * @param tuning The live settings.
  */
 @Composable
-internal fun RowScope.SampleTabsFace(count: Int, held: Int, selected: Boolean, tuning: SampleTuning) {
+internal fun RowScope.SampleTabsFace(count: Int, held: Int, selected: Boolean) {
     Row(Modifier.weight(1f).fillMaxHeight().padding(TrackInset), horizontalArrangement = Arrangement.spacedBy(TrackGap)) {
         Entries.take(count).forEachIndexed { index, entry ->
             val chosen = selected && index == held
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(if (chosen) tuning.style.platter else Color.Transparent, CircleShape),
-            ) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
                 EntryFace(entry, held = chosen, glyph = Modifier.alpha(if (index == held) 0f else 1f))
             }
         }

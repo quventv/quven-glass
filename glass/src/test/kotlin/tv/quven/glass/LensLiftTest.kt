@@ -26,6 +26,8 @@ class LensLiftTest {
     private val tapped = LensLift()
     private val untouched = LensLift()
     private val bar = LensLift(LensMotion.TabBar)
+    private val segments = LensLift(LensMotion.Segments)
+    private var growsTo by mutableStateOf(0.65f)
     private var lifted by mutableStateOf(false)
 
     @Before
@@ -35,6 +37,7 @@ class LensLiftTest {
             LaunchedEffect(Unit) { tapped.follow(finger) { lifted } }
             LaunchedEffect(Unit) { untouched.follow(FingerTouch()) { lifted } }
             LaunchedEffect(Unit) { bar.follow(finger) { lifted } }
+            LaunchedEffect(Unit) { segments.follow(FingerTouch(), growsTo = { growsTo }) { lifted } }
         }
         draw(2)
     }
@@ -56,6 +59,32 @@ class LensLiftTest {
 
         assertEquals(0f, untouched.value, 0.1f)
         assertTrue("it stood at ${tapped.value}", tapped.value > untouched.value + 0.2f)
+    }
+
+    @Test
+    fun aThumbsLens_swingsATenthPastItsSize_once() {
+        lift(up = true)
+        val rise = List(40) { draw().let { untouched.growth } }
+
+        assertEquals(1f, rise.last(), 0.005f)
+        assertEquals("$rise", 1.09f, rise.max(), 0.02f)
+    }
+
+    @Test
+    fun aLensOfSegments_growsAsFarAsItIsAsked_andOnFromThere_whileItsLiftIsWhole() {
+        lift(up = true)
+        draw(frames = 30)
+        assertEquals(listOf(1f, 0.65f), listOf(segments.value, segments.growth).map { (it * 100).roundToInt() / 100f })
+
+        compose.change { growsTo = 1f }
+        draw(frames = 3)
+        assertTrue("it leapt to ${segments.growth}", segments.growth in 0.66f..0.95f)
+        draw(frames = 30)
+        assertEquals(1f, segments.growth, 0.01f)
+
+        lift(up = false)
+        draw(frames = 60)
+        assertEquals(0f, segments.growth, 0.001f)
     }
 
     @Test

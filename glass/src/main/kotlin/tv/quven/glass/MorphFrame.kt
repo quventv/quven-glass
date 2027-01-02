@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -47,6 +48,18 @@ internal class MorphFrame {
     var disc: Rect by mutableStateOf(Rect.Zero)
         private set
 
+    /** Gets where that glass flows together with the body at this frame, empty with it. */
+    var joint: Rect by mutableStateOf(Rect.Zero)
+        private set
+
+    /** Gets the radius of the corners of the control's own glass at this frame, in pixels. */
+    var discRadius: Float by mutableFloatStateOf(0f)
+        private set
+
+    /** Gets how far the middle of the control's own glass stands from that of its face. */
+    var discFromFace: Offset by mutableStateOf(Offset.Zero)
+        private set
+
     /** Gets where the panel stands open, which it is laid out at. */
     var open: Rect by mutableStateOf(Rect.Zero)
         private set
@@ -54,6 +67,10 @@ internal class MorphFrame {
     /** Gets how the panel recedes under a submenu at this frame. */
     var recession: Recession by mutableStateOf(Recession.None)
         private set
+
+    /** Gets how large the glass stands beside the open panel: the mean of the shares its width and its height have of the panel's. */
+    val share: Float
+        get() = if (open.isEmpty) 1f else (body.width / open.width + body.height / open.height) / 2f
 
     private val clip = Path()
 
@@ -65,13 +82,31 @@ internal class MorphFrame {
      * @param open Where the panel stands open.
      * @param recession How the panel recedes under a submenu.
      * @param disc The control's own glass beside the body, empty for none.
+     * @param discFromFace How far its middle stands from that of the control's face.
+     * @param joint Where it flows together with the body.
+     * @param discRadius The radius of its corners, in pixels.
      */
-    fun update(body: Rect, radius: Float, open: Rect, recession: Recession, disc: Rect = Rect.Zero) {
+    fun update(body: Rect, radius: Float, open: Rect, recession: Recession, disc: Rect = Rect.Zero, discFromFace: Offset = Offset.Zero, joint: Rect = disc, discRadius: Float = disc.minDimension / 2f) {
+        this.joint = joint
+        this.discRadius = discRadius
+        this.discFromFace = discFromFace
         this.disc = disc
         this.body = recession.of(body)
         this.radius = (radius * recession.scale).coerceIn(0f, this.body.minDimension.coerceAtLeast(0f) / 2f)
         this.open = open
         this.recession = recession
+    }
+
+    /**
+     * Returns the glass as the panel's content sees it, which stands at its middle and is drawn larger.
+     *
+     * @param content The size the content is laid out at.
+     * @param zoom How many times larger it is drawn.
+     * @return The glass, in the content's own pixels.
+     */
+    fun bodyInContent(content: Size, zoom: Float): Rect {
+        val size = body.size / zoom
+        return Rect(content.center - Offset(size.width / 2f, size.height / 2f), size)
     }
 
     /**
@@ -81,17 +116,35 @@ internal class MorphFrame {
      * @param origin Where that scope's origin stands.
      * @param block Draws what is clipped.
      */
-    fun clipToBody(scope: ContentDrawScope, origin: Offset, block: () -> Unit) {
+    fun clipToBody(scope: ContentDrawScope, origin: Offset, block: () -> Unit) = clipTo(RoundRect(body.translate(-origin), CornerRadius(radius)), scope, block)
+
+    /**
+     * Runs [block], clipped to the control's own glass, or whole where the body holds it.
+     *
+     * @param scope The drawing scope of what is clipped.
+     * @param block Draws what is clipped, about the middle of the scope, the face's.
+     */
+    fun clipToDisc(scope: ContentDrawScope, block: () -> Unit) {
+        if (disc.isEmpty) return block()
+        val seat = Rect(scope.center + discFromFace - Offset(disc.width / 2f, disc.height / 2f), disc.size)
+        clipTo(RoundRect(seat, CornerRadius(discRadius)), scope, block)
+    }
+
+    private fun clipTo(outline: RoundRect, scope: ContentDrawScope, block: () -> Unit) {
         clip.rewind()
-        clip.addOutline(Outline.Rounded(RoundRect(body.translate(-origin), CornerRadius(radius))))
+        clip.addOutline(Outline.Rounded(outline))
         with(scope) { clipPath(clip) { block() } }
     }
 }
 
-/** The rounded shape a panel's glass takes at this frame. */
-internal class BodyShape(private val frame: MorphFrame) : Shape {
+/**
+ * The rounded shape glass takes at this frame.
+ *
+ * @param radius Reads the radius of its corners, in pixels.
+ */
+internal class FrameShape(private val radius: () -> Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Rounded(RoundRect(Rect(Offset.Zero, size), CornerRadius(frame.radius.coerceAtMost(size.minDimension / 2f))))
+        Outline.Rounded(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius().coerceAtMost(size.minDimension / 2f))))
 }
 
 /**

@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,15 +91,74 @@ class FingerLightTest {
     }
 
     @Test
-    fun aLightPutOut_isGone_longBeforeOneThatDiesAway() {
+    fun aLightDrawnAlong_spreadsWider_asMuchDimmerAsItCoversMore_untilAnotherFingerLands() {
+        val drawnLight = FingerLight(widensAsDrawn = true)
+        fun seen() = drawnLight.over(Offset.Zero, Glass, Size(44f, 44f), Density(1f))
+        compose.setGlassContent { drawnLight.follow(rememberCoroutineScope(), source = null) }
+        compose.runOnIdle { drawnLight.gather(Offset(4f, 4f)) }
+        compose.waitForIdle()
+        val held = seen()
+
+        compose.runOnIdle { drawnLight.draw() }
+        compose.waitForIdle()
+
+        val drawn = seen()
+        assertEquals(1.35f, drawn.sigma / held.sigma, 0.001f)
+        assertEquals("the light is the same in all", held.shine.gain * held.sigma * held.sigma, drawn.shine.gain * drawn.sigma * drawn.sigma, 0.1f)
+
+        compose.runOnIdle { drawnLight.fade() }
+        compose.waitForIdle()
+        compose.runOnIdle { drawnLight.gather(Offset(4f, 4f)) }
+        compose.waitForIdle()
+        assertEquals(held, seen())
+    }
+
+    @Test
+    fun aLightDrawnAlongABar_leavesTheWholeBarBrighter() {
+        val drawnLight = FingerLight(widensAsDrawn = true)
+        fun everywhere() = drawnLight.over(Offset.Zero, Glass, Size(390f, 62f), Density(1f)).shine.everywhere
+        compose.setGlassContent { drawnLight.follow(rememberCoroutineScope(), source = null) }
+        compose.runOnIdle { drawnLight.gather(Offset(4f, 4f)) }
+        compose.waitForIdle()
+        val held = everywhere()
+
+        compose.runOnIdle { drawnLight.draw() }
+        compose.waitForIdle()
+
+        assertEquals(1.35f, everywhere() / held, 0.001f)
+    }
+
+    @Test
+    fun aLightThatDoesNotWiden_staysAsItIs_howeverItIsDrawn() {
+        follow()
+        compose.runOnIdle { light.gather(Offset(4f, 4f)) }
+        compose.waitForIdle()
+        val held = seenFrom(Offset.Zero)
+
+        compose.runOnIdle { light.draw() }
+        compose.waitForIdle()
+
+        assertEquals(held, seenFrom(Offset.Zero))
+    }
+
+    @Test
+    fun aLightPutOut_fallsByTheSameShareInEveryMoment_longBeforeOneThatDiesAway() {
         follow()
         compose.runOnIdle { light.gather(Offset(4f, 4f)) }
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
 
-        compose.runOnUiThread { light.extinguish() }
-        compose.mainClock.advanceTimeBy(100)
+        val whole = seenFrom(Offset.Zero).shine.gain
 
+        compose.runOnUiThread { light.extinguish() }
+        val left = (1..3).map {
+            compose.mainClock.advanceTimeBy(48)
+            seenFrom(Offset.Zero).shine.gain / whole
+        }
+        assertEquals("$left", left[1] / left[0], left[2] / left[1], 0.02f)
+        assertTrue("$left", left[1] < 0.2f)
+
+        compose.mainClock.advanceTimeBy(200)
         assertSame(TouchLight.None, seenFrom(Offset.Zero))
     }
 

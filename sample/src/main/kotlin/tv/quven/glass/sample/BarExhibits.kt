@@ -139,7 +139,7 @@ private fun BoxScope.MinimizingBarStage(tuning: SampleTuning) {
                 style = tuning.style,
                 reduceMotion = tuning.reduceMotion,
                 tabs = { SampleTabs(held, onHold = { held = it }, tuning = tuning, count = bar.count, entrySize = bar.entrySize) },
-                tabsFace = { SampleTabsFace(count = bar.count, held = held, selected = true, tuning = tuning) },
+                tabsFace = { SampleTabsFace(count = bar.count, held = held, selected = true) },
                 heldGlyph = { SampleHeldGlyph(held, selected = true) },
             )
         }

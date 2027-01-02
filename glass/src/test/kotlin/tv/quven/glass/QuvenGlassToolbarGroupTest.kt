@@ -33,6 +33,13 @@ class QuvenGlassToolbarGroupTest {
     }
 
     @Test
+    fun aMenu_leavesTheMiddleOfItsOwnButton() {
+        assertEquals(0.5f, placeInGroup(0, 1), 1e-5f)
+        assertEquals(23.5f, placeInGroup(0, 2) * 101f, 0.01f)
+        assertEquals(77.5f, placeInGroup(1, 2) * 101f, 0.01f)
+    }
+
+    @Test
     fun aGroupAtTheFoot_hasLargerButtons_asFarApart() {
         assertEquals(48.dp, groupWidth(1, QuvenGlassToolbarPlace.Foot))
         assertEquals(159.dp, groupWidth(3, QuvenGlassToolbarPlace.Foot))
@@ -68,7 +75,7 @@ class QuvenGlassToolbarGroupTest {
     }
 
     @Test
-    fun aMenuOfTheGroup_opensOutOfTheWholeGroup_andLeavesItsButtonsToTheirOwnPresses() {
+    fun aMenuOfTheGroup_opens_andLeavesTheOtherButtonsToTheirOwnPresses() {
         var pressed = 0
         val glyph = ColorPainter(Color.White)
         compose.setMenuContent {

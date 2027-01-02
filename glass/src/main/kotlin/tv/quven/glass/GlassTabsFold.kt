@@ -7,6 +7,13 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -15,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
@@ -39,7 +47,7 @@ internal class TabsFold(val tabs: Rect, val facesSize: Size, val facesScale: Flo
  * Returns the capsule of tabs [progress] of the way from rest to the circle it folds into, as Apple's tab bar folds it:
  * its end draws in to its start while it sinks [inset] into the bar from every side.
  *
- * @param progress How far the tabs have folded, from 0 to 1, past either while a spring overshoots.
+ * @param progress How far the tabs have folded, from 0 to 1, past either while a spring overshoots, which draws the circle in.
  * @param tabsWidth The width of the resting capsule.
  * @param height The bar's height.
  * @param inset How far the folded circle sinks into the bar from every side.
@@ -59,14 +67,14 @@ internal fun tabsFold(
 ): TabsFold {
     val sunk = inset * progress.coerceIn(0f, 1f)
     val tall = height - sunk * 2f
-    val end = max(sunk + tall, lerp(tabsWidth, height, progress) - sunk)
+    val end = max(sunk + tall * Narrowest, lerp(tabsWidth, height, progress) - sunk)
     val scale = if (scalesFaces) ((end - sunk) / tabsWidth).coerceIn(0f, 1f) else 1f
     return TabsFold(Rect(sunk, sunk, end, sunk + tall), Size(tabsWidth, height), scale, facesAlpha, facesBlur)
 }
 
 /**
  * Draws the tabs: the caller's own capsule [atRest], and otherwise a pressable capsule of glass holding their faces as
- * [fold] places them, with the held tab's glyph travelling [progress] of the way to the circle they fold into.
+ * [fold] places them over the platter the held tab had, with the held tab's glyph travelling [progress] of the way to the circle they fold into.
  *
  * @param atRest Whether the tabs stand at rest, drawn by [tabs].
  * @param onPress Invoked when the folding or folded tabs are pressed.
@@ -75,6 +83,7 @@ internal fun tabsFold(
  * @param reduceMotion Whether motion is reduced.
  * @param fold Reads the fold.
  * @param progress Reads how far the tabs have folded.
+ * @param platterGrowth Reads how the held tab's platter comes out of the circle.
  * @param heldCentre The centre of the held tab's glyph in the resting capsule.
  * @param tabs Draws the capsule of tabs at rest.
  * @param tabsFace Draws the tabs' faces without the held tab's glyph.
@@ -90,16 +99,28 @@ internal fun FoldingTabs(
     reduceMotion: Boolean,
     fold: () -> TabsFold,
     progress: () -> Float,
+    platterGrowth: () -> PlatterGrowth,
     heldCentre: DpOffset,
     tabs: @Composable () -> Unit,
     tabsFace: @Composable RowScope.() -> Unit,
     heldGlyph: @Composable BoxScope.() -> Unit,
     appearance: QuvenGlassAppearance? = null,
 ) {
+    val direction = LocalLayoutDirection.current
+    val inset = with(LocalDensity.current) { BarSinkInset.toPx() }
+    val grows by rememberUpdatedState(platterGrowth)
+    val platter = remember(direction, inset) { HeldPlatter(direction, inset) { grows() } }
+    // Another tab may be held while the bar stands folded.
+    var left by remember { mutableStateOf(heldCentre.x) }
     if (atRest) {
-        tabs()
+        SideEffect { left = heldCentre.x }
+        CompositionLocalProvider(LocalHeldPlatter provides platter, content = tabs)
     } else {
-        BarItemButton(onPress, material, backdrop, reduceMotion, appearance = appearance) {
+        val shown by rememberUpdatedState(fold)
+        val moved by rememberUpdatedState(with(LocalDensity.current) { (heldCentre.x - left).toPx() } * if (direction == LayoutDirection.Ltr) 1f else -1f)
+        val holding = remember(material) { material.forTabBarContainers() }
+        val pill = remember(platter) { platter.folding({ moved }) { shown() } }
+        BarItemButton(onPress, holding, backdrop, reduceMotion, appearance = appearance, pill = pill) {
             FoldingFace(fold, progress, heldCentre, tabsFace, heldGlyph)
         }
     }
@@ -114,6 +135,7 @@ internal fun FoldingTabs(
  * @param reduceMotion Whether motion is reduced.
  * @param modifier Modifier applied to the item.
  * @param appearance The appearance the glass reports to its content, or `null` for one of its own.
+ * @param pill Reads the pill inside the item's glass, or `null` for none.
  * @param content Draws the item's content, filling it.
  */
 @Composable
@@ -124,6 +146,7 @@ internal fun BarItemButton(
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
     appearance: QuvenGlassAppearance? = null,
+    pill: GlassPillSource? = null,
     content: @Composable () -> Unit,
 ) {
     GlassButton(
@@ -133,6 +156,7 @@ internal fun BarItemButton(
         backdrop = backdrop,
         reduceMotion = reduceMotion,
         appearance = appearance,
+        pill = pill,
     ) { content() }
 }
 
@@ -158,7 +182,7 @@ private fun FoldingFace(
     Layout(
         {
             Row(
-                Modifier.graphicsLayer {
+                Modifier.inkApart { fold().run { facesAlpha < 1f || facesBlur > 0f } }.graphicsLayer {
                     val shown = fold()
                     alpha = shown.facesAlpha
                     scaleX = shown.facesScale
@@ -202,6 +226,9 @@ private fun FoldingFace(
 internal fun fixed(width: Float, height: Float): Constraints = Constraints.fixed(width.roundToInt(), height.roundToInt())
 
 internal val BarSinkInset = 7.dp
+
+// The least width of a circle that overshoots, over its height.
+private const val Narrowest = 0.8f
 private val FacesBlur = 6.dp
 private val FacesOrigin = TransformOrigin(0f, 0.5f)
 private val FacesOriginRtl = TransformOrigin(1f, 0.5f)

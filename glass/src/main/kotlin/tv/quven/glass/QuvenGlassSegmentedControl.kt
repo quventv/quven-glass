@@ -74,7 +74,8 @@ public fun <T> QuvenGlassSegmentedControl(
     val current by rememberUpdatedState(selected)
     LaunchedEffect(presses, motion) {
         // The lens stays lifted until the pill reaches its option.
-        lens.follow(presses.finger) { presses.pressed == current || presses.dragging || motion.isCrossing }
+        val isHeld = { presses.pressed == current || presses.dragging }
+        lens.follow(presses.finger, growsTo = { if (isHeld()) 1f else CrossingGrowth }) { isHeld() || motion.isCrossing }
     }
     val thumb = remember(optionSize, pillColour) { segmentThumb(optionSize, pillColour) }
     Box(
@@ -91,6 +92,7 @@ public fun <T> QuvenGlassSegmentedControl(
                 Offset(PillInset.toPx() + (frame.left + frame.right) / 2f, size.height / 2f)
             },
             liquid = QuvenGlass.isLiquidSupported && !reduceMotion,
+            isStiff = { motion.carriesBodyOf(lens) },
             content = {
                 Row {
                     options.forEachIndexed { index, item ->
@@ -122,7 +124,8 @@ private fun DrawScope.drawSegmentsTrack() {
 }
 
 /**
- * Returns the pill of a segmented control whose options are [optionSize], and the lens it lifts into: 24 wider and 16 taller than the pill, its glass clear under the options, which stand over it as they are.
+ * Returns the pill of a segmented control whose options are [optionSize], and the lens it lifts into: 24 wider and 16 taller than the pill,
+ * its glass clear under the options, which stand over it as they are.
  *
  * @param optionSize The size every option takes.
  * @param colour The pill's colour; the system's grey by default.
@@ -133,10 +136,13 @@ internal fun segmentThumb(optionSize: DpSize, colour: Color = PillColour): Glass
     lens = DpSize(optionSize.width + LensGrowth.width, optionSize.height + LensGrowth.height),
     colour = colour,
     glass = GlassLensThumb.LensMaterial.copy(lens = GlassLensThumb.heldEdge(fold = 0.dp, gathers = true).copy(parting = 2.45.dp, partingWidth = 8.65.dp)),
-    thins = false,
     // The words under the pill stay sharp as it lifts.
     frost = 0.dp,
+    give = LensGive.Segments,
 )
+
+// How far a lens that crosses by itself grows.
+private const val CrossingGrowth = 0.65f
 
 // The dark appearance: a tertiary fill and a pill 2 dp inside.
 private val ControlHeight = 32.dp
@@ -151,7 +157,7 @@ private val PillColour = Color(red = 240, green = 240, blue = 250, alpha = 75)
 
 /** The damping and stiffness of the spring the pill crosses on. */
 private const val SegmentDamping = 1f
-private const val SegmentStiffness = 332f
+private const val SegmentStiffness = 220f
 
 /** The share of an unselected option's ink that stays while a finger is on it, and its animation. */
 private const val PressedInk = 0.42f
@@ -164,7 +170,6 @@ private val SegmentDynamics = PillDynamics(
     SegmentStiffness,
     PillEdges.Stretching,
     PressSprings(spring(dampingRatio = SegmentDamping, stiffness = SegmentStiffness)),
-    delayMillis = 12,
     arrival = 24.dp,
     followsPress = false,
     trail = spring(dampingRatio = 1f, stiffness = 1200f),

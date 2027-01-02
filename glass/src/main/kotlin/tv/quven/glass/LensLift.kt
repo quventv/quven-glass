@@ -25,11 +25,15 @@ internal class LensLift(motion: LensMotion = LensMotion.Control) {
 
     private val lens = HeldLift(motion.lens)
     private val giving = HeldLift(motion.giving)
-    private val growing = if (motion.growing === motion.lens) lens else HeldLift(motion.growing)
+    private val growing = motion.growing?.let(::HeldLift) ?: lens
 
     /** Gets how far the thumb has lifted into its lens, from 0 to 1, past 1 while a loose spring swings. */
     val value: Float
         get() = lens.value
+
+    /** Gets a value indicating whether the lens stands: from then on, its movement throws its body about. */
+    val isStanding: Boolean
+        get() = value >= Standing
 
     /** Gets how far the lens has grown to its whole size, from 0 to 1. */
     val growth: Float
@@ -44,14 +48,20 @@ internal class LensLift(motion: LensMotion = LensMotion.Control) {
      * so the shortest tap still shows its lens; a thumb lifted again before then never settles. Runs until cancelled.
      *
      * @param finger The finger on the control, which the lift is counted from.
+     * @param growsTo Reads how far the lens grows, where that is apart from its lift, as a share of its whole size.
      * @param isLifted Reads whether the thumb is held, dragged or travelling.
      */
-    suspend fun follow(finger: FingerTouch, isLifted: () -> Boolean): Unit = coroutineScope {
-        for (lift in setOf(lens, giving, growing)) launch { lift.follow(finger, isLifted) }
+    suspend fun follow(finger: FingerTouch, growsTo: () -> Float = { 1f }, isLifted: () -> Boolean): Unit = coroutineScope {
+        for (lift in setOf(lens, giving)) launch { lift.follow(finger) { if (isLifted()) 1f else 0f } }
+        if (growing !== lens) launch { growing.follow(finger) { if (isLifted()) growsTo() else 0f } }
+    }
+
+    private companion object {
+        const val Standing = 0.96f
     }
 }
 
-/** A share that rises to 1 while a control is held, and settles back to 0 no sooner than its [motion] asks. */
+/** A share that rises while a control is held, and settles back to 0 no sooner than its [motion] asks. */
 @Stable
 private class HeldLift(private val motion: LiftMotion) {
 
@@ -63,22 +73,25 @@ private class HeldLift(private val motion: LiftMotion) {
     val value: Float
         get() = lift.value
 
-    suspend fun follow(finger: FingerTouch, isLifted: () -> Boolean): Unit = coroutineScope {
-        snapshotFlow(isLifted).distinctUntilChanged().collectLatest { lifted ->
-            if (lifted) {
-                val began = CompletableDeferred<Long>()
+    suspend fun follow(finger: FingerTouch, height: () -> Float): Unit = coroutineScope {
+        var stands = false
+        snapshotFlow(height).distinctUntilChanged().collectLatest { to ->
+            // One that grows further under a finger has risen already.
+            val began = risen.takeIf { stands } ?: CompletableDeferred<Long>()
+            stands = to > 0f
+            if (stands) {
                 risen = began
                 // A finger already lifted leaves the lens to finish rising.
-                this@coroutineScope.launch { rise(finger, began) }
+                this@coroutineScope.launch { rise(finger, to, began) }
             } else {
                 settle(finger)
             }
         }
     }
 
-    private suspend fun rise(finger: FingerTouch, began: CompletableDeferred<Long>) {
+    private suspend fun rise(finger: FingerTouch, to: Float, began: CompletableDeferred<Long>) {
         if (finger.isDown) finger.landedAt?.let(began::complete)
-        lift.animateTo(1f, motion.rise, since = finger.movedAt) { began.complete(it) }
+        lift.animateTo(to, motion.rise, since = finger.movedAt) { began.complete(it) }
     }
 
     private suspend fun settle(finger: FingerTouch) {
@@ -103,20 +116,23 @@ internal class LiftMotion(val rise: AnimationSpec<Float>, val settle: AnimationS
  *
  * @property lens How the lens does.
  * @property giving How the thumb gives way to it, and comes back.
- * @property growing How the lens grows, where that is not as it rises.
+ * @property growing How the lens grows, or `null` where it does with its lift.
  */
-internal class LensMotion(val lens: LiftMotion, val giving: LiftMotion, val growing: LiftMotion = lens) {
+internal class LensMotion(val lens: LiftMotion, val giving: LiftMotion, val growing: LiftMotion? = null) {
     companion object {
+        private val OfSegments = LiftMotion(spring<Float>(dampingRatio = 1f, stiffness = 1480f).after(20), spring(dampingRatio = 1f, stiffness = 440f), leastMillis = 253L)
+
         /** Gets the lens of a switch or a slider. */
         val Control: LensMotion = LensMotion(
-            lens = LiftMotion(spring(dampingRatio = 0.55f, stiffness = 670f), spring(dampingRatio = 1f, stiffness = 340f), leastMillis = 250L),
-            giving = LiftMotion(spring<Float>(dampingRatio = 1f, stiffness = 1450f).after(15), spring(dampingRatio = 1f, stiffness = 260f), leastMillis = 245L),
+            lens = LiftMotion(spring<Float>(dampingRatio = 0.6f, stiffness = 1050f).after(18), spring(dampingRatio = 1f, stiffness = 470f), leastMillis = 260L),
+            giving = LiftMotion(spring<Float>(dampingRatio = 1f, stiffness = 3100f).after(27), spring(dampingRatio = 1f, stiffness = 300f), leastMillis = 245L),
         )
 
         /** Gets the lens of segments, which rises after its pill sets off. */
         val Segments: LensMotion = LensMotion(
-            lens = LiftMotion(spring<Float>(dampingRatio = 1f, stiffness = 3600f).after(36), spring(dampingRatio = 1f, stiffness = 1800f), leastMillis = 242L),
-            giving = LiftMotion(tween(durationMillis = 112, easing = LinearEasing), spring(dampingRatio = 1f, stiffness = 164f), leastMillis = 212L),
+            lens = OfSegments,
+            giving = LiftMotion(spring(dampingRatio = 1f, stiffness = 580f), spring(dampingRatio = 1f, stiffness = 164f), leastMillis = 212L),
+            growing = OfSegments,
         )
 
         /** Gets the lens of a tab bar. */
