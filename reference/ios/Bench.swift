@@ -403,7 +403,10 @@ struct BenchScreen: View {
             .statusBarHidden()
             .persistentSystemOverlays(.hidden)
             .preferredColorScheme(.dark)
-            .onAppear { scroll.run() }
+            .onAppear {
+                scroll.run()
+                BenchMeasure.run(scene)
+            }
     }
 }
 
@@ -429,6 +432,7 @@ struct BenchScene: View {
         case "folding": BenchFolding(searches: false)
         case "folding-search": BenchFolding(searches: true)
         case "badges": BenchBadges()
+        case let named where BenchSystem.scene(named) != nil: BenchSystem.scene(named)
         default:
             ZStack(alignment: .topLeading) {
                 BenchBackdrop()

@@ -9,7 +9,7 @@ rm -rf build/device/GlassReference.app
 mkdir -p build/device/GlassReference.app
 plutil -replace CFBundleSupportedPlatforms -json '["iPhoneOS"]' -o build/device/GlassReference.app/Info.plist Info.plist
 xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 \
-    GlassReference.swift Bench.swift BenchPages.swift -o build/device/GlassReference.app/GlassReference
+    GlassReference.swift Bench.swift BenchPages.swift BenchSystem.swift BenchMeasure.swift BenchNavigation.swift BenchRows.swift BenchGauges.swift BenchDates.swift BenchNotices.swift BenchBoxes.swift BenchWriting.swift BenchPlaces.swift -o build/device/GlassReference.app/GlassReference
 cp ../../fonts/res/font/inter_variable.ttf ../bench/assets/glyphs.txt build/device/GlassReference.app/
 # The bench's pictures are drawn by ../bench/backdrops.py into ../bench/build; without them its scenes stand over black.
 for picture in ../bench/build/*.png(N); do cp $picture build/device/GlassReference.app/; done
