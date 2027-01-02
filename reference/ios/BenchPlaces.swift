@@ -48,10 +48,10 @@ struct BenchAside: View {
 
     @ViewBuilder private var details: some View {
         Section("File") {
-            LabeledContent("Size", value: "4.2 GB")
-            LabeledContent("Length", value: "1 h 48 min")
+            LabeledContent { Text("4.2 GB") } label: { Text("Size").inter(17) }
+            LabeledContent { Text("1 h 48 min") } label: { Text("Length").inter(17) }
         }
-        Section("Notes") { Toggle("Seen", isOn: $isShown) }
+        Section("Notes") { Toggle(isOn: $isShown) { Text("Seen").inter(17) } }
     }
 }
 

@@ -68,6 +68,8 @@ enum BenchFont {
     /// Hands UIKit's own controls Inter wherever they ask for the system's face.
     static func takeOverSystemFonts() {
         _ = registered
+        takeOverWords()
+        takeOverAttributedWords()
         exchange("systemFontOfSize:") { original in
             let call = unsafeBitCast(original, to: (@convention(c) (AnyObject, Selector, CGFloat) -> UIFont).self)
             let block: @convention(block) (AnyObject, CGFloat) -> UIFont = { replacing(call($0, NSSelectorFromString("systemFontOfSize:"), $1)) }
@@ -102,6 +104,34 @@ enum BenchFont {
             }
             return block
         }
+    }
+
+    /// Hands Inter to a word as it is set, for the faces UIKit makes by ways of its own: a search's prompt, its tokens, a bar's press.
+    private static func takeOverWords() {
+        let name = NSSelectorFromString("setFont:")
+        for type: AnyClass in [UILabel.self, UITextField.self] {
+            guard let method = class_getInstanceMethod(type, name) else { continue }
+            let call = unsafeBitCast(method_getImplementation(method), to: (@convention(c) (AnyObject, Selector, UIFont?) -> Void).self)
+            let block: @convention(block) (AnyObject, UIFont?) -> Void = { call($0, name, $1.map(replacing)) }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+    }
+
+    /// Hands Inter to the words a label takes with their face among their attributes.
+    private static func takeOverAttributedWords() {
+        let name = NSSelectorFromString("setAttributedText:")
+        guard let method = class_getInstanceMethod(UILabel.self, name) else { return }
+        let call = unsafeBitCast(method_getImplementation(method), to: (@convention(c) (UILabel, Selector, NSAttributedString?) -> Void).self)
+        let block: @convention(block) (UILabel, NSAttributedString?) -> Void = { label, words in
+            // A button has measured its words already: another face would cut them short.
+            guard !(label.superview is UIButton) else { return call(label, name, words) }
+            let replaced = words.map(NSMutableAttributedString.init(attributedString:))
+            words?.enumerateAttribute(.font, in: NSRange(location: 0, length: words?.length ?? 0)) { font, range, _ in
+                if let font = font as? UIFont { replaced?.addAttribute(.font, value: replacing(font), range: range) }
+            }
+            call(label, name, replaced)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(block))
     }
 
     // `replacing` builds its font through the descriptor initialiser, which passes through here once more and comes out as it is.

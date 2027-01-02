@@ -35,15 +35,15 @@ struct BenchRows: View {
             Text("One line")
             VStack(alignment: .leading) {
                 Text("Two lines")
-                Text("The second, quieter").font(.subheadline).foregroundStyle(.secondary)
+                Text("The second, quieter").inter(15).foregroundStyle(.secondary)
             }
-            Label { Text("With a glyph") } icon: { BenchIcon("heart", 24) }
+            Label { Text("With a glyph").inter(17) } icon: { BenchIcon("heart", 24) }
             NavigationLink("Opens a page", value: 1)
-            LabeledContent("Labelled", value: "Value")
-            NavigationLink(value: 2) { LabeledContent("Labelled, opens", value: "Value") }
+            LabeledContent { Text("Value") } label: { Text("Labelled").inter(17) }
+            NavigationLink(value: 2) { LabeledContent { Text("Value") } label: { Text("Labelled, opens").inter(17) } }
         } header: { Text("Header") } footer: { Text("A footer tells what the rows above it do, over as many lines as it needs.") }
         Section("Choices") {
-            Toggle("Switch", isOn: $isOn)
+            Toggle(isOn: $isOn) { Text("Switch").inter(17) }
             Picker("Inline", selection: $chosen) { ForEach(0..<3) { Text("Choice \($0 + 1)").tag($0) } }.pickerStyle(.inline).labelsHidden()
             Button("Press") {}
             Button("Delete", role: .destructive) {}
@@ -71,7 +71,7 @@ struct BenchEditing: View {
             .listStyle(.insetGrouped)
             .navigationTitle("Films")
             .toolbarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton().inter(17, 500) } }
         }
     }
 
